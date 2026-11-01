@@ -1,0 +1,123 @@
+package railway.service;
+
+import railway.model.Booking;
+import railway.model.TicketClass;
+
+/**
+ * Encapsulates Indian Railways standard passenger cancellation and refund rules.
+ * Calculates refund amount and deduction based on journey class, time window, and quota.
+ */
+public class CancellationPolicy {
+    public static final double CLERKAGE_CHARGE_WL = 60.0; // Flat clerkage charge for WL ticket cancellation
+
+    public static class RefundResult {
+        private final double originalFare;
+        private final double cancellationFee;
+        private final double refundAmount;
+        private final String ruleApplied;
+
+        public RefundResult(double originalFare, double cancellationFee, double refundAmount, String ruleApplied) {
+            this.originalFare = originalFare;
+            this.cancellationFee = cancellationFee;
+            this.refundAmount = refundAmount;
+            this.ruleApplied = ruleApplied;
+        }
+
+        public double getOriginalFare() {
+            return originalFare;
+        }
+
+        public double getCancellationFee() {
+            return cancellationFee;
+        }
+
+        public double getRefundAmount() {
+            return refundAmount;
+        }
+
+        public String getRuleApplied() {
+            return ruleApplied;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);
+        }
+    }
+
+    /**
+     * Calculates refund assuming cancellation occurs >48 hours before scheduled departure.
+     */
+    public static RefundResult calculateRefund(Booking booking) {
+        return calculateRefund(booking, 72.0); // Default to >48 hours
+    }
+
+    /**
+     * Calculates refund considering hours before scheduled departure.
+     */
+    public static RefundResult calculateRefund(Booking booking, double hoursBeforeDeparture) {
+        if (booking == null) {
+            throw new IllegalArgumentException("Booking cannot be null.");
+        }
+
+        double fare = booking.getFare();
+        int seats = booking.getSeatCount();
+
+        // 1. Waiting List Cancellation
+        if (booking.isWaitingList()) {
+            double fee = Math.min(fare, CLERKAGE_CHARGE_WL * seats);
+            double refund = Math.max(0.0, fare - fee);
+            return new RefundResult(fare, fee, refund, "Waiting List Flat Clerkage Deduction");
+        }
+
+        // 2. Confirmed Tatkal Ticket (No refund per IRCTC rules)
+        if (booking.isTatkal()) {
+            return new RefundResult(fare, fare, 0.0, "Confirmed Tatkal Ticket (Non-refundable)");
+        }
+
+        // 3. Flat Cancellation Minimums based on Class
+        double flatPerSeat;
+        TicketClass tc = booking.getTicketClass();
+        switch (tc) {
+            case AC:
+            case EXECUTIVE_CHAIR_CAR:
+                flatPerSeat = 240.0;
+                break;
+            case CHAIR_CAR:
+                flatPerSeat = 180.0;
+                break;
+            case SLEEPER:
+                flatPerSeat = 120.0;
+                break;
+            case GENERAL:
+            default:
+                flatPerSeat = 60.0;
+                break;
+        }
+        double minFlatFee = flatPerSeat * seats;
+
+        // 4. Time Window Deduction Tiers
+        double fee;
+        String rule;
+        if (hoursBeforeDeparture >= 48.0) {
+            fee = Math.min(fare, minFlatFee);
+            rule = "More than 48 hrs before departure (Flat cancellation charge)";
+        } else if (hoursBeforeDeparture >= 12.0) {
+            double percentageFee = fare * 0.25;
+            fee = Math.min(fare, Math.max(minFlatFee, percentageFee));
+            rule = "Between 48 hrs and 12 hrs before departure (25% deduction)";
+        } else if (hoursBeforeDeparture >= 4.0) {
+            double percentageFee = fare * 0.50;
+            fee = Math.min(fare, Math.max(minFlatFee, percentageFee));
+            rule = "Between 12 hrs and 4 hrs before departure (50% deduction)";
+        } else {
+            fee = fare;
+            rule = "Less than 4 hrs before departure / Chart Prepared (0% refund)";
+        }
+
+        double refund = Math.round(Math.max(0.0, fare - fee) * 100.0) / 100.0;
+        fee = Math.round(fee * 100.0) / 100.0;
+
+        return new RefundResult(fare, fee, refund, rule);
+    }
+}

@@ -219,6 +219,14 @@ public class BookingService {
      * any waiting list passenger who can be accommodated.
      */
     public Booking cancelBooking(String pnr) throws RailwayException {
+        return cancelBooking(pnr, 72.0); // Default to >48 hours
+    }
+
+    /**
+     * Cancels a booking, calculates IRCTC tiered refund, restores seats,
+     * and auto-promotes eligible waiting list tickets.
+     */
+    public Booking cancelBooking(String pnr, double hoursBeforeDeparture) throws RailwayException {
         Booking booking = getBooking(pnr);
 
         if (booking.isCancelled()) {
@@ -227,6 +235,10 @@ public class BookingService {
 
         boolean wasConfirmed = booking.isConfirmed();
         Train train = booking.getTrain();
+
+        // Calculate and attach IRCTC refund
+        CancellationPolicy.RefundResult refund = CancellationPolicy.calculateRefund(booking, hoursBeforeDeparture);
+        booking.setRefund(refund.getRefundAmount(), refund.getCancellationFee());
 
         // Mark cancelled
         booking.cancel();

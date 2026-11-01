@@ -29,6 +29,8 @@ public class Booking {
     private int waitingListNumber; // 0 if confirmed, > 0 if on waiting list (e.g. WL-1 or TQWL-1)
     private final String quota; // "GENERAL" or "TATKAL"
     private List<AllocatedSeat> allocatedSeats = new ArrayList<>();
+    private double refundAmount = 0.0;
+    private double cancellationFee = 0.0;
 
     public Booking(String pnr, Passenger passenger, Train train, int seatCount,
                    TicketClass ticketClass, Ticket ticket, double fare, LocalDateTime bookingTime,
@@ -193,6 +195,19 @@ public class Booking {
             return isConfirmed() ? "Confirmed (Chart Not Prepared)" : "Cancelled";
         }
         return allocatedSeats.stream().map(AllocatedSeat::getFormatted).collect(Collectors.joining(", "));
+    }
+
+    public synchronized double getRefundAmount() {
+        return refundAmount;
+    }
+
+    public synchronized double getCancellationFee() {
+        return cancellationFee;
+    }
+
+    public synchronized void setRefund(double refundAmount, double cancellationFee) {
+        this.refundAmount = refundAmount;
+        this.cancellationFee = cancellationFee;
     }
 
     public void displayDetails() {
