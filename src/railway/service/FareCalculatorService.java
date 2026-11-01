@@ -1,0 +1,98 @@
+package railway.service;
+
+import railway.model.Passenger;
+import railway.model.Quota;
+import railway.model.TicketClass;
+import railway.model.Train;
+
+/**
+ * Service providing transparent fare breakdowns across travel classes, quotas, and concessions.
+ * Demonstrates business logic separation and financial rounding rules.
+ */
+public class FareCalculatorService {
+    public static final double GST_RATE_AC = 0.05; // 5% GST on AC/Executive classes
+
+    public static class FareBreakdown {
+        private final double baseFare;
+        private final double classMultiplier;
+        private final double quotaSurcharge;
+        private final double concessionDiscount;
+        private final double cateringCharge;
+        private final double gstAmount;
+        private final double totalFare;
+
+        public FareBreakdown(double baseFare, double classMultiplier, double quotaSurcharge,
+                             double concessionDiscount, double cateringCharge, double gstAmount, double totalFare) {
+            this.baseFare = baseFare;
+            this.classMultiplier = classMultiplier;
+            this.quotaSurcharge = quotaSurcharge;
+            this.concessionDiscount = concessionDiscount;
+            this.cateringCharge = cateringCharge;
+            this.gstAmount = gstAmount;
+            this.totalFare = totalFare;
+        }
+
+        public double getBaseFare() {
+            return baseFare;
+        }
+
+        public double getClassMultiplier() {
+            return classMultiplier;
+        }
+
+        public double getQuotaSurcharge() {
+            return quotaSurcharge;
+        }
+
+        public double getConcessionDiscount() {
+            return concessionDiscount;
+        }
+
+        public double getCateringCharge() {
+            return cateringCharge;
+        }
+
+        public double getGstAmount() {
+            return gstAmount;
+        }
+
+        public double getTotalFare() {
+            return totalFare;
+        }
+    }
+
+    public FareBreakdown calculateFare(Train train, Passenger passenger, TicketClass ticketClass,
+                                       Quota quota, int seatCount) {
+        if (train == null || passenger == null || ticketClass == null || seatCount <= 0) {
+            throw new IllegalArgumentException("Invalid arguments for fare calculation.");
+        }
+
+        double base = train.getBaseFare();
+        double mult = ticketClass.getFareMultiplier();
+        double grossPerSeat = base * mult;
+
+        // Quota surcharge (e.g. Tatkal 30%, Premium Tatkal 50%)
+        double quotaSurge = quota != null ? grossPerSeat * quota.getSurgeFactor() : 0.0;
+
+        // Concession (only if quota allows)
+        double discount = 0.0;
+        if (quota == null || quota.isConcessionAllowed()) {
+            double concessionFactor = passenger.getFareDiscountFactor();
+            discount = grossPerSeat * (1.0 - concessionFactor);
+        }
+
+        double netPerSeat = grossPerSeat + quotaSurge - discount;
+
+        // GST applied on AC classes
+        boolean isAc = ticketClass == TicketClass.AC ||
+                       ticketClass == TicketClass.CHAIR_CAR ||
+                       ticketClass == TicketClass.EXECUTIVE_CHAIR_CAR;
+        double gstPerSeat = isAc ? (netPerSeat * GST_RATE_AC) : 0.0;
+
+        double totalPerSeat = netPerSeat + gstPerSeat;
+        double grandTotal = Math.round(totalPerSeat * seatCount * 100.0) / 100.0;
+
+        return new FareBreakdown(base, mult, quotaSurge * seatCount, discount * seatCount,
+                0.0, Math.round(gstPerSeat * seatCount * 100.0) / 100.0, grandTotal);
+    }
+}
