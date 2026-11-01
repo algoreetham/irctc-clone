@@ -2,6 +2,10 @@ package railway.model;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 import railway.exception.InvalidInputException;
 
 /**
@@ -24,6 +28,7 @@ public class Booking {
     private BookingStatus status;
     private int waitingListNumber; // 0 if confirmed, > 0 if on waiting list (e.g. WL-1 or TQWL-1)
     private final String quota; // "GENERAL" or "TATKAL"
+    private List<AllocatedSeat> allocatedSeats = new ArrayList<>();
 
     public Booking(String pnr, Passenger passenger, Train train, int seatCount,
                    TicketClass ticketClass, Ticket ticket, double fare, LocalDateTime bookingTime,
@@ -168,6 +173,26 @@ public class Booking {
         }
         this.status = BookingStatus.CANCELLED;
         this.waitingListNumber = 0;
+    }
+
+    public synchronized List<AllocatedSeat> getAllocatedSeats() {
+        return Collections.unmodifiableList(allocatedSeats);
+    }
+
+    public synchronized void setAllocatedSeats(List<AllocatedSeat> seats) {
+        if (seats != null) {
+            this.allocatedSeats = new ArrayList<>(seats);
+        }
+    }
+
+    public synchronized String getAllocatedSeatsSummary() {
+        if (isWaitingList()) {
+            return getStatusLabel();
+        }
+        if (allocatedSeats == null || allocatedSeats.isEmpty()) {
+            return isConfirmed() ? "Confirmed (Chart Not Prepared)" : "Cancelled";
+        }
+        return allocatedSeats.stream().map(AllocatedSeat::getFormatted).collect(Collectors.joining(", "));
     }
 
     public void displayDetails() {

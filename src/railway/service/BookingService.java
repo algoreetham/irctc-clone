@@ -15,8 +15,11 @@ import railway.exception.InvalidInputException;
 import railway.exception.RailwayException;
 import railway.exception.SeatUnavailableException;
 import railway.model.ACTicket;
+import railway.model.AllocatedSeat;
+import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.DivyangPassenger;
 import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.SeniorPassenger;
@@ -181,6 +184,7 @@ public class BookingService {
             train.reserveSeats(seatCount);
             booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, totalFare,
                     LocalDateTime.now(), BookingStatus.CONFIRMED, 0, effectiveQuota);
+            booking.setAllocatedSeats(allocateSeats(train, passenger, ticketClass, seatCount));
         } else {
             // Enqueue onto Waiting List Queue (CO-4, FIFO Queue)
             booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, totalFare,
@@ -273,6 +277,7 @@ public class BookingService {
                     queue.poll(); // Dequeue from FIFO Waiting List
                     train.reserveSeats(candidate.getSeatCount());
                     candidate.promoteToConfirmed();
+                    candidate.setAllocatedSeats(allocateSeats(train, candidate.getPassenger(), candidate.getTicketClass(), candidate.getSeatCount()));
                     bookingRepository.update(candidate);
 
                     // Re-index remaining waiting list
@@ -316,5 +321,54 @@ public class BookingService {
 
     public List<Booking> getBookingHistory() {
         return bookingRepository.findAll();
+    }
+
+    /**
+     * Allocates specific coach, seat number, and berth type.
+     * Prioritizes lower berths for Senior Citizens and Divyangjan passengers.
+     */
+    public List<AllocatedSeat> allocateSeats(Train train, Passenger passenger, TicketClass ticketClass, int seatCount) {
+        List<AllocatedSeat> list = new ArrayList<>();
+        String coachPrefix;
+        switch (ticketClass) {
+            case AC: coachPrefix = "B"; break;
+            case CHAIR_CAR: coachPrefix = "C"; break;
+            case EXECUTIVE_CHAIR_CAR: coachPrefix = "E"; break;
+            case SLEEPER: coachPrefix = "S"; break;
+            case GENERAL:
+            default: coachPrefix = "D"; break;
+        }
+
+        int coachNum = 1 + (Math.abs(train.getNumber().hashCode()) % 3);
+        String coach = coachPrefix + coachNum;
+
+        int startSeat = (train.getTotalSeats() - train.getAvailableSeats()) + 1;
+        if (startSeat <= 0) startSeat = 1;
+
+        boolean isSeniorOrDivyang = (passenger instanceof SeniorPassenger) ||
+                                    (passenger instanceof DivyangPassenger) ||
+                                    (passenger.getAge() >= SeniorPassenger.MIN_SENIOR_AGE);
+
+        for (int i = 0; i < seatCount; i++) {
+            int seatNum = ((startSeat + i - 1) % 72) + 1;
+            BerthType berth;
+            if (ticketClass == TicketClass.CHAIR_CAR || ticketClass == TicketClass.EXECUTIVE_CHAIR_CAR) {
+                berth = (seatNum % 3 == 0) ? BerthType.WINDOW : BerthType.AISLE;
+            } else if (isSeniorOrDivyang && i == 0) {
+                // Senior Citizens and Divyangjan are prioritized for Lower Berths
+                berth = BerthType.LOWER;
+            } else {
+                int mod = seatNum % 8;
+                switch (mod) {
+                    case 1: case 4: berth = BerthType.LOWER; break;
+                    case 2: case 5: berth = BerthType.MIDDLE; break;
+                    case 3: case 6: berth = BerthType.UPPER; break;
+                    case 7: berth = BerthType.SIDE_LOWER; break;
+                    case 0: default: berth = BerthType.SIDE_UPPER; break;
+                }
+            }
+            list.add(new AllocatedSeat(coach, seatNum, berth));
+        }
+        return list;
     }
 }
