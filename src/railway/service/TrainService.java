@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import railway.exception.InvalidInputException;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainType;
 
 /**
  * Service managing train searches, route matching, and availability inquiries.
@@ -35,6 +36,8 @@ public class TrainService {
                 "05:30 AM", "02:00 PM", 35, 450.0));
         addTrain(new Train("DEMO404", "Learning Express", "Mysuru", "Bengaluru",
                 "04:00 PM", "06:45 PM", 45, 150.0));
+        addTrain(new Train("VB20607", "Vande Bharat Express", "Bengaluru", "Chennai",
+                "05:45 AM", "10:15 AM", 52, 550.0, TrainType.VANDE_BHARAT));
     }
 
     public synchronized void addTrain(Train train) {

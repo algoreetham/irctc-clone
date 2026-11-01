@@ -25,6 +25,8 @@ import railway.model.TatkalTicket;
 import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainType;
+import railway.model.VandeBharatTicket;
 import railway.repository.BookingRepository;
 
 /**
@@ -146,12 +148,16 @@ public class BookingService {
         Ticket ticket;
         if (isTatkal) {
             ticket = new TatkalTicket(pnr, passenger, train, seatCount, ticketClass);
+        } else if (train.getTrainType() == TrainType.VANDE_BHARAT) {
+            ticket = new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
         } else {
             switch (ticketClass) {
                 case SLEEPER:
                     ticket = new SleeperTicket(pnr, passenger, train, seatCount);
                     break;
                 case AC:
+                case CHAIR_CAR:
+                case EXECUTIVE_CHAIR_CAR:
                     ticket = new ACTicket(pnr, passenger, train, seatCount);
                     break;
                 case GENERAL:

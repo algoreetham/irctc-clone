@@ -17,9 +17,15 @@ public class Train {
     private final int totalSeats;
     private int availableSeats;
     private final double baseFare;
+    private final TrainType trainType;
 
     public Train(String number, String name, String source, String destination,
                  String departureTime, String arrivalTime, int totalSeats, double baseFare) {
+        this(number, name, source, destination, departureTime, arrivalTime, totalSeats, baseFare, inferTrainType(name));
+    }
+
+    public Train(String number, String name, String source, String destination,
+                 String departureTime, String arrivalTime, int totalSeats, double baseFare, TrainType trainType) {
         if (number == null || number.trim().isEmpty()) {
             throw new IllegalArgumentException("Train number cannot be blank.");
         }
@@ -51,6 +57,16 @@ public class Train {
         this.totalSeats = totalSeats;
         this.availableSeats = totalSeats;
         this.baseFare = baseFare;
+        this.trainType = (trainType != null) ? trainType : inferTrainType(name);
+    }
+
+    private static TrainType inferTrainType(String name) {
+        if (name == null) return TrainType.MAIL_EXPRESS;
+        String lower = name.toLowerCase();
+        if (lower.contains("vande") || lower.contains("bharat")) return TrainType.VANDE_BHARAT;
+        if (lower.contains("rajdhani")) return TrainType.RAJDHANI;
+        if (lower.contains("shatabdi")) return TrainType.SHATABDI;
+        return TrainType.MAIL_EXPRESS;
     }
 
     public String getNumber() {
@@ -87,6 +103,10 @@ public class Train {
 
     public double getBaseFare() {
         return baseFare;
+    }
+
+    public TrainType getTrainType() {
+        return trainType;
     }
 
     /**
