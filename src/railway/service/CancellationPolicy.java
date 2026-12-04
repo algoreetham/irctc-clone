@@ -39,6 +39,10 @@ public class CancellationPolicy {
             return ruleApplied;
         }
 
+        public boolean isRefundable() {
+            return refundAmount > 0.0;
+        }
+
         @Override
         public String toString() {
             return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);
@@ -65,8 +69,8 @@ public class CancellationPolicy {
 
         // 1. Waiting List Cancellation
         if (booking.isWaitingList()) {
-            double fee = Math.min(fare, CLERKAGE_CHARGE_WL * seats);
-            double refund = Math.max(0.0, fare - fee);
+            double fee = Math.round(Math.min(fare, CLERKAGE_CHARGE_WL * seats) * 100.0) / 100.0;
+            double refund = Math.round(Math.max(0.0, fare - fee) * 100.0) / 100.0;
             return new RefundResult(fare, fee, refund, "Waiting List Flat Clerkage Deduction");
         }
 

@@ -4,6 +4,8 @@ import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainType;
+import railway.model.VandeBharatTicket;
 
 /**
  * Service providing transparent fare breakdowns across travel classes, quotas, and concessions.
@@ -59,6 +61,13 @@ public class FareCalculatorService {
         public double getTotalFare() {
             return totalFare;
         }
+
+        @Override
+        public String toString() {
+            return String.format(
+                    "Base: ₹%.2f | Mult: %.2fx | Surge: ₹%.2f | Discount: -₹%.2f | Catering: ₹%.2f | GST: ₹%.2f | Total: ₹%.2f",
+                    baseFare, classMultiplier, quotaSurcharge, concessionDiscount, cateringCharge, gstAmount, totalFare);
+        }
     }
 
     public FareBreakdown calculateFare(Train train, Passenger passenger, TicketClass ticketClass,
@@ -89,10 +98,21 @@ public class FareCalculatorService {
                        ticketClass == TicketClass.EXECUTIVE_CHAIR_CAR;
         double gstPerSeat = isAc ? (netPerSeat * GST_RATE_AC) : 0.0;
 
-        double totalPerSeat = netPerSeat + gstPerSeat;
+        // Vande Bharat includes onboard catering charges per passenger
+        double cateringPerSeat = (train.getTrainType() == TrainType.VANDE_BHARAT)
+                ? VandeBharatTicket.getCateringCharges()
+                : 0.0;
+
+        double totalPerSeat = netPerSeat + gstPerSeat + cateringPerSeat;
         double grandTotal = Math.round(totalPerSeat * seatCount * 100.0) / 100.0;
 
-        return new FareBreakdown(base, mult, quotaSurge * seatCount, discount * seatCount,
-                0.0, Math.round(gstPerSeat * seatCount * 100.0) / 100.0, grandTotal);
+        return new FareBreakdown(
+                base,
+                mult,
+                Math.round(quotaSurge * seatCount * 100.0) / 100.0,
+                Math.round(discount * seatCount * 100.0) / 100.0,
+                Math.round(cateringPerSeat * seatCount * 100.0) / 100.0,
+                Math.round(gstPerSeat * seatCount * 100.0) / 100.0,
+                grandTotal);
     }
 }
