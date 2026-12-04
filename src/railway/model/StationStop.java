@@ -1,0 +1,66 @@
+package railway.model;
+
+/**
+ * Encapsulates an intermediate or terminal station stop along a train's itinerary.
+ */
+public class StationStop {
+    private final int stopNumber;
+    private final String stationCode;
+    private final String stationName;
+    private final String arrivalTime;
+    private final String departureTime;
+    private final int haltMinutes;
+    private final int distanceKm;
+    private final int dayNumber;
+
+    public StationStop(int stopNumber, String stationCode, String stationName,
+                       String arrivalTime, String departureTime, int haltMinutes,
+                       int distanceKm, int dayNumber) {
+        this.stopNumber = stopNumber;
+        this.stationCode = stationCode != null ? stationCode.trim().toUpperCase() : "";
+        this.stationName = stationName != null ? stationName.trim() : "";
+        this.arrivalTime = arrivalTime != null ? arrivalTime.trim() : "--";
+        this.departureTime = departureTime != null ? departureTime.trim() : "--";
+        this.haltMinutes = haltMinutes;
+        this.distanceKm = distanceKm;
+        this.dayNumber = dayNumber;
+    }
+
+    public int getStopNumber() {
+        return stopNumber;
+    }
+
+    public String getStationCode() {
+        return stationCode;
+    }
+
+    public String getStationName() {
+        return stationName;
+    }
+
+    public String getArrivalTime() {
+        return arrivalTime;
+    }
+
+    public String getDepartureTime() {
+        return departureTime;
+    }
+
+    public int getHaltMinutes() {
+        return haltMinutes;
+    }
+
+    public int getDistanceKm() {
+        return distanceKm;
+    }
+
+    public int getDayNumber() {
+        return dayNumber;
+    }
+
+    @Override
+    public String toString() {
+        return String.format("#%d [%s] %-22s Arr: %s | Dep: %s | Halt: %dm | %d km",
+                stopNumber, stationCode, stationName, arrivalTime, departureTime, haltMinutes, distanceKm);
+    }
+}

@@ -7,8 +7,10 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.stream.Collectors;
 import railway.exception.InvalidInputException;
+import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainSchedule;
 import railway.model.TrainType;
 
 /**
@@ -22,9 +24,11 @@ public class TrainService {
     private final List<Train> trainList = new ArrayList<>();
     // Demonstrates Hashtable as required by PrO-11 / LUO-4b
     private final Hashtable<String, Train> trainHashtable = new Hashtable<>();
+    private final Hashtable<String, TrainSchedule> scheduleHashtable = new Hashtable<>();
 
     public TrainService() {
         seedSampleData();
+        seedSchedules();
     }
 
     private void seedSampleData() {
@@ -38,6 +42,43 @@ public class TrainService {
                 "04:00 PM", "06:45 PM", 45, 150.0));
         addTrain(new Train("VB20607", "Vande Bharat Express", "Bengaluru", "Chennai",
                 "05:45 AM", "10:15 AM", 52, 550.0, TrainType.VANDE_BHARAT));
+    }
+
+    private void seedSchedules() {
+        // DEMO101 Schedule
+        TrainSchedule s101 = new TrainSchedule("DEMO101", "Campus Express");
+        s101.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "06:00 AM", 0, 0, 1));
+        s101.addStop(new StationStop(2, "KJM", "Krishnarajapuram", "06:18 AM", "06:20 AM", 2, 14, 1));
+        s101.addStop(new StationStop(3, "BWT", "Bangarapet Jn", "07:08 AM", "07:10 AM", 2, 70, 1));
+        s101.addStop(new StationStop(4, "KPD", "Katpadi Jn", "09:13 AM", "09:15 AM", 2, 229, 1));
+        s101.addStop(new StationStop(5, "AJJ", "Arakkonam Jn", "10:08 AM", "10:10 AM", 2, 290, 1));
+        s101.addStop(new StationStop(6, "MAS", "MGR Chennai Central", "11:30 AM", "--", 0, 362, 1));
+        addSchedule(s101);
+
+        // VB20607 Schedule (Vande Bharat)
+        TrainSchedule svb = new TrainSchedule("VB20607", "Vande Bharat Express");
+        svb.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "05:45 AM", 0, 0, 1));
+        svb.addStop(new StationStop(2, "KPD", "Katpadi Jn", "08:25 AM", "08:27 AM", 2, 229, 1));
+        svb.addStop(new StationStop(3, "MAS", "MGR Chennai Central", "10:15 AM", "--", 0, 362, 1));
+        addSchedule(svb);
+
+        // DEMO202 Schedule
+        TrainSchedule s202 = new TrainSchedule("DEMO202", "Student Superfast");
+        s202.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "07:15 AM", 0, 0, 1));
+        s202.addStop(new StationStop(2, "MYA", "Mandya", "08:45 AM", "08:47 AM", 2, 93, 1));
+        s202.addStop(new StationStop(3, "MYS", "Mysuru Jn", "10:00 AM", "--", 0, 139, 1));
+        addSchedule(s202);
+    }
+
+    public synchronized void addSchedule(TrainSchedule schedule) {
+        if (schedule != null) {
+            scheduleHashtable.put(schedule.getTrainNumber().toUpperCase(), schedule);
+        }
+    }
+
+    public TrainSchedule getTrainSchedule(String trainNumber) {
+        if (trainNumber == null) return null;
+        return scheduleHashtable.get(trainNumber.trim().toUpperCase());
     }
 
     public synchronized void addTrain(Train train) {

@@ -4,7 +4,9 @@ import java.util.List;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.SeniorPassenger;
+import railway.model.StationStop;
 import railway.model.Train;
+import railway.model.TrainSchedule;
 
 /**
  * Lightweight JSON serializer/deserializer with zero external dependencies.
@@ -14,9 +16,14 @@ public class JsonUtil {
 
     public static String toJson(Train t) {
         if (t == null) return "null";
+        String typeName = t.getTrainType() != null ? t.getTrainType().name() : "MAIL_EXPRESS";
+        String typeBadge = t.getTrainType() != null ? t.getTrainType().getBadge() : "🚆";
+        String typeDisplay = t.getTrainType() != null ? t.getTrainType().getDisplayName() : "Mail / Express";
+
         return String.format(
                 "{\"number\":\"%s\",\"name\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
-                "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"totalSeats\":%d,\"availableSeats\":%d,\"baseFare\":%.2f}",
+                "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"totalSeats\":%d,\"availableSeats\":%d,\"baseFare\":%.2f," +
+                "\"trainType\":\"%s\",\"trainTypeBadge\":\"%s\",\"trainTypeDisplay\":\"%s\"}",
                 escape(t.getNumber()),
                 escape(t.getName()),
                 escape(t.getSource()),
@@ -25,7 +32,10 @@ public class JsonUtil {
                 escape(t.getArrivalTime()),
                 t.getTotalSeats(),
                 t.getAvailableSeats(),
-                t.getBaseFare()
+                t.getBaseFare(),
+                escape(typeName),
+                escape(typeBadge),
+                escape(typeDisplay)
         );
     }
 
@@ -39,14 +49,51 @@ public class JsonUtil {
         return sb.toString();
     }
 
+    public static String toJson(StationStop stop) {
+        if (stop == null) return "null";
+        return String.format(
+                "{\"stopNumber\":%d,\"stationCode\":\"%s\",\"stationName\":\"%s\",\"arrivalTime\":\"%s\"," +
+                "\"departureTime\":\"%s\",\"haltMinutes\":%d,\"distanceKm\":%d,\"dayNumber\":%d}",
+                stop.getStopNumber(),
+                escape(stop.getStationCode()),
+                escape(stop.getStationName()),
+                escape(stop.getArrivalTime()),
+                escape(stop.getDepartureTime()),
+                stop.getHaltMinutes(),
+                stop.getDistanceKm(),
+                stop.getDayNumber()
+        );
+    }
+
+    public static String toJson(TrainSchedule s) {
+        if (s == null) return "null";
+        StringBuilder stopsJson = new StringBuilder("[");
+        List<StationStop> stops = s.getStops();
+        for (int i = 0; i < stops.size(); i++) {
+            stopsJson.append(toJson(stops.get(i)));
+            if (i < stops.size() - 1) stopsJson.append(",");
+        }
+        stopsJson.append("]");
+
+        return String.format(
+                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stops\":%s}",
+                escape(s.getTrainNumber()),
+                escape(s.getTrainName()),
+                s.getTotalDistanceKm(),
+                stopsJson
+        );
+    }
+
     public static String toJson(Booking b) {
         if (b == null) return "null";
         boolean isSenior = b.getPassenger() instanceof SeniorPassenger;
         String statusLabel = b.getStatusLabel();
+        String seatsAllocated = b.getAllocatedSeatsSummary();
 
         return String.format(
                 "{\"pnr\":\"%s\",\"status\":\"%s\",\"statusLabel\":\"%s\",\"waitingListNumber\":%d,\"quota\":\"%s\",\"isTatkal\":%b," +
-                "\"fare\":%.2f,\"seatCount\":%d,\"ticketClass\":\"%s\",\"classDisplayName\":\"%s\",\"bookingTime\":\"%s\"," +
+                "\"fare\":%.2f,\"refundAmount\":%.2f,\"cancellationFee\":%.2f,\"allocatedSeats\":\"%s\",\"seatCount\":%d," +
+                "\"ticketClass\":\"%s\",\"classDisplayName\":\"%s\",\"bookingTime\":\"%s\"," +
                 "\"passenger\":{\"name\":\"%s\",\"age\":%d,\"category\":\"%s\",\"isSenior\":%b}," +
                 "\"train\":{\"number\":\"%s\",\"name\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
                 "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"availableSeats\":%d}}",
@@ -57,6 +104,9 @@ public class JsonUtil {
                 escape(b.getQuota()),
                 b.isTatkal(),
                 b.getFare(),
+                b.getRefundAmount(),
+                b.getCancellationFee(),
+                escape(seatsAllocated),
                 b.getSeatCount(),
                 escape(b.getTicketClass().name()),
                 escape(b.getTicketClass().getDisplayName()),
@@ -119,7 +169,7 @@ public class JsonUtil {
         return defaultValue;
     }
 
-    private static String escape(String s) {
+    public static String escape(String s) {
         if (s == null) return "";
         return s.replace("\\", "\\\\")
                 .replace("\"", "\\\"")

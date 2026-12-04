@@ -22,6 +22,7 @@ import railway.exception.RailwayException;
 import railway.model.Booking;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainSchedule;
 import railway.repository.BookingRepository;
 import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
@@ -164,6 +165,30 @@ public class WebServer {
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Found " + results.size() + " train(s)", dataJson));
                 } catch (RailwayException ex) {
                     sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
+                }
+            } else if (path.endsWith("/schedule")) {
+                // /api/trains/{number}/schedule
+                String[] parts = path.split("/");
+                String trainNum = parts[parts.length - 2];
+                TrainSchedule schedule = trainService.getTrainSchedule(trainNum);
+                if (schedule != null) {
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Schedule for " + trainNum, JsonUtil.toJson(schedule)));
+                } else {
+                    sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "No schedule found for " + trainNum, null));
+                }
+            } else if (path.endsWith("/live")) {
+                // /api/trains/{number}/live
+                String[] parts = path.split("/");
+                String trainNum = parts[parts.length - 2];
+                TrainSchedule schedule = trainService.getTrainSchedule(trainNum);
+                if (schedule != null) {
+                    int progress = query.containsKey("progress") ? Integer.parseInt(query.get("progress")) : 45;
+                    String status = schedule.getLiveRunningStatus(progress);
+                    String dataJson = String.format("{\"trainNumber\":\"%s\",\"status\":\"%s\",\"progress\":%d}",
+                            JsonUtil.escape(trainNum), JsonUtil.escape(status), progress);
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Live status", dataJson));
+                } else {
+                    sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "No schedule found for " + trainNum, null));
                 }
             } else if (path.endsWith("/waiting-list")) {
                 // /api/trains/{number}/waiting-list
