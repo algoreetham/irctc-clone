@@ -16,6 +16,18 @@ public class StationStop {
     public StationStop(int stopNumber, String stationCode, String stationName,
                        String arrivalTime, String departureTime, int haltMinutes,
                        int distanceKm, int dayNumber) {
+        if (stopNumber <= 0) {
+            throw new IllegalArgumentException("Stop number must be positive.");
+        }
+        if (haltMinutes < 0) {
+            throw new IllegalArgumentException("Halt minutes cannot be negative.");
+        }
+        if (distanceKm < 0) {
+            throw new IllegalArgumentException("Distance cannot be negative.");
+        }
+        if (dayNumber < 1) {
+            throw new IllegalArgumentException("Day number must be at least 1.");
+        }
         this.stopNumber = stopNumber;
         this.stationCode = stationCode != null ? stationCode.trim().toUpperCase() : "";
         this.stationName = stationName != null ? stationName.trim() : "";
@@ -56,6 +68,20 @@ public class StationStop {
 
     public int getDayNumber() {
         return dayNumber;
+    }
+
+    /**
+     * Returns true if this stop is the origin station (no prior arrival time).
+     */
+    public boolean isOrigin() {
+        return "--".equals(arrivalTime) || stopNumber == 1;
+    }
+
+    /**
+     * Returns true if this stop is the terminal destination (no onward departure time).
+     */
+    public boolean isTerminal() {
+        return "--".equals(departureTime);
     }
 
     @Override
