@@ -68,6 +68,23 @@ public class TrainService {
         s202.addStop(new StationStop(2, "MYA", "Mandya", "08:45 AM", "08:47 AM", 2, 93, 1));
         s202.addStop(new StationStop(3, "MYS", "Mysuru Jn", "10:00 AM", "--", 0, 139, 1));
         addSchedule(s202);
+
+        // DEMO303 Schedule
+        TrainSchedule s303 = new TrainSchedule("DEMO303", "Project Intercity");
+        s303.addStop(new StationStop(1, "MAS", "MGR Chennai Central", "--", "05:30 AM", 0, 0, 1));
+        s303.addStop(new StationStop(2, "NLR", "Nellore", "07:55 AM", "07:57 AM", 2, 176, 1));
+        s303.addStop(new StationStop(3, "BZA", "Vijayawada Jn", "10:40 AM", "10:50 AM", 10, 431, 1));
+        s303.addStop(new StationStop(4, "WL", "Warangal", "12:35 PM", "12:37 PM", 2, 639, 1));
+        s303.addStop(new StationStop(5, "HYB", "Hyderabad Deccan", "02:00 PM", "--", 0, 790, 1));
+        addSchedule(s303);
+
+        // DEMO404 Schedule
+        TrainSchedule s404 = new TrainSchedule("DEMO404", "Learning Express");
+        s404.addStop(new StationStop(1, "MYS", "Mysuru Jn", "--", "04:00 PM", 0, 0, 1));
+        s404.addStop(new StationStop(2, "MYA", "Mandya", "04:42 PM", "04:44 PM", 2, 46, 1));
+        s404.addStop(new StationStop(3, "KGI", "Kengeri", "06:10 PM", "06:12 PM", 2, 127, 1));
+        s404.addStop(new StationStop(4, "SBC", "KSR Bengaluru", "06:45 PM", "--", 0, 139, 1));
+        addSchedule(s404);
     }
 
     public synchronized void addSchedule(TrainSchedule schedule) {
@@ -79,6 +96,15 @@ public class TrainService {
     public TrainSchedule getTrainSchedule(String trainNumber) {
         if (trainNumber == null) return null;
         return scheduleHashtable.get(trainNumber.trim().toUpperCase());
+    }
+
+    /**
+     * Returns an unmodifiable list of all registered train schedules sorted by train number.
+     */
+    public List<TrainSchedule> getAllSchedules() {
+        return scheduleHashtable.values().stream()
+                .sorted(Comparator.comparing(TrainSchedule::getTrainNumber))
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     public synchronized void addTrain(Train train) {
