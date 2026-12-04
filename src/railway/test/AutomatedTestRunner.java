@@ -11,10 +11,18 @@ import railway.exception.BookingNotFoundException;
 import railway.exception.InvalidInputException;
 import railway.exception.RailwayException;
 import railway.exception.SeatUnavailableException;
+import railway.model.AllocatedSeat;
+import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.DivyangPassenger;
+import railway.model.Passenger;
+import railway.model.Quota;
+import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainSchedule;
+import railway.model.VandeBharatTicket;
 import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
 import railway.service.BookingService;
@@ -61,6 +69,8 @@ public class AutomatedTestRunner {
         testCase18_JdbcDatabasePersistence();
         testCase19_MultithreadedConcurrentBooking();
         testCase20_HashtableAndLambdaStreams();
+        testCase21_TrainScheduleAndStationStop();
+        testCase22_DomainModelsQuotaDivyangVandeBharat();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -513,6 +523,91 @@ public class AutomatedTestRunner {
                     "Verified Hashtable indexing and Stream filtering/sorting");
         } catch (Exception e) {
             assertTrue("Test 20: Hashtable & Lambda Streams (CO-4)", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase21_TrainScheduleAndStationStop() {
+        TrainService trainService = new TrainService();
+        try {
+            TrainSchedule s101 = trainService.getTrainSchedule("DEMO101");
+            TrainSchedule s303 = trainService.getTrainSchedule("DEMO303");
+            TrainSchedule s404 = trainService.getTrainSchedule("DEMO404");
+
+            boolean schedulesLoaded = (s101 != null && s303 != null && s404 != null);
+            boolean stopsValid = s101.getStopCount() == 6
+                    && s101.getTotalDistanceKm() == 362
+                    && s101.findStopByCode("kpd") != null
+                    && s101.getOrigin().isOrigin()
+                    && s101.getDestination().isTerminal();
+
+            String atOrigin = s101.getLiveRunningStatus(0);
+            String midJourney = s101.getLiveRunningStatus(50);
+            String atDest = s101.getLiveRunningStatus(100);
+            boolean liveStatusValid = atOrigin.startsWith("At Source:")
+                    && midJourney.startsWith("Departed ")
+                    && atDest.startsWith("Arrived at Destination:");
+
+            // Single-stop edge case guard
+            TrainSchedule singleStop = new TrainSchedule("SHUTTLE1", "Campus Shuttle");
+            singleStop.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "08:00 AM", 0, 0, 1));
+            boolean singleStopSafe = singleStop.getLiveRunningStatus(50).startsWith("At Station:");
+
+            boolean invalidStopRejected = false;
+            try {
+                new StationStop(0, "BAD", "Invalid Stop", "--", "09:00 AM", 0, 0, 1);
+            } catch (IllegalArgumentException expected) {
+                invalidStopRejected = true;
+            }
+
+            boolean pass = schedulesLoaded && stopsValid && liveStatusValid && singleStopSafe && invalidStopRejected;
+            assertTrue("Test 21: TrainSchedule & StationStop", pass,
+                    "Verified schedules (DEMO101/303/404), stop lookup, live status, and bounds");
+        } catch (Exception e) {
+            assertTrue("Test 21: TrainSchedule & StationStop", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase22_DomainModelsQuotaDivyangVandeBharat() {
+        try {
+            boolean quotaValid = Quota.fromString("TQ") == Quota.TATKAL
+                    && Quota.fromString("unknown") == Quota.GENERAL
+                    && !Quota.TATKAL.isConcessionAllowed()
+                    && Quota.DIVYANGJAN.isConcessionAllowed();
+
+            DivyangPassenger divyang = new DivyangPassenger("Kavya Rao", 26, "udid-9981");
+            boolean divyangValid = divyang.getFareDiscountFactor() == 0.50
+                    && "UDID-9981".equals(divyang.getDisabilityCardNumber());
+
+            boolean blankUdidRejected = false;
+            try {
+                new DivyangPassenger("Kavya Rao", 26, "   ");
+            } catch (IllegalArgumentException expected) {
+                blankUdidRejected = true;
+            }
+
+            Train vbTrain = new Train("VB20607", "Vande Bharat Express", "Bengaluru", "Chennai",
+                    "05:45 AM", "10:15 AM", 10, 500.0);
+            Passenger adult = new Passenger("Rohan", 30);
+            VandeBharatTicket lowDemand = new VandeBharatTicket("PNR-VB1", adult, vbTrain, 1, TicketClass.CHAIR_CAR);
+            double lowFare = lowDemand.calculateFare(); // 500 * 1.8 * 1.0 + 185 = 1085.0
+
+            vbTrain.reserveSeats(8); // 80% occupancy -> 1.25x dynamic surge
+            VandeBharatTicket highDemand = new VandeBharatTicket("PNR-VB2", adult, vbTrain, 1, TicketClass.CHAIR_CAR);
+            double highFare = highDemand.calculateFare(); // 500 * 1.8 * 1.25 + 185 = 1310.0
+
+            AllocatedSeat seat = new AllocatedSeat("b1", 1, BerthType.LOWER);
+            boolean seatValid = "B1-1 (LB)".equals(seat.getFormatted());
+
+            boolean pass = quotaValid && divyangValid && blankUdidRejected
+                    && Math.abs(lowFare - 1085.0) < 0.01
+                    && Math.abs(highFare - 1310.0) < 0.01
+                    && seatValid;
+
+            assertTrue("Test 22: Quota, Divyang, VB & Seat", pass,
+                    String.format("Verified Quota, Divyang 50%%, VB Surge (₹%.0f -> ₹%.0f), Seat %s",
+                            lowFare, highFare, seat.getFormatted()));
+        } catch (Exception e) {
+            assertTrue("Test 22: Quota, Divyang, VB & Seat", false, "Exception: " + e.getMessage());
         }
     }
 }
