@@ -279,7 +279,7 @@ return trainList.stream()
 
 ### 6.5 Database Connectivity (JDBC) and Servlets (CO-5, PrO-13, PrO-14, PrO-15)
 - **JDBC Persistence:** `JdbcBookingRepository` connects via `DriverManager.getConnection("jdbc:sqlite:data/railway.db")`. It utilizes `PreparedStatement` with SQL parameter binding and atomic transactions (`setAutoCommit(false)`, `commit()`, `rollback()`).
-- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests, returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
+- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, and `/api/ai/disha`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
 
 ---
 
@@ -307,8 +307,13 @@ return trainList.stream()
 | **18** | **SQLite JDBC Database Query** | Insert and query via JDBC | Record stored and retrieved via `PreparedStatement` | **PASS** |
 | **19** | **Concurrent Thread Booking** | 20 parallel threads on 20 seats | All 20 seats allocated without race conditions | **PASS** |
 | **20** | **Hashtable & Lambda Streams** | Hashtable lookup & Stream filter | Verified $O(1)$ lookup and sorted lambda stream output | **PASS** |
-| **21** | REST API Endpoints | `GET /api/trains`, `POST /api/bookings` | Returns `200 OK` / `201 Created` JSON payloads | **PASS** |
+| **21** | REST API Endpoints | `GET /api/trains`, `/schedule`, `/live`, `POST /api/bookings` | Returns `200 OK` / `201 Created` JSON payloads | **PASS** |
 | **22** | Responsive Web Interface | Browser load on `http://localhost:8080` | All tabs, modals, and e-Tickets render responsively | **PASS** |
+| **23** | **TrainSchedule & StationStop** | `DEMO101`, `DEMO303`, `DEMO404`, single-stop edge case | Validates stops, lookup by code, and live running status | **PASS** |
+| **24** | **Domain Models (Quota/Divyang/VB/Berth)** | `Quota.fromString`, `DivyangPassenger`, `VandeBharatTicket`, `AllocatedSeat` | Enforces 50% concession, dynamic occupancy surge, and `LB` formatting | **PASS** |
+| **25** | **FareCalculatorService Breakdown** | Senior AC, Tatkal AC, Vande Bharat Chair Car | Computes 5% AC GST, 40% senior concession, Tatkal surge, and catering | **PASS** |
+| **26** | **CancellationPolicy Tiered Refunds** | >48h, 48–12h, 12–4h, <4h, Tatkal, Waiting List | Deducts tiered fees and WL ₹60 clerkage accurately | **PASS** |
+| **27** | **Ask DISHA 2.0 & JsonUtil** | Schedule/live/Divyang/refund prompts and JSON helpers | Routes NLP intents and parses/serializes JSON cleanly | **PASS** |
 
 ---
 

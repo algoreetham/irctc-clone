@@ -7,7 +7,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-22%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-27%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 [![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
 
 <p align="center">
@@ -291,7 +291,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive 22-case automated test suite verifying every academic rubric and edge case:
+The repository includes a comprehensive 27-assertion automated test suite (25 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
 
 ```bash
 ./compile.sh
@@ -324,9 +324,14 @@ The repository includes a comprehensive 22-case automated test suite verifying e
 [PASS] Test 18: SQLite JDBC Persistence (CO-5)    - Saved and queried booking via PreparedStatement
 [PASS] Test 19: Multithreaded Sync (CO-3)         - 20 concurrent threads reserved seats without race conditions
 [PASS] Test 20: Hashtable & Lambda Streams (CO-4) - Verified Hashtable indexing and Stream filtering/sorting
+[PASS] Test 21: TrainSchedule & StationStop       - Verified schedules (DEMO101/303/404), stop lookup, live status, and bounds
+[PASS] Test 22: Quota, Divyang, VB & Seat         - Verified Quota, Divyang 50%, VB Surge (₹1085 -> ₹1310), Seat B1-1 (LB)
+[PASS] Test 23: FareCalculatorService Breakdown   - Verified AC GST, 40% senior discount, Tatkal no-concession surge, and VB catering
+[PASS] Test 24: CancellationPolicy Tiers          - Verified >48h, 48-12h (25%), 12-4h (50%), <4h (0%), Tatkal (0%), and WL clerkage
+[PASS] Test 25: DishaChatbot & JsonUtil           - Verified schedule/live/Divyang/refund NLP intents and JsonUtil parsing/serialization
 
 ================================================================
-   TEST SUMMARY: 22 PASSED, 0 FAILED (TOTAL 22)
+   TEST SUMMARY: 27 PASSED, 0 FAILED (TOTAL 27)
 ================================================================
 ```
 
@@ -340,11 +345,16 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | :--- | :--- | :--- |
 | `GET` | `/api/trains` | Retrieves all trains with live seat availability |
 | `GET` | `/api/trains/search?source=...&destination=...` | Filters timetable for matching routes |
+| `GET` | `/api/trains/{number}` | Retrieves details for a single train |
+| `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
+| `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress |
+| `GET` | `/api/trains/{number}/waiting-list` | Retrieves FIFO waiting list queue for the train |
 | `POST` | `/api/bookings` | Reserves a ticket (supports General and Tatkal quotas) |
 | `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
 | `POST` | `/api/bookings/{pnr}/cancel` | Cancels ticket and triggers WL auto-promotion |
 | `POST` | `/api/ai/rush?trainNumber=...` | Triggers $>15$ AI bot Tatkal rush on the selected train |
 | `GET` | `/api/ai/feed?limit=10` | Streams real-time AI swarm booking events |
+| `GET` | `/api/ai/status` | Returns active state and speed mode of the AI swarm |
 | `POST` | `/api/ai/disha` | Sends conversational message to Ask DISHA 2.0 NLP |
 | `POST` | `/api/ai/toggle?mode=NORMAL\|RUSH\|OFF` | Sets AI background swarm frequency |
 
