@@ -6,8 +6,11 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import railway.model.Booking;
+import railway.model.StationStop;
 import railway.model.Train;
+import railway.model.TrainSchedule;
 import railway.service.BookingService;
+import railway.service.CancellationPolicy;
 import railway.service.TrainService;
 
 /**
@@ -178,6 +181,48 @@ public class DishaChatbotService {
             );
         }
 
+        // 3B. TRAIN SCHEDULE & LIVE RUNNING STATUS
+        boolean wantsLive = msg.contains("live") || msg.contains("running") || msg.contains("where is") || msg.contains("track");
+        boolean wantsSchedule = msg.contains("schedule") || msg.contains("stops") || msg.contains("timetable") || msg.contains("route map");
+        if (wantsLive || wantsSchedule) {
+            for (Train t : trainService.getAllTrains()) {
+                if (msg.contains(t.getNumber().toLowerCase()) || msg.contains(t.getName().toLowerCase())) {
+                    TrainSchedule schedule = trainService.getTrainSchedule(t.getNumber());
+                    if (schedule != null) {
+                        if (wantsLive && !wantsSchedule) {
+                            String liveStatus = schedule.getLiveRunningStatus(45);
+                            String reply = String.format(
+                                "📡 **Live Running Status: %s | %s**\n\n" +
+                                "- **Status:** %s\n" +
+                                "- **Total Distance:** %d km across %d stops\n" +
+                                "- **Origin ➔ Destination:** %s ➔ %s\n\n" +
+                                "Open **Route & Live** on the train card to scrub simulated journey progress!",
+                                t.getNumber(), t.getName(), liveStatus,
+                                schedule.getTotalDistanceKm(), schedule.getStopCount(),
+                                t.getSource(), t.getDestination()
+                            );
+                            return new ChatResponse(reply, "TRAIN_LIVE_STATUS", "SHOW_SCHEDULE",
+                                "{\"trainNumber\":\"" + t.getNumber() + "\"}",
+                                Arrays.asList("Schedule of " + t.getNumber(), "Book on " + t.getNumber(), "Trigger Tatkal Rush on " + t.getNumber()));
+                        } else {
+                            StringBuilder sb = new StringBuilder();
+                            sb.append(String.format("🗺️ **Timetable for %s | %s** (%d km)\n\n",
+                                t.getNumber(), t.getName(), schedule.getTotalDistanceKm()));
+                            for (StationStop stop : schedule.getStops()) {
+                                sb.append(String.format("- **#%d [%s] %s** — Arr: `%s` | Dep: `%s` | %d km\n",
+                                    stop.getStopNumber(), stop.getStationCode(), stop.getStationName(),
+                                    stop.getArrivalTime(), stop.getDepartureTime(), stop.getDistanceKm()));
+                            }
+                            sb.append("\n📡 **Live:** ").append(schedule.getLiveRunningStatus(45));
+                            return new ChatResponse(sb.toString(), "TRAIN_SCHEDULE", "SHOW_SCHEDULE",
+                                "{\"trainNumber\":\"" + t.getNumber() + "\"}",
+                                Arrays.asList("Live status of " + t.getNumber(), "Book on " + t.getNumber(), "Show all trains"));
+                        }
+                    }
+                }
+            }
+        }
+
         // 4. ROUTE & TRAIN SEARCH
         String detectedSource = null;
         String detectedDest = null;
@@ -261,7 +306,20 @@ public class DishaChatbotService {
             }
         }
 
-        // 6. SENIOR CITIZEN & CONCESSIONS
+        // 6. SENIOR CITIZEN, DIVYANGJAN & CONCESSIONS
+        if (msg.contains("divyang") || msg.contains("udid") || msg.contains("disability") || msg.contains("handicapped")) {
+            return new ChatResponse(
+                "♿ **Divyangjan Concession Rules (`DivyangPassenger`):**\n\n" +
+                "1. **Eligibility:** Travelers holding a valid **UDID / Disability Certificate**.\n" +
+                "2. **Discount Rate:** **50% statutory concession** on base fare (except Tatkal quota).\n" +
+                "3. **Berth Priority:** Automatic Lower Berth (`LB`) preference during seat allocation.",
+                "DIVYANG_CONCESSION_INFO",
+                null,
+                null,
+                Arrays.asList("Senior Citizen Concession", "Bengaluru to Chennai trains", "Refund policy")
+            );
+        }
+
         if (msg.contains("senior") || msg.contains("discount") || msg.contains("concession") || msg.contains("age") || msg.contains("elderly")) {
             return new ChatResponse(
                 "👵 **Senior Citizen Concession Rules (Alliance University CDAP - CO-2):**\n\n" +
@@ -272,7 +330,27 @@ public class DishaChatbotService {
                 "CONCESSION_INFO",
                 null,
                 null,
-                Arrays.asList("Bengaluru to Chennai trains", "Simulate 5 AI bookings", "Check PNR Status")
+                Arrays.asList("Divyangjan concession", "Bengaluru to Chennai trains", "Check PNR Status")
+            );
+        }
+
+        // 6B. REFUND & CANCELLATION POLICY
+        if (msg.contains("refund") || msg.contains("cancellation fee") || msg.contains("cancel rule") || msg.contains("clerkage")) {
+            return new ChatResponse(
+                String.format(
+                    "💸 **IRCTC Tiered Cancellation & Refund Policy (`CancellationPolicy`):**\n\n" +
+                    "- **> 48 hrs before departure:** Flat fee per berth (AC/EC: ₹240, CC: ₹180, SL: ₹120, 2S: ₹60).\n" +
+                    "- **48 hrs – 12 hrs:** **25%%** deduction (subject to class flat minimum).\n" +
+                    "- **12 hrs – 4 hrs:** **50%%** deduction (subject to class flat minimum).\n" +
+                    "- **< 4 hrs / Chart Prepared:** **0%% refund**.\n" +
+                    "- **Waiting List (WL):** Flat **₹%.0f** clerkage per berth.\n" +
+                    "- **Confirmed Tatkal:** Non-refundable (**0%% refund**).",
+                    CancellationPolicy.CLERKAGE_CHARGE_WL
+                ),
+                "REFUND_POLICY",
+                null,
+                null,
+                Arrays.asList("Check PNR Status", "Waiting list auto-promotion", "Schedule of DEMO101")
             );
         }
 
