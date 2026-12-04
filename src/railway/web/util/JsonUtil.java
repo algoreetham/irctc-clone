@@ -40,6 +40,9 @@ public class JsonUtil {
     }
 
     public static String trainsToJson(List<Train> trains) {
+        if (trains == null || trains.isEmpty()) {
+            return "[]";
+        }
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < trains.size(); i++) {
             sb.append(toJson(trains.get(i)));
@@ -126,6 +129,9 @@ public class JsonUtil {
     }
 
     public static String bookingsToJson(List<Booking> bookings) {
+        if (bookings == null || bookings.isEmpty()) {
+            return "[]";
+        }
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < bookings.size(); i++) {
             sb.append(toJson(bookings.get(i)));
@@ -141,7 +147,8 @@ public class JsonUtil {
     }
 
     public static String extractJsonString(String json, String key) {
-        String pattern = "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"";
+        if (json == null || key == null) return null;
+        String pattern = "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"";
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(json);
         if (m.find()) {
             return m.group(1).trim();
@@ -150,7 +157,8 @@ public class JsonUtil {
     }
 
     public static int extractJsonInt(String json, String key, int defaultValue) {
-        String pattern = "\"" + key + "\"\\s*:\\s*([0-9]+)";
+        if (json == null || key == null) return defaultValue;
+        String pattern = "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*(-?[0-9]+)";
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(json);
         if (m.find()) {
             try {
@@ -160,8 +168,21 @@ public class JsonUtil {
         return defaultValue;
     }
 
+    public static double extractJsonDouble(String json, String key, double defaultValue) {
+        if (json == null || key == null) return defaultValue;
+        String pattern = "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(json);
+        if (m.find()) {
+            try {
+                return Double.parseDouble(m.group(1).trim());
+            } catch (NumberFormatException ignored) {}
+        }
+        return defaultValue;
+    }
+
     public static boolean extractJsonBool(String json, String key, boolean defaultValue) {
-        String pattern = "\"" + key + "\"\\s*:\\s*(true|false)";
+        if (json == null || key == null) return defaultValue;
+        String pattern = "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*(true|false)";
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(json);
         if (m.find()) {
             return Boolean.parseBoolean(m.group(1).trim());
