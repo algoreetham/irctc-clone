@@ -271,6 +271,7 @@ function createIrctcTrainCard(train) {
             </div>
 
             <div class="card-actions-row">
+                <button type="button" class="btn-card-schedule" title="View Train Route & Live Status" onclick="openScheduleModal('${train.number}')">🗺️ Route &amp; Live</button>
                 <button type="button" class="btn-book-class" onclick="openBookingModal('${train.number}', 'GENERAL')">Book Now</button>
                 <button type="button" class="btn-card-rush" title="Simulate AI Passenger Tatkal Bookings" onclick="triggerTatkalRushOnTrain('${train.number}')">⚡ Tatkal Rush</button>
             </div>
@@ -588,6 +589,85 @@ function closeModal(modalId) {
 }
 
 // -------------------------------------------------------------
+// TRAIN SCHEDULE & LIVE RUNNING STATUS MODAL
+// -------------------------------------------------------------
+async function openScheduleModal(trainNumber) {
+    const modal = document.getElementById('schedule-modal');
+    if (!modal) return;
+
+    const titleEl = document.getElementById('schedule-modal-title');
+    const subtitleEl = document.getElementById('schedule-modal-subtitle');
+    const tbody = document.getElementById('schedule-stops-tbody');
+    const slider = document.getElementById('schedule-progress-slider');
+    const progressVal = document.getElementById('schedule-progress-val');
+    const liveBanner = document.getElementById('schedule-live-banner');
+
+    titleEl.textContent = `${trainNumber} - TRAIN TIMETABLE & LIVE STATUS`;
+    subtitleEl.textContent = 'Fetching route timetable...';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px;">Loading timetable...</td></tr>';
+    liveBanner.textContent = 'Fetching live running status...';
+
+    if (slider) {
+        slider.value = '45';
+        if (progressVal) progressVal.textContent = '45%';
+        slider.oninput = () => {
+            if (progressVal) progressVal.textContent = `${slider.value}%`;
+            refreshLiveStatus(trainNumber, slider.value);
+        };
+    }
+
+    modal.classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/schedule`);
+        const json = await res.json();
+        if (json.success && json.data) {
+            const sched = json.data;
+            titleEl.textContent = `${sched.trainNumber} | ${sched.trainName.toUpperCase()}`;
+            subtitleEl.textContent = `Total Route Distance: ${sched.totalDistanceKm} km • ${(sched.stops || []).length} Scheduled Stops`;
+
+            tbody.innerHTML = (sched.stops || []).map(stop => `
+                <tr>
+                    <td>${stop.stopNumber}</td>
+                    <td><code>${stop.stationCode}</code></td>
+                    <td><strong>${stop.stationName}</strong></td>
+                    <td>${stop.arrivalTime}</td>
+                    <td>${stop.departureTime}</td>
+                    <td>${stop.haltMinutes > 0 ? stop.haltMinutes + 'm' : '--'}</td>
+                    <td>${stop.distanceKm} km</td>
+                    <td>Day ${stop.dayNumber}</td>
+                </tr>
+            `).join('');
+
+            refreshLiveStatus(trainNumber, slider ? slider.value : 45);
+        } else {
+            subtitleEl.textContent = 'Timetable unavailable';
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#c62828; padding:16px;">${json.message || 'No schedule found for this train.'}</td></tr>`;
+            liveBanner.textContent = 'Live status unavailable without scheduled stops.';
+        }
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#c62828; padding:16px;">Failed to load schedule: ${err.message}</td></tr>`;
+    }
+}
+
+async function refreshLiveStatus(trainNumber, progress) {
+    const liveBanner = document.getElementById('schedule-live-banner');
+    if (!liveBanner) return;
+
+    try {
+        const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live?progress=${encodeURIComponent(progress)}`);
+        const json = await res.json();
+        if (json.success && json.data) {
+            liveBanner.innerHTML = `📡 <strong>LIVE STATUS (${json.data.progress}%):</strong> ${json.data.status}`;
+        } else {
+            liveBanner.textContent = json.message || 'Live status unavailable.';
+        }
+    } catch (err) {
+        liveBanner.textContent = 'Unable to fetch live status.';
+    }
+}
+
+// -------------------------------------------------------------
 // OFFICIAL IRCTC ELECTRONIC RESERVATION SLIP (ERS)
 // -------------------------------------------------------------
 function displayErsTicket(booking) {
@@ -614,7 +694,7 @@ function displayErsTicket(booking) {
         const isTatkal = booking.quota === 'TATKAL' || booking.isTatkal;
         const berthStatus = booking.status === 'WAITING_LIST' 
             ? (isTatkal ? `TQWL-${booking.waitingListNumber}` : `WL-${booking.waitingListNumber}`)
-            : (isTatkal ? 'TATKAL CONFIRMED / COACH S1' : 'CONFIRMED / COACH S1');
+            : (booking.allocatedSeats || (isTatkal ? 'TATKAL CONFIRMED / COACH S1' : 'CONFIRMED / COACH S1'));
 
         tbody.innerHTML = `
             <tr>
@@ -685,6 +765,7 @@ async function lookupPnr(pnr) {
                         <div><strong>Train:</strong> ${b.train.number} - ${b.train.name}</div>
                         <div><strong>Route:</strong> ${b.train.source} ➔ ${b.train.destination}</div>
                         <div><strong>Class / Seats:</strong> ${b.classDisplayName} (${b.seatCount} seat(s))</div>
+                        <div><strong>Berth / Coach:</strong> ${b.allocatedSeats || b.statusLabel || b.status}</div>
                         <div><strong>Total Fare:</strong> ₹${b.fare.toFixed(2)}</div>
                         <div><strong>Booked At:</strong> ${b.bookingTime}</div>
                     </div>

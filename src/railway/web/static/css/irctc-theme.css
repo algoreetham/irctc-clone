@@ -2014,4 +2014,48 @@ body {
     border-radius: 50%;
 }
 
+/* Train Schedule & Live Running Status Modal */
+.btn-card-schedule {
+    background: #eef2f8;
+    color: var(--irctc-navy);
+    border: 1px solid #c5d1e6;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-card-schedule:hover {
+    background: #dfe7f5;
+}
+
+.schedule-live-banner {
+    background: #e8f5e9;
+    border: 1px solid #a5d6a7;
+    color: #1b5e20;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 14px;
+}
+
+.schedule-progress-bar-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: #f4f6fa;
+    border: 1px solid #dcdfe6;
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    margin-bottom: 12px;
+}
+
+.schedule-progress-bar-wrap input[type="range"] {
+    flex: 1;
+    accent-color: var(--irctc-navy);
+    cursor: pointer;
+}
+
 

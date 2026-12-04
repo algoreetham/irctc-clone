@@ -168,6 +168,9 @@ function handleDishaAction(actionType, payload) {
     } else if (actionType === 'SELECT_TRAIN' && payload.trainNumber) {
         switchTab('search-tab');
         openBookingModal(payload.trainNumber, 'GENERAL');
+    } else if (actionType === 'SHOW_SCHEDULE' && payload.trainNumber) {
+        switchTab('search-tab');
+        openScheduleModal(payload.trainNumber);
     } else if (actionType === 'REFRESH_FEED') {
         pollAiFeedOnce();
     }

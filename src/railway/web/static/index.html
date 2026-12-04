@@ -597,6 +597,52 @@
         </div>
     </div>
 
+    <!-- 8B. TRAIN SCHEDULE & LIVE RUNNING STATUS MODAL -->
+    <div id="schedule-modal" class="modal-overlay hidden">
+        <div class="ers-ticket-container" style="max-width:740px;">
+            <div class="ers-header">
+                <div>
+                    <h3 id="schedule-modal-title" style="font-size:16px; font-weight:800; letter-spacing:0.3px;">TRAIN TIMETABLE &amp; LIVE RUNNING STATUS</h3>
+                    <span id="schedule-modal-subtitle" style="font-size:11px; opacity:0.85;">Indian Railways Route &amp; Live GPS Simulation</span>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="closeModal('schedule-modal')">&times;</button>
+            </div>
+            <div class="ers-body" style="background-image:none; padding:20px;">
+                <div id="schedule-live-banner" class="schedule-live-banner">
+                    Fetching live running status...
+                </div>
+
+                <div class="schedule-progress-bar-wrap">
+                    <label for="schedule-progress-slider" style="font-size:12px; font-weight:700; color:#213d77;">
+                        Simulated Journey Progress: <span id="schedule-progress-val">45%</span>
+                    </label>
+                    <input type="range" id="schedule-progress-slider" min="0" max="100" value="45">
+                </div>
+
+                <table class="ers-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Code</th>
+                            <th>Station</th>
+                            <th>Arrives</th>
+                            <th>Departs</th>
+                            <th>Halt</th>
+                            <th>Distance</th>
+                            <th>Day</th>
+                        </tr>
+                    </thead>
+                    <tbody id="schedule-stops-tbody">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="ers-footer-actions">
+                <button type="button" class="btn-card-rush" style="background:#eef2f8; color:#213d77; border:1px solid #d0d7e5;" onclick="closeModal('schedule-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 9. 3D TATKAL WARP SPEED FX & HUD OVERLAY -->
     <div id="tatkal-warp-overlay" class="tatkal-warp-overlay hidden">
         <canvas id="tatkal-warp-canvas"></canvas>
