@@ -20,6 +20,7 @@ import railway.ai.DishaChatbotService;
 import railway.exception.BookingNotFoundException;
 import railway.exception.RailwayException;
 import railway.model.Booking;
+import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
@@ -67,17 +68,8 @@ public class WebServer {
         TrainService trainService = new TrainService();
         DemoPaymentService paymentService = new DemoPaymentService();
 
-        // Seed additional authentic IRCTC trains for the web portal
-        trainService.addTrain(new Train("12007", "Shatabdi Express", "Bengaluru", "Chennai",
-                "06:00 AM", "11:00 AM", 60, 420.0));
-        trainService.addTrain(new Train("20607", "Vande Bharat Express", "Bengaluru", "Mysuru",
-                "05:45 AM", "07:35 AM", 40, 360.0));
-        trainService.addTrain(new Train("12658", "Chennai Central Mail", "Bengaluru", "Chennai",
-                "10:40 PM", "04:30 AM", 55, 290.0));
-        trainService.addTrain(new Train("12610", "Mysuru Express", "Mysuru", "Bengaluru",
-                "07:00 AM", "09:40 AM", 50, 180.0));
-        trainService.addTrain(new Train("12760", "Charminar Express", "Chennai", "Hyderabad",
-                "06:10 PM", "08:00 AM", 45, 520.0));
+        // Seed additional authentic IRCTC trains & schedules for the web portal
+        seedWebPortalTrainsAndSchedules(trainService);
 
         // Demonstrates JDBC persistence (CO-5, PrO-13)
         BookingRepository repository;
@@ -125,6 +117,54 @@ public class WebServer {
         System.out.println("================================================================\n");
     }
 
+    private static void seedWebPortalTrainsAndSchedules(TrainService trainService) {
+        trainService.addTrain(new Train("12007", "Shatabdi Express", "Bengaluru", "Chennai",
+                "06:00 AM", "11:00 AM", 60, 420.0));
+        trainService.addTrain(new Train("20607", "Vande Bharat Express", "Bengaluru", "Mysuru",
+                "05:45 AM", "07:35 AM", 40, 360.0));
+        trainService.addTrain(new Train("12658", "Chennai Central Mail", "Bengaluru", "Chennai",
+                "10:40 PM", "04:30 AM", 55, 290.0));
+        trainService.addTrain(new Train("12610", "Mysuru Express", "Mysuru", "Bengaluru",
+                "07:00 AM", "09:40 AM", 50, 180.0));
+        trainService.addTrain(new Train("12760", "Charminar Express", "Chennai", "Hyderabad",
+                "06:10 PM", "08:00 AM", 45, 520.0));
+
+        TrainSchedule s12007 = new TrainSchedule("12007", "Shatabdi Express");
+        s12007.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "06:00 AM", 0, 0, 1));
+        s12007.addStop(new StationStop(2, "KJM", "Krishnarajapuram", "06:15 AM", "06:17 AM", 2, 14, 1));
+        s12007.addStop(new StationStop(3, "KPD", "Katpadi Jn", "08:48 AM", "08:50 AM", 2, 229, 1));
+        s12007.addStop(new StationStop(4, "MAS", "MGR Chennai Central", "11:00 AM", "--", 0, 362, 1));
+        trainService.addSchedule(s12007);
+
+        TrainSchedule s20607 = new TrainSchedule("20607", "Vande Bharat Express");
+        s20607.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "05:45 AM", 0, 0, 1));
+        s20607.addStop(new StationStop(2, "MYA", "Mandya", "06:45 AM", "06:47 AM", 2, 93, 1));
+        s20607.addStop(new StationStop(3, "MYS", "Mysuru Jn", "07:35 AM", "--", 0, 139, 1));
+        trainService.addSchedule(s20607);
+
+        TrainSchedule s12658 = new TrainSchedule("12658", "Chennai Central Mail");
+        s12658.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "10:40 PM", 0, 0, 1));
+        s12658.addStop(new StationStop(2, "BWT", "Bangarapet Jn", "11:48 PM", "11:50 PM", 2, 70, 1));
+        s12658.addStop(new StationStop(3, "KPD", "Katpadi Jn", "02:13 AM", "02:15 AM", 2, 229, 2));
+        s12658.addStop(new StationStop(4, "AJJ", "Arakkonam Jn", "03:13 AM", "03:15 AM", 2, 290, 2));
+        s12658.addStop(new StationStop(5, "MAS", "MGR Chennai Central", "04:30 AM", "--", 0, 362, 2));
+        trainService.addSchedule(s12658);
+
+        TrainSchedule s12610 = new TrainSchedule("12610", "Mysuru Express");
+        s12610.addStop(new StationStop(1, "MYS", "Mysuru Jn", "--", "07:00 AM", 0, 0, 1));
+        s12610.addStop(new StationStop(2, "MYA", "Mandya", "07:40 AM", "07:42 AM", 2, 46, 1));
+        s12610.addStop(new StationStop(3, "SBC", "KSR Bengaluru", "09:40 AM", "--", 0, 139, 1));
+        trainService.addSchedule(s12610);
+
+        TrainSchedule s12760 = new TrainSchedule("12760", "Charminar Express");
+        s12760.addStop(new StationStop(1, "MAS", "MGR Chennai Central", "--", "06:10 PM", 0, 0, 1));
+        s12760.addStop(new StationStop(2, "NLR", "Nellore", "08:35 PM", "08:37 PM", 2, 176, 1));
+        s12760.addStop(new StationStop(3, "BZA", "Vijayawada Jn", "12:15 AM", "12:25 AM", 10, 431, 2));
+        s12760.addStop(new StationStop(4, "WL", "Warangal", "03:40 AM", "03:42 AM", 2, 639, 2));
+        s12760.addStop(new StationStop(5, "HYB", "Hyderabad Deccan", "08:00 AM", "--", 0, 790, 2));
+        trainService.addSchedule(s12760);
+    }
+
     public void stop() {
         if (waitingListWorker != null) {
             waitingListWorker.shutdown();
@@ -168,8 +208,11 @@ public class WebServer {
                 }
             } else if (path.endsWith("/schedule")) {
                 // /api/trains/{number}/schedule
-                String[] parts = path.split("/");
-                String trainNum = parts[parts.length - 2];
+                String trainNum = extractTrainNumberFromSubPath(path);
+                if (trainNum == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid schedule URL", null));
+                    return;
+                }
                 TrainSchedule schedule = trainService.getTrainSchedule(trainNum);
                 if (schedule != null) {
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Schedule for " + trainNum, JsonUtil.toJson(schedule)));
@@ -178,22 +221,42 @@ public class WebServer {
                 }
             } else if (path.endsWith("/live")) {
                 // /api/trains/{number}/live
-                String[] parts = path.split("/");
-                String trainNum = parts[parts.length - 2];
+                String trainNum = extractTrainNumberFromSubPath(path);
+                if (trainNum == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid live status URL", null));
+                    return;
+                }
                 TrainSchedule schedule = trainService.getTrainSchedule(trainNum);
                 if (schedule != null) {
-                    int progress = query.containsKey("progress") ? Integer.parseInt(query.get("progress")) : 45;
+                    int progress = 45;
+                    if (query.containsKey("progress") && !query.get("progress").trim().isEmpty()) {
+                        try {
+                            progress = Integer.parseInt(query.get("progress").trim());
+                        } catch (NumberFormatException ex) {
+                            sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid progress value; expected integer 0-100.", null));
+                            return;
+                        }
+                    }
+                    progress = Math.max(0, Math.min(100, progress));
                     String status = schedule.getLiveRunningStatus(progress);
-                    String dataJson = String.format("{\"trainNumber\":\"%s\",\"status\":\"%s\",\"progress\":%d}",
-                            JsonUtil.escape(trainNum), JsonUtil.escape(status), progress);
+                    String dataJson = String.format(
+                            "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"status\":\"%s\",\"progress\":%d}",
+                            JsonUtil.escape(schedule.getTrainNumber()),
+                            JsonUtil.escape(schedule.getTrainName()),
+                            schedule.getTotalDistanceKm(),
+                            JsonUtil.escape(status),
+                            progress);
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Live status", dataJson));
                 } else {
                     sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "No schedule found for " + trainNum, null));
                 }
             } else if (path.endsWith("/waiting-list")) {
                 // /api/trains/{number}/waiting-list
-                String[] parts = path.split("/");
-                String trainNum = parts[parts.length - 2];
+                String trainNum = extractTrainNumberFromSubPath(path);
+                if (trainNum == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid waiting list URL", null));
+                    return;
+                }
                 List<Booking> wl = bookingService.getWaitingList(trainNum);
                 sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Waiting list for " + trainNum, JsonUtil.bookingsToJson(wl)));
             } else if (path.startsWith("/api/trains/")) {
@@ -208,6 +271,15 @@ public class WebServer {
                 List<Train> all = trainService.getAllTrains();
                 sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "All demo trains", JsonUtil.trainsToJson(all)));
             }
+        }
+
+        private String extractTrainNumberFromSubPath(String path) {
+            String[] parts = path.split("/");
+            if (parts.length < 5) {
+                return null;
+            }
+            String trainNum = parts[parts.length - 2].trim();
+            return trainNum.isEmpty() ? null : trainNum;
         }
     }
 
