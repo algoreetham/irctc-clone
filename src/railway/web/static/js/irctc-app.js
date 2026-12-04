@@ -26,6 +26,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initial load
     loadInitialTrains();
     startAiFeedPolling();
+
+    // Keyboard accessibility: close open modals / DISHA dialog with Escape
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(m => m.classList.add('hidden'));
+            const dishaDialog = document.getElementById('disha-dialog');
+            if (dishaDialog && !dishaDialog.classList.contains('hidden')) {
+                dishaDialog.classList.add('hidden');
+            }
+        }
+    });
 });
 
 // -------------------------------------------------------------
@@ -71,13 +82,19 @@ function initTabs() {
 }
 
 function switchTab(tabId) {
-    document.querySelectorAll('.nav-item-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.nav-item-btn').forEach(b => {
+        b.classList.remove('active');
+        if (b.hasAttribute('data-tab')) b.setAttribute('aria-selected', 'false');
+    });
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
 
     const activeNav = document.querySelector(`.nav-item-btn[data-tab="${tabId}"]`);
     const activePanel = document.getElementById(tabId);
 
-    if (activeNav) activeNav.classList.add('active');
+    if (activeNav) {
+        activeNav.classList.add('active');
+        activeNav.setAttribute('aria-selected', 'true');
+    }
     if (activePanel) activePanel.classList.add('active');
 
     // Trigger tab-specific loaders
