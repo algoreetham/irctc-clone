@@ -7,18 +7,24 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import railway.ai.AiSwarmManager;
+import railway.ai.DishaChatbotService;
 import railway.exception.BookingNotFoundException;
 import railway.exception.InvalidInputException;
 import railway.exception.RailwayException;
 import railway.exception.SeatUnavailableException;
+import railway.model.ACTicket;
 import railway.model.AllocatedSeat;
 import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.DivyangPassenger;
+import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.Quota;
+import railway.model.SeniorPassenger;
 import railway.model.StationStop;
+import railway.model.TatkalTicket;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
@@ -26,8 +32,11 @@ import railway.model.VandeBharatTicket;
 import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
 import railway.service.BookingService;
+import railway.service.CancellationPolicy;
 import railway.service.DemoPaymentService;
+import railway.service.FareCalculatorService;
 import railway.service.TrainService;
+import railway.web.util.JsonUtil;
 
 /**
  * Automated Test Runner verifying all 20 scenarios.
@@ -71,6 +80,9 @@ public class AutomatedTestRunner {
         testCase20_HashtableAndLambdaStreams();
         testCase21_TrainScheduleAndStationStop();
         testCase22_DomainModelsQuotaDivyangVandeBharat();
+        testCase23_FareCalculatorBreakdown();
+        testCase24_CancellationPolicyTiers();
+        testCase25_DishaChatbotAndJsonUtil();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -608,6 +620,117 @@ public class AutomatedTestRunner {
                             lowFare, highFare, seat.getFormatted()));
         } catch (Exception e) {
             assertTrue("Test 22: Quota, Divyang, VB & Seat", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase23_FareCalculatorBreakdown() {
+        TrainService trainService = new TrainService();
+        FareCalculatorService calc = new FareCalculatorService();
+        try {
+            Train demo101 = trainService.getTrainByNumber("DEMO101"); // base 250
+            Train vb = trainService.getTrainByNumber("VB20607");      // base 550, VANDE_BHARAT
+
+            SeniorPassenger senior = new SeniorPassenger("Lakshmi", 65);
+            FareCalculatorService.FareBreakdown seniorAc = calc.calculateFare(
+                    demo101, senior, TicketClass.AC, Quota.GENERAL, 1);
+            // gross 625, 40% discount 250, net 375, GST 5% 18.75 -> 393.75
+            boolean seniorValid = Math.abs(seniorAc.getConcessionDiscount() - 250.0) < 0.01
+                    && Math.abs(seniorAc.getGstAmount() - 18.75) < 0.01
+                    && Math.abs(seniorAc.getTotalFare() - 393.75) < 0.01;
+
+            FareCalculatorService.FareBreakdown tatkalAc = calc.calculateFare(
+                    demo101, senior, TicketClass.AC, Quota.TATKAL, 1);
+            // Tatkal disallows concession: gross 625 + 187.50 surge = 812.50, GST 40.625 -> 853.13
+            boolean tatkalValid = tatkalAc.getConcessionDiscount() == 0.0
+                    && Math.abs(tatkalAc.getQuotaSurcharge() - 187.50) < 0.01
+                    && Math.abs(tatkalAc.getTotalFare() - 853.13) < 0.01;
+
+            Passenger adult = new Passenger("Arjun", 29);
+            FareCalculatorService.FareBreakdown vbBreak = calc.calculateFare(
+                    vb, adult, TicketClass.CHAIR_CAR, Quota.GENERAL, 2);
+            boolean vbValid = Math.abs(vbBreak.getCateringCharge() - 370.0) < 0.01;
+
+            assertTrue("Test 23: FareCalculatorService Breakdown", seniorValid && tatkalValid && vbValid,
+                    "Verified AC GST, 40% senior discount, Tatkal no-concession surge, and VB catering");
+        } catch (Exception e) {
+            assertTrue("Test 23: FareCalculatorService Breakdown", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase24_CancellationPolicyTiers() {
+        TrainService trainService = new TrainService();
+        try {
+            Train train = trainService.getTrainByNumber("DEMO101");
+            Passenger p = new Passenger("Suresh", 34);
+
+            ACTicket acTicket = new ACTicket("PNR-C1", p, train, 1);
+            Booking confirmedAc = new Booking("PNR-C1", p, train, 1, TicketClass.AC, acTicket, 1000.0,
+                    null, BookingStatus.CONFIRMED, 0, "GENERAL");
+
+            CancellationPolicy.RefundResult r72 = CancellationPolicy.calculateRefund(confirmedAc, 72.0);
+            CancellationPolicy.RefundResult r24 = CancellationPolicy.calculateRefund(confirmedAc, 24.0);
+            CancellationPolicy.RefundResult r8 = CancellationPolicy.calculateRefund(confirmedAc, 8.0);
+            CancellationPolicy.RefundResult r2 = CancellationPolicy.calculateRefund(confirmedAc, 2.0);
+
+            TatkalTicket tatkalTicket = new TatkalTicket("PNR-C2", p, train, 1, TicketClass.SLEEPER);
+            Booking tatkalBooking = new Booking("PNR-C2", p, train, 1, TicketClass.SLEEPER, tatkalTicket, 600.0,
+                    null, BookingStatus.CONFIRMED, 0, "TATKAL");
+            CancellationPolicy.RefundResult rTatkal = CancellationPolicy.calculateRefund(tatkalBooking, 72.0);
+
+            GeneralTicket wlTicket = new GeneralTicket("PNR-C3", p, train, 1);
+            Booking wlBooking = new Booking("PNR-C3", p, train, 1, TicketClass.GENERAL, wlTicket, 250.0,
+                    null, BookingStatus.WAITING_LIST, 1, "GENERAL");
+            CancellationPolicy.RefundResult rWl = CancellationPolicy.calculateRefund(wlBooking, 10.0);
+
+            boolean pass = Math.abs(r72.getRefundAmount() - 760.0) < 0.01
+                    && Math.abs(r24.getRefundAmount() - 750.0) < 0.01
+                    && Math.abs(r8.getRefundAmount() - 500.0) < 0.01
+                    && r2.getRefundAmount() == 0.0 && !r2.isRefundable()
+                    && rTatkal.getRefundAmount() == 0.0
+                    && Math.abs(rWl.getRefundAmount() - 190.0) < 0.01;
+
+            assertTrue("Test 24: CancellationPolicy Tiers", pass,
+                    "Verified >48h, 48-12h (25%), 12-4h (50%), <4h (0%), Tatkal (0%), and WL clerkage");
+        } catch (Exception e) {
+            assertTrue("Test 24: CancellationPolicy Tiers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase25_DishaChatbotAndJsonUtil() {
+        String testDb = "data/test_disha_tc25.csv";
+        new File(testDb).delete();
+        TrainService trainService = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, trainService);
+        BookingService bookingService = new BookingService(trainService, new DemoPaymentService(), repo);
+        AiSwarmManager swarmManager = new AiSwarmManager(trainService, bookingService);
+
+        try {
+            DishaChatbotService disha = new DishaChatbotService(trainService, bookingService, swarmManager);
+            DishaChatbotService.ChatResponse schedResp = disha.processMessage("schedule of DEMO101");
+            DishaChatbotService.ChatResponse liveResp = disha.processMessage("live status of VB20607");
+            DishaChatbotService.ChatResponse divyangResp = disha.processMessage("divyangjan concession");
+            DishaChatbotService.ChatResponse refundResp = disha.processMessage("cancellation refund policy");
+
+            boolean dishaValid = "TRAIN_SCHEDULE".equals(schedResp.intent)
+                    && "SHOW_SCHEDULE".equals(schedResp.actionType)
+                    && "TRAIN_LIVE_STATUS".equals(liveResp.intent)
+                    && "DIVYANG_CONCESSION_INFO".equals(divyangResp.intent)
+                    && "REFUND_POLICY".equals(refundResp.intent);
+
+            String schedJson = JsonUtil.toJson(trainService.getTrainSchedule("DEMO101"));
+            boolean jsonValid = JsonUtil.extractJsonInt("{\"delta\":-15}", "delta", 0) == -15
+                    && Math.abs(JsonUtil.extractJsonDouble("{\"fare\":425.75}", "fare", 0.0) - 425.75) < 0.001
+                    && "[]".equals(JsonUtil.trainsToJson(null))
+                    && schedJson.contains("\"trainNumber\":\"DEMO101\"")
+                    && schedJson.contains("Katpadi Jn");
+
+            assertTrue("Test 25: DishaChatbot & JsonUtil", dishaValid && jsonValid,
+                    "Verified schedule/live/Divyang/refund NLP intents and JsonUtil parsing/serialization");
+        } catch (Exception e) {
+            assertTrue("Test 25: DishaChatbot & JsonUtil", false, "Exception: " + e.getMessage());
+        } finally {
+            swarmManager.shutdown();
+            new File(testDb).delete();
         }
     }
 }
