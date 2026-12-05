@@ -162,6 +162,43 @@ public class TrainService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Filters trains by their TrainType classification (e.g., VANDE_BHARAT, SHATABDI).
+     */
+    public List<Train> getTrainsByType(TrainType trainType) {
+        if (trainType == null) {
+            return getAllTrains();
+        }
+        return trainList.stream()
+                .filter(t -> t.getTrainType() == trainType)
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Finds all trains whose scheduled stops match the given station code or name.
+     */
+    public List<Train> searchTrainsByStation(String stationQuery) {
+        if (stationQuery == null || stationQuery.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        String query = stationQuery.trim();
+        return scheduleHashtable.values().stream()
+                .filter(s -> s.findStopByCode(query) != null || s.findStopByName(query) != null)
+                .map(s -> getTrainByNumber(s.getTrainNumber()))
+                .filter(t -> t != null)
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns remaining seats for a train number, or -1 if train does not exist.
+     */
+    public int getRemainingSeats(String trainNumber) {
+        Train train = getTrainByNumber(trainNumber);
+        return (train != null) ? train.getAvailableSeats() : -1;
+    }
+
     private void validateRoute(String source, String destination) throws InvalidInputException {
         if (source == null || source.trim().isEmpty()) {
             throw new InvalidInputException("Source station cannot be empty or blank.");
