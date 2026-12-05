@@ -19,6 +19,12 @@ public class StationStop {
         if (stopNumber <= 0) {
             throw new IllegalArgumentException("Stop number must be positive.");
         }
+        if (stationCode == null || stationCode.trim().isEmpty()) {
+            throw new IllegalArgumentException("Station code cannot be blank.");
+        }
+        if (stationName == null || stationName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Station name cannot be blank.");
+        }
         if (haltMinutes < 0) {
             throw new IllegalArgumentException("Halt minutes cannot be negative.");
         }
@@ -29,8 +35,8 @@ public class StationStop {
             throw new IllegalArgumentException("Day number must be at least 1.");
         }
         this.stopNumber = stopNumber;
-        this.stationCode = stationCode != null ? stationCode.trim().toUpperCase() : "";
-        this.stationName = stationName != null ? stationName.trim() : "";
+        this.stationCode = stationCode.trim().toUpperCase();
+        this.stationName = stationName.trim();
         this.arrivalTime = arrivalTime != null ? arrivalTime.trim() : "--";
         this.departureTime = departureTime != null ? departureTime.trim() : "--";
         this.haltMinutes = haltMinutes;

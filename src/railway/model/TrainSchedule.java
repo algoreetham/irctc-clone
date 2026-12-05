@@ -2,6 +2,7 @@ package railway.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -17,9 +18,13 @@ public class TrainSchedule {
         this.trainName = trainName != null ? trainName.trim() : "";
     }
 
+    /**
+     * Adds a stop to the schedule and keeps stops ordered by stop number.
+     */
     public synchronized void addStop(StationStop stop) {
         if (stop != null) {
             stops.add(stop);
+            stops.sort(Comparator.comparingInt(StationStop::getStopNumber));
         }
     }
 
@@ -47,6 +52,9 @@ public class TrainSchedule {
         return stops.isEmpty() ? null : stops.get(stops.size() - 1);
     }
 
+    /**
+     * Finds a stop by its 2-5 letter station code (case-insensitive).
+     */
     public synchronized StationStop findStopByCode(String stationCode) {
         if (stationCode == null || stationCode.trim().isEmpty()) {
             return null;
@@ -54,6 +62,22 @@ public class TrainSchedule {
         String code = stationCode.trim().toUpperCase();
         for (StationStop stop : stops) {
             if (stop.getStationCode().equals(code)) {
+                return stop;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds the first stop whose station name contains the given query (case-insensitive).
+     */
+    public synchronized StationStop findStopByName(String stationQuery) {
+        if (stationQuery == null || stationQuery.trim().isEmpty()) {
+            return null;
+        }
+        String needle = stationQuery.trim().toLowerCase();
+        for (StationStop stop : stops) {
+            if (stop.getStationName().toLowerCase().contains(needle)) {
                 return stop;
             }
         }
