@@ -161,7 +161,7 @@ public class BookingService {
                 case AC:
                 case CHAIR_CAR:
                 case EXECUTIVE_CHAIR_CAR:
-                    ticket = new ACTicket(pnr, passenger, train, seatCount);
+                    ticket = new ACTicket(pnr, passenger, train, seatCount, ticketClass);
                     break;
                 case GENERAL:
                 default:

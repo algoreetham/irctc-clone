@@ -6,13 +6,17 @@ package railway.model;
  *
  * Official Indian Railways / IRCTC Tatkal Rules:
  * 1. Fixed Tatkal surcharge applied per berth:
+ *    - Executive Chair Car (EC): +₹400 per passenger
  *    - AC Class (3A): +₹300 per passenger
+ *    - AC Chair Car (CC): +₹225 per passenger
  *    - Sleeper Class (SL): +₹150 per passenger
  *    - General Class (2S): +₹50 per passenger
  * 2. No concessions (including Senior Citizen) are permitted under Tatkal quota.
  */
 public class TatkalTicket extends Ticket {
+    public static final double TATKAL_EC_SURCHARGE = 400.0;
     public static final double TATKAL_AC_SURCHARGE = 300.0;
+    public static final double TATKAL_CC_SURCHARGE = 225.0;
     public static final double TATKAL_SL_SURCHARGE = 150.0;
     public static final double TATKAL_GEN_SURCHARGE = 50.0;
 
@@ -22,8 +26,14 @@ public class TatkalTicket extends Ticket {
         super(pnr, passenger, train, seatCount, ticketClass);
 
         switch (ticketClass) {
+            case EXECUTIVE_CHAIR_CAR:
+                this.tatkalSurcharge = TATKAL_EC_SURCHARGE * seatCount;
+                break;
             case AC:
                 this.tatkalSurcharge = TATKAL_AC_SURCHARGE * seatCount;
+                break;
+            case CHAIR_CAR:
+                this.tatkalSurcharge = TATKAL_CC_SURCHARGE * seatCount;
                 break;
             case SLEEPER:
                 this.tatkalSurcharge = TATKAL_SL_SURCHARGE * seatCount;
@@ -41,7 +51,7 @@ public class TatkalTicket extends Ticket {
         double baseRate = getTrain().getBaseFare();
         double classMultiplier = getTicketClass().getFareMultiplier();
         double baseTotal = baseRate * classMultiplier * getSeatCount();
-        return baseTotal + tatkalSurcharge;
+        return Math.round((baseTotal + tatkalSurcharge) * 100.0) / 100.0;
     }
 
     public double getTatkalSurcharge() {
