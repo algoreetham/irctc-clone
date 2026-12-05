@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.Stack;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import railway.exception.BookingNotFoundException;
 import railway.exception.InvalidInputException;
 import railway.exception.RailwayException;
@@ -22,6 +23,7 @@ import railway.model.BookingStatus;
 import railway.model.DivyangPassenger;
 import railway.model.GeneralTicket;
 import railway.model.Passenger;
+import railway.model.Quota;
 import railway.model.SeniorPassenger;
 import railway.model.SleeperTicket;
 import railway.model.TatkalTicket;
@@ -71,11 +73,15 @@ public class BookingService {
         return trainService;
     }
 
+    private String normalizeTrainNumber(String trainNumber) {
+        return (trainNumber == null) ? "" : trainNumber.trim().toUpperCase();
+    }
+
     private synchronized void syncWaitingListsFromRepository() {
         for (Booking b : bookingRepository.findAll()) {
             if (b.isWaitingList() && b.getTrain() != null) {
                 Queue<Booking> queue = trainWaitingQueues.computeIfAbsent(
-                        b.getTrain().getNumber(), k -> new LinkedList<>()
+                        normalizeTrainNumber(b.getTrain().getNumber()), k -> new LinkedList<>()
                 );
                 queue.add(b);
             }
@@ -310,17 +316,17 @@ public class BookingService {
     }
 
     public synchronized Booking peekWaitingList(String trainNumber) {
-        Queue<Booking> queue = trainWaitingQueues.get(trainNumber);
+        Queue<Booking> queue = trainWaitingQueues.get(normalizeTrainNumber(trainNumber));
         return (queue != null) ? queue.peek() : null;
     }
 
     public synchronized Booking pollWaitingList(String trainNumber) {
-        Queue<Booking> queue = trainWaitingQueues.get(trainNumber);
+        Queue<Booking> queue = trainWaitingQueues.get(normalizeTrainNumber(trainNumber));
         return (queue != null) ? queue.poll() : null;
     }
 
     public synchronized List<Booking> getWaitingList(String trainNumber) {
-        Queue<Booking> queue = trainWaitingQueues.get(trainNumber);
+        Queue<Booking> queue = trainWaitingQueues.get(normalizeTrainNumber(trainNumber));
         if (queue == null || queue.isEmpty()) {
             return Collections.emptyList();
         }
@@ -333,6 +339,35 @@ public class BookingService {
 
     public List<Booking> getBookingHistory() {
         return bookingRepository.findAll();
+    }
+
+    /**
+     * Returns all bookings associated with a specific train number (case-insensitive).
+     */
+    public List<Booking> getBookingsByTrain(String trainNumber) {
+        String normalized = normalizeTrainNumber(trainNumber);
+        if (normalized.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return bookingRepository.findAll().stream()
+                .filter(b -> b.getTrain() != null && normalized.equals(normalizeTrainNumber(b.getTrain().getNumber())))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Estimates a transparent fare breakdown for a prospective reservation.
+     */
+    public FareCalculatorService.FareBreakdown estimateFare(String trainNumber, int passengerAge,
+                                                             TicketClass ticketClass, Quota quota, int seatCount)
+            throws InvalidInputException {
+        Train train = trainService.getTrainByNumber(trainNumber);
+        if (train == null) {
+            throw new InvalidInputException("No train found with number: " + trainNumber);
+        }
+        Passenger passenger = (passengerAge >= SeniorPassenger.MIN_SENIOR_AGE)
+                ? new SeniorPassenger("Prospective Passenger", passengerAge)
+                : new Passenger("Prospective Passenger", Math.max(1, passengerAge));
+        return new FareCalculatorService().calculateFare(train, passenger, ticketClass, quota, seatCount);
     }
 
     /**
