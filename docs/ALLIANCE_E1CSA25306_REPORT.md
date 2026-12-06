@@ -279,7 +279,7 @@ return trainList.stream()
 
 ### 6.5 Database Connectivity (JDBC) and Servlets (CO-5, PrO-13, PrO-14, PrO-15)
 - **JDBC Persistence:** `JdbcBookingRepository` connects via `DriverManager.getConnection("jdbc:sqlite:data/railway.db")`. It utilizes `PreparedStatement` with SQL parameter binding and atomic transactions (`setAutoCommit(false)`, `commit()`, `rollback()`).
-- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, and `/api/ai/disha`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
+- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/trains/station`, `/api/trains/fare`, and `/api/ai/disha`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
 
 ---
 
@@ -314,6 +314,9 @@ return trainList.stream()
 | **25** | **FareCalculatorService Breakdown** | Senior AC, Tatkal AC, Vande Bharat Chair Car | Computes 5% AC GST, 40% senior concession, Tatkal surge, and catering | **PASS** |
 | **26** | **CancellationPolicy Tiered Refunds** | >48h, 48–12h, 12–4h, <4h, Tatkal, Waiting List | Deducts tiered fees and WL ₹60 clerkage accurately | **PASS** |
 | **27** | **Ask DISHA 2.0 & JsonUtil** | Schedule/live/Divyang/refund prompts and JSON helpers | Routes NLP intents and parses/serializes JSON cleanly | **PASS** |
+| **28** | **Tatkal CC/EC & Schedule Ordering** | `CHAIR_CAR`, `EXECUTIVE_CHAIR_CAR`, blank stop code, out-of-order stops | Applies ₹225/₹400 surcharges, rejects invalid stops, and sorts itinerary | **PASS** |
+| **29** | **TrainService & CSV Fidelity** | `searchTrainsByStation("kpd")`, `getTrainsByType`, CSV reload with commas | Returns halting trains, normalizes WL keys, and preserves `CHAIR_CAR`/`TATKAL` | **PASS** |
+| **30** | **DISHA Fare/Stop & JSON Breakdown** | `"fare on DEMO101"`, `"trains stopping at KPD"`, Vande Bharat query | Computes itemized fares, resolves station halts, and serializes `FareBreakdown` | **PASS** |
 
 ---
 

@@ -7,7 +7,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-27%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-30%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 [![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
 
 <p align="center">
@@ -291,7 +291,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive 27-assertion automated test suite (25 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
+The repository includes a comprehensive 30-assertion automated test suite (28 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
 
 ```bash
 ./compile.sh
@@ -329,9 +329,12 @@ The repository includes a comprehensive 27-assertion automated test suite (25 te
 [PASS] Test 23: FareCalculatorService Breakdown   - Verified AC GST, 40% senior discount, Tatkal no-concession surge, and VB catering
 [PASS] Test 24: CancellationPolicy Tiers          - Verified >48h, 48-12h (25%), 12-4h (50%), <4h (0%), Tatkal (0%), and WL clerkage
 [PASS] Test 25: DishaChatbot & JsonUtil           - Verified schedule/live/Divyang/refund NLP intents and JsonUtil parsing/serialization
+[PASS] Test 26: Tatkal CC/EC & Schedule Ordering  - Verified Tatkal CC/EC surcharges, ACTicket class guard, blank station rejection, and stop sorting
+[PASS] Test 27: TrainService & Repo Fidelity      - Verified station search, TrainType filter, normalized WL queue, fare estimate, and CSV round-trip
+[PASS] Test 28: Disha Fare/Stop & Json Breakdown  - Verified DISHA fare/station/VB intents and FareBreakdown JSON serialization
 
 ================================================================
-   TEST SUMMARY: 27 PASSED, 0 FAILED (TOTAL 27)
+   TEST SUMMARY: 30 PASSED, 0 FAILED (TOTAL 30)
 ================================================================
 ```
 
@@ -345,6 +348,8 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | :--- | :--- | :--- |
 | `GET` | `/api/trains` | Retrieves all trains with live seat availability |
 | `GET` | `/api/trains/search?source=...&destination=...` | Filters timetable for matching routes |
+| `GET` | `/api/trains/station?q=...` | Searches trains halting at an intermediate station code or name |
+| `GET` | `/api/trains/fare?trainNumber=...&ticketClass=...&quota=...&age=...&seats=...` | Calculates transparent fare breakdown (GST, concession, surcharge, catering) |
 | `GET` | `/api/trains/{number}` | Retrieves details for a single train |
 | `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
 | `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress |
