@@ -20,9 +20,12 @@ import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.SeniorPassenger;
 import railway.model.SleeperTicket;
+import railway.model.TatkalTicket;
 import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainType;
+import railway.model.VandeBharatTicket;
 import railway.service.TrainService;
 
 /**
@@ -30,7 +33,7 @@ import railway.service.TrainService;
  * Demonstrates File I/O, Character Stream classes (CO-4, PrO-12, LUO-4e).
  */
 public class FileBookingRepository implements BookingRepository {
-    private static final String CSV_HEADER = "PNR,PassengerName,PassengerAge,IsSenior,TrainNumber,SeatCount,TicketClass,Fare,BookingTime,Status,WaitingListNumber";
+    private static final String CSV_HEADER = "PNR,PassengerName,PassengerAge,IsSenior,TrainNumber,SeatCount,TicketClass,Fare,BookingTime,Status,WaitingListNumber,Quota";
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     private final String filePath;
@@ -112,6 +115,7 @@ public class FileBookingRepository implements BookingRepository {
             LocalDateTime bookingTime = LocalDateTime.parse(parts[8].trim(), ISO_FORMATTER);
             BookingStatus status = BookingStatus.valueOf(parts[9].trim());
             int wlNumber = (parts.length >= 11 && !parts[10].trim().isEmpty()) ? Integer.parseInt(parts[10].trim()) : 0;
+            String quota = (parts.length >= 12 && !parts[11].trim().isEmpty()) ? parts[11].trim().toUpperCase() : "GENERAL";
 
             Passenger passenger;
             if (isSenior && passengerAge >= SeniorPassenger.MIN_SENIOR_AGE) {
@@ -126,20 +130,28 @@ public class FileBookingRepository implements BookingRepository {
             }
 
             Ticket ticket;
-            switch (ticketClass) {
-                case SLEEPER:
-                    ticket = new SleeperTicket(pnr, passenger, train, seatCount);
-                    break;
-                case AC:
-                    ticket = new ACTicket(pnr, passenger, train, seatCount);
-                    break;
-                case GENERAL:
-                default:
-                    ticket = new GeneralTicket(pnr, passenger, train, seatCount);
-                    break;
+            if ("TATKAL".equalsIgnoreCase(quota)) {
+                ticket = new TatkalTicket(pnr, passenger, train, seatCount, ticketClass);
+            } else if (train.getTrainType() == TrainType.VANDE_BHARAT) {
+                ticket = new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
+            } else {
+                switch (ticketClass) {
+                    case SLEEPER:
+                        ticket = new SleeperTicket(pnr, passenger, train, seatCount);
+                        break;
+                    case AC:
+                    case CHAIR_CAR:
+                    case EXECUTIVE_CHAIR_CAR:
+                        ticket = new ACTicket(pnr, passenger, train, seatCount, ticketClass);
+                        break;
+                    case GENERAL:
+                    default:
+                        ticket = new GeneralTicket(pnr, passenger, train, seatCount);
+                        break;
+                }
             }
 
-            return new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber);
+            return new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber, quota);
         } catch (Exception ex) {
             System.err.println("[Repository Warning] Skipping malformed record: " + line + " (" + ex.getMessage() + ")");
             return null;
@@ -197,9 +209,10 @@ public class FileBookingRepository implements BookingRepository {
 
     private String formatToCsv(Booking b) {
         boolean isSenior = b.getPassenger() instanceof SeniorPassenger;
+        String safeName = b.getPassenger().getName().replace(",", " ").replace("\n", " ").replace("\r", " ").trim();
         return String.join(",",
                 b.getPnr(),
-                b.getPassenger().getName(),
+                safeName,
                 String.valueOf(b.getPassenger().getAge()),
                 String.valueOf(isSenior),
                 b.getTrain().getNumber(),
@@ -208,7 +221,8 @@ public class FileBookingRepository implements BookingRepository {
                 String.format("%.2f", b.getFare()),
                 b.getBookingTime().format(ISO_FORMATTER),
                 b.getStatus().name(),
-                String.valueOf(b.getWaitingListNumber())
+                String.valueOf(b.getWaitingListNumber()),
+                b.getQuota()
         );
     }
 }

@@ -20,6 +20,8 @@ import railway.model.SleeperTicket;
 import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
+import railway.model.TrainType;
+import railway.model.VandeBharatTicket;
 import railway.service.TrainService;
 
 /**
@@ -196,17 +198,23 @@ public class JdbcBookingRepository implements BookingRepository {
         }
 
         Ticket ticket;
-        switch (ticketClass) {
-            case SLEEPER:
-                ticket = new SleeperTicket(pnr, passenger, train, seatCount);
-                break;
-            case AC:
-                ticket = new ACTicket(pnr, passenger, train, seatCount);
-                break;
-            case GENERAL:
-            default:
-                ticket = new GeneralTicket(pnr, passenger, train, seatCount);
-                break;
+        if (train.getTrainType() == TrainType.VANDE_BHARAT) {
+            ticket = new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
+        } else {
+            switch (ticketClass) {
+                case SLEEPER:
+                    ticket = new SleeperTicket(pnr, passenger, train, seatCount);
+                    break;
+                case AC:
+                case CHAIR_CAR:
+                case EXECUTIVE_CHAIR_CAR:
+                    ticket = new ACTicket(pnr, passenger, train, seatCount, ticketClass);
+                    break;
+                case GENERAL:
+                default:
+                    ticket = new GeneralTicket(pnr, passenger, train, seatCount);
+                    break;
+            }
         }
 
         return new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber);
