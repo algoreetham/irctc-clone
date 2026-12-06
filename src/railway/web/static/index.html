@@ -438,11 +438,17 @@
 
                     <div class="input-block">
                         <label for="book-ticket-class">Travel Class</label>
-                        <select id="book-ticket-class">
+                        <select id="book-ticket-class" onchange="updateModalFarePreview()">
                             <option value="GENERAL">2S - Second Sitting / General</option>
                             <option value="SLEEPER">SL - Sleeper Class</option>
                             <option value="AC">3A - AC 3 Tier</option>
+                            <option value="CHAIR_CAR">CC - AC Chair Car</option>
+                            <option value="EXECUTIVE_CHAIR_CAR">EC - Executive Chair Car</option>
                         </select>
+                    </div>
+
+                    <div id="modal-fare-preview" class="fare-preview-box" aria-live="polite">
+                        <span>Estimated Fare Breakdown: calculating...</span>
                     </div>
 
                     <div style="background:#fafafa; border:1px solid #eee; border-radius:4px; padding:10px 12px;">
@@ -608,7 +614,7 @@
                 <button type="button" class="modal-close-btn" aria-label="Close schedule dialog" onclick="closeModal('schedule-modal')">&times;</button>
             </div>
             <div class="ers-body" style="background-image:none; padding:20px;">
-                <div id="schedule-live-banner" class="schedule-live-banner">
+                <div id="schedule-live-banner" class="schedule-live-banner" aria-live="polite">
                     Fetching live running status...
                 </div>
 

@@ -2058,4 +2058,28 @@ body {
     cursor: pointer;
 }
 
+/* Booking Modal Live Fare Preview */
+.fare-preview-box {
+    background: #f5f8fd;
+    border: 1px solid #cfd8ea;
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #213d77;
+}
+
+.fare-preview-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.fare-preview-total {
+    font-weight: 800;
+    font-size: 14px;
+    color: #0f8a3c;
+}
+
 

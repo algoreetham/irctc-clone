@@ -27,6 +27,13 @@ function initDishaChat() {
         }
     });
 
+    trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            trigger.click();
+        }
+    });
+
     if (closeBtn) {
         closeBtn.addEventListener('click', () => {
             dialog.classList.add('hidden');

@@ -506,6 +506,43 @@ function handleModalQuotaChange() {
         if (tatkalBanner) tatkalBanner.style.display = 'none';
         if (seniorBanner) seniorBanner.style.display = (age >= 60) ? 'block' : 'none';
     }
+    updateModalFarePreview();
+}
+
+async function updateModalFarePreview() {
+    const previewEl = document.getElementById('modal-fare-preview');
+    const trainInput = document.getElementById('book-train-number');
+    if (!previewEl || !trainInput || !trainInput.value) return;
+
+    const trainNumber = trainInput.value;
+    const ticketClass = document.getElementById('book-ticket-class')?.value || 'GENERAL';
+    const quota = document.getElementById('book-quota')?.value || 'GENERAL';
+    const ageVal = parseInt(document.getElementById('book-passenger-age')?.value || '30', 10);
+    const age = Number.isFinite(ageVal) && ageVal > 0 ? Math.min(120, ageVal) : 30;
+    const seatsVal = parseInt(document.getElementById('book-seat-count')?.value || '1', 10);
+    const seats = Number.isFinite(seatsVal) && seatsVal > 0 ? seatsVal : 1;
+
+    try {
+        const url = `/api/trains/fare?trainNumber=${encodeURIComponent(trainNumber)}&ticketClass=${encodeURIComponent(ticketClass)}&quota=${encodeURIComponent(quota)}&age=${age}&seats=${seats}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.success && json.data) {
+            const d = json.data;
+            const parts = [`Base ₹${(d.baseFare * d.classMultiplier * seats).toFixed(2)}`];
+            if (d.quotaSurcharge > 0) parts.push(`Surge +₹${d.quotaSurcharge.toFixed(2)}`);
+            if (d.concessionDiscount > 0) parts.push(`Concession -₹${d.concessionDiscount.toFixed(2)}`);
+            if (d.cateringCharge > 0) parts.push(`Catering +₹${d.cateringCharge.toFixed(2)}`);
+            if (d.gstAmount > 0) parts.push(`GST +₹${d.gstAmount.toFixed(2)}`);
+            previewEl.innerHTML = `
+                <div class="fare-preview-grid">
+                    <span>${parts.join(' • ')}</span>
+                    <span class="fare-preview-total">Est. Total: ₹${d.totalFare.toFixed(2)}</span>
+                </div>
+            `;
+        }
+    } catch (err) {
+        // Silent fallback if server is unreachable during preview
+    }
 }
 
 function initBookingForm() {
@@ -516,6 +553,13 @@ function initBookingForm() {
     if (ageInput) {
         ageInput.addEventListener('input', () => {
             handleModalQuotaChange();
+        });
+    }
+
+    const seatsInput = document.getElementById('book-seat-count');
+    if (seatsInput) {
+        seatsInput.addEventListener('input', () => {
+            updateModalFarePreview();
         });
     }
 
