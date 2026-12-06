@@ -20,6 +20,7 @@ import railway.ai.DishaChatbotService;
 import railway.exception.BookingNotFoundException;
 import railway.exception.RailwayException;
 import railway.model.Booking;
+import railway.model.Quota;
 import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
@@ -29,6 +30,7 @@ import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
 import railway.service.BookingService;
 import railway.service.DemoPaymentService;
+import railway.service.FareCalculatorService;
 import railway.service.TrainService;
 import railway.service.WaitingListWorker;
 import railway.web.util.JsonUtil;
@@ -205,6 +207,53 @@ public class WebServer {
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Found " + results.size() + " train(s)", dataJson));
                 } catch (RailwayException ex) {
                     sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
+                }
+            } else if (path.equals("/api/trains/station")) {
+                String stationQuery = query.get("q");
+                if (stationQuery == null || stationQuery.trim().isEmpty()) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Missing station query parameter 'q'.", null));
+                    return;
+                }
+                List<Train> results = trainService.searchTrainsByStation(stationQuery);
+                sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Found " + results.size() + " train(s) halting at " + stationQuery.trim(), JsonUtil.trainsToJson(results)));
+            } else if (path.equals("/api/trains/fare")) {
+                String trainNumber = query.get("trainNumber");
+                if (trainNumber == null || trainNumber.trim().isEmpty()) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Train number is required.", null));
+                    return;
+                }
+                TicketClass ticketClass = TicketClass.GENERAL;
+                if (query.get("ticketClass") != null && !query.get("ticketClass").trim().isEmpty()) {
+                    try {
+                        ticketClass = TicketClass.valueOf(query.get("ticketClass").trim().toUpperCase());
+                    } catch (IllegalArgumentException ex) {
+                        sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid ticketClass: " + query.get("ticketClass"), null));
+                        return;
+                    }
+                }
+                Quota quota = Quota.fromString(query.get("quota"));
+                int age = 30;
+                int seats = 1;
+                try {
+                    if (query.get("age") != null && !query.get("age").trim().isEmpty()) {
+                        age = Integer.parseInt(query.get("age").trim());
+                    }
+                    if (query.get("seats") != null && !query.get("seats").trim().isEmpty()) {
+                        seats = Integer.parseInt(query.get("seats").trim());
+                    }
+                } catch (NumberFormatException ex) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid numeric age or seats parameter.", null));
+                    return;
+                }
+                if (age <= 0 || age > 120 || seats <= 0) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Age must be 1-120 and seats must be positive.", null));
+                    return;
+                }
+                try {
+                    FareCalculatorService.FareBreakdown breakdown = bookingService.estimateFare(trainNumber, age, ticketClass, quota, seats);
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Fare estimate", JsonUtil.toJson(breakdown)));
+                } catch (RailwayException ex) {
+                    sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
                 }
             } else if (path.endsWith("/schedule")) {
                 // /api/trains/{number}/schedule

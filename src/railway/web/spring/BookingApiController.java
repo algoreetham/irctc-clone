@@ -43,7 +43,8 @@ public class BookingApiController {
                     req.getPassengerName(),
                     req.getPassengerAge(),
                     req.getSeatCount(),
-                    req.getTicketClass()
+                    req.getTicketClass(),
+                    req.getQuota()
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Booking confirmed!", booking));
         } catch (RailwayException ex) {

@@ -11,6 +11,7 @@ public class BookingRequest {
     private int passengerAge;
     private int seatCount;
     private TicketClass ticketClass;
+    private String quota = "GENERAL";
     private boolean simulateFailure;
 
     public BookingRequest() {
@@ -62,6 +63,14 @@ public class BookingRequest {
 
     public void setTicketClass(TicketClass ticketClass) {
         this.ticketClass = ticketClass;
+    }
+
+    public String getQuota() {
+        return quota;
+    }
+
+    public void setQuota(String quota) {
+        this.quota = quota;
     }
 
     public boolean isSimulateFailure() {

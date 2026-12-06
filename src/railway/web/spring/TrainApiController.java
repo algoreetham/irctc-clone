@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import railway.exception.RailwayException;
 import railway.model.Train;
+import railway.model.TrainSchedule;
 import railway.service.TrainService;
 import railway.web.dto.ApiResponse;
 
@@ -52,5 +53,20 @@ public class TrainApiController {
             return ResponseEntity.ok(ApiResponse.ok("Train details", train));
         }
         return ResponseEntity.status(404).body(ApiResponse.error("Train not found: " + number));
+    }
+
+    @GetMapping("/{number}/schedule")
+    public ResponseEntity<ApiResponse<TrainSchedule>> getTrainSchedule(@PathVariable String number) {
+        TrainSchedule schedule = trainService.getTrainSchedule(number);
+        if (schedule != null) {
+            return ResponseEntity.ok(ApiResponse.ok("Schedule for " + number, schedule));
+        }
+        return ResponseEntity.status(404).body(ApiResponse.error("No schedule found for " + number));
+    }
+
+    @GetMapping("/station")
+    public ResponseEntity<ApiResponse<List<Train>>> searchByStation(@RequestParam String q) {
+        List<Train> matches = trainService.searchTrainsByStation(q);
+        return ResponseEntity.ok(ApiResponse.ok("Found " + matches.size() + " train(s)", matches));
     }
 }

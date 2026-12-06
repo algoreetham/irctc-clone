@@ -7,6 +7,7 @@ import railway.model.SeniorPassenger;
 import railway.model.StationStop;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.service.FareCalculatorService;
 
 /**
  * Lightweight JSON serializer/deserializer with zero external dependencies.
@@ -139,6 +140,21 @@ public class JsonUtil {
         }
         sb.append("]");
         return sb.toString();
+    }
+
+    public static String toJson(FareCalculatorService.FareBreakdown fb) {
+        if (fb == null) return "null";
+        return String.format(
+                "{\"baseFare\":%.2f,\"classMultiplier\":%.2f,\"quotaSurcharge\":%.2f," +
+                "\"concessionDiscount\":%.2f,\"cateringCharge\":%.2f,\"gstAmount\":%.2f,\"totalFare\":%.2f}",
+                fb.getBaseFare(),
+                fb.getClassMultiplier(),
+                fb.getQuotaSurcharge(),
+                fb.getConcessionDiscount(),
+                fb.getCateringCharge(),
+                fb.getGstAmount(),
+                fb.getTotalFare()
+        );
     }
 
     public static String toApiResponseJson(boolean success, String message, String dataJson) {
