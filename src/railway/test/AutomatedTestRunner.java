@@ -85,6 +85,7 @@ public class AutomatedTestRunner {
         testCase24_CancellationPolicyTiers();
         testCase25_DishaChatbotAndJsonUtil();
         testCase26_TatkalChairCarAndScheduleOrdering();
+        testCase27_TrainServiceAndRepositoryEnhancements();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -778,6 +779,61 @@ public class AutomatedTestRunner {
                     "Verified Tatkal CC/EC surcharges, ACTicket class guard, blank station rejection, and stop sorting");
         } catch (Exception e) {
             assertTrue("Test 26: Tatkal CC/EC & Schedule Ordering", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase27_TrainServiceAndRepositoryEnhancements() {
+        String testDb = "data/test_repo_tc27.csv";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts = new TrainService();
+            List<Train> vbTrains = ts.getTrainsByType(TrainType.VANDE_BHARAT);
+            List<Train> kpdTrains = ts.searchTrainsByStation("kpd");
+            int demoSeats = ts.getRemainingSeats("demo101");
+
+            boolean serviceValid = vbTrains.size() == 1
+                    && "VB20607".equals(vbTrains.get(0).getNumber())
+                    && kpdTrains.size() == 2
+                    && demoSeats == 50
+                    && ts.getRemainingSeats("UNKNOWN") == -1;
+
+            FileBookingRepository repo1 = new FileBookingRepository(testDb, ts);
+            BookingService bs1 = new BookingService(ts, new DemoPaymentService(), repo1);
+
+            // Book full capacity to trigger WL and test case-insensitive WL lookup
+            bs1.bookTicket("DEMO202", "Bulk, User", 30, 40, TicketClass.GENERAL);
+            bs1.bookTicket("DEMO202", "Waiter, One", 25, 1, TicketClass.CHAIR_CAR, "TATKAL");
+
+            boolean caseInsensitiveWl = bs1.getWaitingList("demo202").size() == 1
+                    && bs1.getBookingsByTrain("demo202").size() == 2;
+
+            FareCalculatorService.FareBreakdown estimate = bs1.estimateFare(
+                    "DEMO101", 65, TicketClass.AC, Quota.GENERAL, 1);
+            boolean estimateValid = Math.abs(estimate.getTotalFare() - 393.75) < 0.01;
+
+            // Reload from CSV and verify comma-sanitized name, Chair Car class, and Tatkal quota
+            TrainService ts2 = new TrainService();
+            FileBookingRepository repo2 = new FileBookingRepository(testDb, ts2);
+            List<Booking> reloaded = repo2.findAll();
+            Booking reloadedWl = reloaded.stream()
+                    .filter(b -> b.getTicketClass() == TicketClass.CHAIR_CAR)
+                    .findFirst()
+                    .orElse(null);
+
+            boolean csvRoundTripValid = reloaded.size() == 2
+                    && reloadedWl != null
+                    && "Waiter  One".equals(reloadedWl.getPassenger().getName())
+                    && reloadedWl.isTatkal()
+                    && "TQWL-1".equals(reloadedWl.getStatusLabel());
+
+            assertTrue("Test 27: TrainService & Repo Fidelity",
+                    serviceValid && caseInsensitiveWl && estimateValid && csvRoundTripValid,
+                    "Verified station search, TrainType filter, normalized WL queue, fare estimate, and CSV round-trip");
+        } catch (Exception e) {
+            assertTrue("Test 27: TrainService & Repo Fidelity", false, "Exception: " + e.getMessage());
+        } finally {
+            new File(testDb).delete();
         }
     }
 }
