@@ -86,6 +86,7 @@ public class AutomatedTestRunner {
         testCase25_DishaChatbotAndJsonUtil();
         testCase26_TatkalChairCarAndScheduleOrdering();
         testCase27_TrainServiceAndRepositoryEnhancements();
+        testCase28_DishaFareAndStationIntents();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -833,6 +834,43 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 27: TrainService & Repo Fidelity", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase28_DishaFareAndStationIntents() {
+        String testDb = "data/test_disha_tc28.csv";
+        new File(testDb).delete();
+        TrainService trainService = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, trainService);
+        BookingService bookingService = new BookingService(trainService, new DemoPaymentService(), repo);
+        AiSwarmManager swarmManager = new AiSwarmManager(trainService, bookingService);
+
+        try {
+            DishaChatbotService disha = new DishaChatbotService(trainService, bookingService, swarmManager);
+            DishaChatbotService.ChatResponse fareResp = disha.processMessage("fare on DEMO101");
+            DishaChatbotService.ChatResponse stopResp = disha.processMessage("trains stopping at KPD");
+            DishaChatbotService.ChatResponse vbResp = disha.processMessage("tell me about vande bharat dynamic pricing");
+
+            boolean intentsValid = "FARE_BREAKDOWN".equals(fareResp.intent)
+                    && fareResp.reply.contains("393.75")
+                    && "STATION_STOP_SEARCH".equals(stopResp.intent)
+                    && stopResp.reply.contains("DEMO101")
+                    && "VANDE_BHARAT_INFO".equals(vbResp.intent)
+                    && vbResp.reply.contains("185");
+
+            FareCalculatorService.FareBreakdown breakdown = bookingService.estimateFare(
+                    "VB20607", 30, TicketClass.CHAIR_CAR, Quota.GENERAL, 1);
+            String json = JsonUtil.toJson(breakdown);
+            boolean jsonValid = json.contains("\"cateringCharge\":185.00")
+                    && json.contains("\"totalFare\":");
+
+            assertTrue("Test 28: Disha Fare/Stop & Json Breakdown", intentsValid && jsonValid,
+                    "Verified DISHA fare/station/VB intents and FareBreakdown JSON serialization");
+        } catch (Exception e) {
+            assertTrue("Test 28: Disha Fare/Stop & Json Breakdown", false, "Exception: " + e.getMessage());
+        } finally {
+            swarmManager.shutdown();
             new File(testDb).delete();
         }
     }
