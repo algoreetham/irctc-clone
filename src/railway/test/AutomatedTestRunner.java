@@ -28,6 +28,7 @@ import railway.model.TatkalTicket;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.model.TrainType;
 import railway.model.VandeBharatTicket;
 import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
@@ -83,6 +84,7 @@ public class AutomatedTestRunner {
         testCase23_FareCalculatorBreakdown();
         testCase24_CancellationPolicyTiers();
         testCase25_DishaChatbotAndJsonUtil();
+        testCase26_TatkalChairCarAndScheduleOrdering();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -731,6 +733,51 @@ public class AutomatedTestRunner {
         } finally {
             swarmManager.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase26_TatkalChairCarAndScheduleOrdering() {
+        try {
+            Train train = new Train("12007", "Shatabdi Express", "Bengaluru", "Chennai",
+                    "06:00 AM", "11:00 AM", 60, 400.0);
+            Passenger adult = new Passenger("Ananya", 28);
+
+            TatkalTicket ccTatkal = new TatkalTicket("PNR-CC1", adult, train, 2, TicketClass.CHAIR_CAR);
+            TatkalTicket ecTatkal = new TatkalTicket("PNR-EC1", adult, train, 1, TicketClass.EXECUTIVE_CHAIR_CAR);
+            ACTicket ccTicket = new ACTicket("PNR-CC2", adult, train, 1, TicketClass.CHAIR_CAR);
+
+            // CC: (400 * 1.8 * 2) + (225 * 2) = 1440 + 450 = 1890.0
+            // EC: (400 * 3.2 * 1) + 400 = 1680.0
+            // ACTicket CC: 400 * 1.8 = 720.0
+            boolean faresValid = Math.abs(ccTatkal.calculateFare() - 1890.0) < 0.01
+                    && Math.abs(ecTatkal.calculateFare() - 1680.0) < 0.01
+                    && Math.abs(ccTicket.calculateFare() - 720.0) < 0.01;
+
+            boolean invalidAcRejected = false;
+            try {
+                new ACTicket("PNR-BAD", adult, train, 1, TicketClass.SLEEPER);
+            } catch (IllegalArgumentException expected) {
+                invalidAcRejected = true;
+            }
+
+            boolean blankStopCodeRejected = false;
+            try {
+                new StationStop(1, "  ", "Valid Name", "--", "06:00 AM", 0, 0, 1);
+            } catch (IllegalArgumentException expected) {
+                blankStopCodeRejected = true;
+            }
+
+            TrainSchedule ordered = new TrainSchedule("ORD1", "Ordered Test");
+            ordered.addStop(new StationStop(2, "KPD", "Katpadi Jn", "08:00 AM", "08:02 AM", 2, 229, 1));
+            ordered.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "06:00 AM", 0, 0, 1));
+            boolean orderingValid = "SBC".equals(ordered.getOrigin().getStationCode())
+                    && ordered.findStopByName("katpadi") != null;
+
+            assertTrue("Test 26: Tatkal CC/EC & Schedule Ordering",
+                    faresValid && invalidAcRejected && blankStopCodeRejected && orderingValid,
+                    "Verified Tatkal CC/EC surcharges, ACTicket class guard, blank station rejection, and stop sorting");
+        } catch (Exception e) {
+            assertTrue("Test 26: Tatkal CC/EC & Schedule Ordering", false, "Exception: " + e.getMessage());
         }
     }
 }
