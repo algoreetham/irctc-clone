@@ -6,11 +6,18 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import railway.model.Booking;
+import railway.model.Passenger;
+import railway.model.Quota;
+import railway.model.SeniorPassenger;
 import railway.model.StationStop;
+import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.model.TrainType;
+import railway.model.VandeBharatTicket;
 import railway.service.BookingService;
 import railway.service.CancellationPolicy;
+import railway.service.FareCalculatorService;
 import railway.service.TrainService;
 
 /**
@@ -223,6 +230,69 @@ public class DishaChatbotService {
             }
         }
 
+        // 3C. FARE BREAKDOWN QUERY
+        if (msg.contains("fare") || msg.contains("price") || msg.contains("cost") || msg.contains("how much")) {
+            Train targetTrain = findMentionedTrain(msg);
+            if (targetTrain == null) {
+                targetTrain = trainService.getTrainByNumber("DEMO101");
+            }
+            if (targetTrain != null) {
+                FareCalculatorService calc = new FareCalculatorService();
+                Passenger adult = new Passenger("Guest", 30);
+                SeniorPassenger senior = new SeniorPassenger("Senior Guest", 65);
+
+                FareCalculatorService.FareBreakdown genBreak = calc.calculateFare(targetTrain, adult, TicketClass.GENERAL, Quota.GENERAL, 1);
+                FareCalculatorService.FareBreakdown slBreak = calc.calculateFare(targetTrain, adult, TicketClass.SLEEPER, Quota.GENERAL, 1);
+                FareCalculatorService.FareBreakdown acBreak = calc.calculateFare(targetTrain, adult, TicketClass.AC, Quota.GENERAL, 1);
+                FareCalculatorService.FareBreakdown acSenior = calc.calculateFare(targetTrain, senior, TicketClass.AC, Quota.GENERAL, 1);
+                FareCalculatorService.FareBreakdown acTatkal = calc.calculateFare(targetTrain, adult, TicketClass.AC, Quota.TATKAL, 1);
+
+                String cateringNote = targetTrain.getTrainType() == TrainType.VANDE_BHARAT
+                        ? String.format("\n- **Vande Bharat Catering:** +₹%.0f per passenger included", VandeBharatTicket.getCateringCharges())
+                        : "";
+
+                String reply = String.format(
+                    "💰 **Fare Breakdown for %s | %s** (%s ➔ %s)\n\n" +
+                    "- **2S (General):** ₹%.2f\n" +
+                    "- **SL (Sleeper):** ₹%.2f\n" +
+                    "- **3A (AC incl. 5%% GST):** ₹%.2f\n" +
+                    "- **3A Senior Citizen (40%% off + GST):** ₹%.2f\n" +
+                    "- **3A Tatkal (30%% surge + GST):** ₹%.2f%s",
+                    targetTrain.getNumber(), targetTrain.getName(),
+                    targetTrain.getSource(), targetTrain.getDestination(),
+                    genBreak.getTotalFare(), slBreak.getTotalFare(), acBreak.getTotalFare(),
+                    acSenior.getTotalFare(), acTatkal.getTotalFare(), cateringNote
+                );
+
+                return new ChatResponse(reply, "FARE_BREAKDOWN", "SELECT_TRAIN",
+                    "{\"trainNumber\":\"" + targetTrain.getNumber() + "\"}",
+                    Arrays.asList("Book on " + targetTrain.getNumber(), "Schedule of " + targetTrain.getNumber(), "Refund policy"));
+            }
+        }
+
+        // 3D. INTERMEDIATE STATION STOP SEARCH
+        String stationQuery = extractStationQuery(msg);
+        if (stationQuery != null) {
+            List<Train> stationTrains = trainService.searchTrainsByStation(stationQuery);
+            if (!stationTrains.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("🚉 **Trains halting at `%s` (%d found):**\n\n",
+                        stationQuery.toUpperCase(), stationTrains.size()));
+                for (Train t : stationTrains) {
+                    TrainSchedule sched = trainService.getTrainSchedule(t.getNumber());
+                    StationStop stop = sched != null ? (sched.findStopByCode(stationQuery) != null ? sched.findStopByCode(stationQuery) : sched.findStopByName(stationQuery)) : null;
+                    String timing = stop != null
+                            ? String.format("Arr: `%s` / Dep: `%s` (%d km)", stop.getArrivalTime(), stop.getDepartureTime(), stop.getDistanceKm())
+                            : String.format("%s ➔ %s", t.getSource(), t.getDestination());
+                    sb.append(String.format("- **%s | %s** — %s | Seats: **%d**\n",
+                            t.getNumber(), t.getName(), timing, t.getAvailableSeats()));
+                }
+                return new ChatResponse(sb.toString(), "STATION_STOP_SEARCH", "SHOW_SCHEDULE",
+                    "{\"trainNumber\":\"" + stationTrains.get(0).getNumber() + "\"}",
+                    Arrays.asList("Schedule of " + stationTrains.get(0).getNumber(), "Fare on " + stationTrains.get(0).getNumber(), "Show all trains"));
+            }
+        }
+
         // 4. ROUTE & TRAIN SEARCH
         String detectedSource = null;
         String detectedDest = null;
@@ -282,28 +352,44 @@ public class DishaChatbotService {
         }
 
         // 5. SEAT AVAILABILITY CHECK
-        for (Train t : trainService.getAllTrains()) {
-            if (msg.contains(t.getNumber().toLowerCase()) || msg.contains(t.getName().toLowerCase())) {
-                List<Booking> wl = bookingService.getWaitingList(t.getNumber());
-                String availText = t.getAvailableSeats() > 0
-                    ? "🟢 **AVAILABLE - " + String.format("%04d", t.getAvailableSeats()) + " Seats**"
-                    : "🔴 **SEATS FULL** (Waiting List Queue: " + wl.size() + " passengers)";
+        Train mentioned = findMentionedTrain(msg);
+        if (mentioned != null) {
+            List<Booking> wl = bookingService.getWaitingList(mentioned.getNumber());
+            String availText = mentioned.getAvailableSeats() > 0
+                ? "🟢 **AVAILABLE - " + String.format("%04d", mentioned.getAvailableSeats()) + " Seats**"
+                : "🔴 **SEATS FULL** (Waiting List Queue: " + wl.size() + " passengers)";
 
-                String reply = String.format(
-                    "📊 **Live Status for %s | %s**\n\n" +
-                    "- **Route:** %s to %s\n" +
-                    "- **Departure:** %s | **Arrival:** %s\n" +
-                    "- **Current Status:** %s\n" +
-                    "- **Base Fare:** ₹%.2f\n" +
-                    "- **Waiting List Depth:** %d / 100 max\n\n" +
-                    "Would you like to book a seat or simulate concurrent demand?",
-                    t.getNumber(), t.getName(), t.getSource(), t.getDestination(),
-                    t.getDepartureTime(), t.getArrivalTime(), availText, t.getBaseFare(), wl.size()
-                );
+            String reply = String.format(
+                "📊 **Live Status for %s | %s**\n\n" +
+                "- **Route:** %s to %s\n" +
+                "- **Departure:** %s | **Arrival:** %s\n" +
+                "- **Current Status:** %s\n" +
+                "- **Base Fare:** ₹%.2f\n" +
+                "- **Waiting List Depth:** %d / 100 max\n\n" +
+                "Would you like to book a seat or simulate concurrent demand?",
+                mentioned.getNumber(), mentioned.getName(), mentioned.getSource(), mentioned.getDestination(),
+                mentioned.getDepartureTime(), mentioned.getArrivalTime(), availText, mentioned.getBaseFare(), wl.size()
+            );
 
-                return new ChatResponse(reply, "TRAIN_STATUS", "SELECT_TRAIN", "{\"trainNumber\":\"" + t.getNumber() + "\"}",
-                    Arrays.asList("Book on " + t.getNumber(), "⚡ Tatkal Rush on " + t.getNumber(), "Check trains to Chennai"));
-            }
+            return new ChatResponse(reply, "TRAIN_STATUS", "SELECT_TRAIN", "{\"trainNumber\":\"" + mentioned.getNumber() + "\"}",
+                Arrays.asList("Book on " + mentioned.getNumber(), "⚡ Tatkal Rush on " + mentioned.getNumber(), "Fare on " + mentioned.getNumber()));
+        }
+
+        // 5B. VANDE BHARAT & DYNAMIC PRICING INFO
+        if (msg.contains("vande bharat") || msg.contains("dynamic pricing") || msg.contains("catering")) {
+            return new ChatResponse(
+                String.format(
+                    "🚄 **Vande Bharat Express (`VandeBharatTicket`) Highlights:**\n\n" +
+                    "- **Dynamic Surge Pricing:** Standard fare below 50%% occupancy, **+15%%** above 50%% occupancy, and **+25%%** above 80%% occupancy.\n" +
+                    "- **Onboard Catering:** Includes **₹%.0f** complimentary breakfast/tea per passenger.\n" +
+                    "- **Service:** `VB20607` (Bengaluru ➔ Chennai) and `20607` (Bengaluru ➔ Mysuru).",
+                    VandeBharatTicket.getCateringCharges()
+                ),
+                "VANDE_BHARAT_INFO",
+                null,
+                null,
+                Arrays.asList("Schedule of VB20607", "Fare on VB20607", "Live status of VB20607")
+            );
         }
 
         // 6. SENIOR CITIZEN, DIVYANGJAN & CONCESSIONS
@@ -389,6 +475,29 @@ public class DishaChatbotService {
             null,
             Arrays.asList("Bengaluru to Chennai trains", "Check PNR-1001", "Start Tatkal Rush", "Senior Citizen Discount")
         );
+    }
+
+    private Train findMentionedTrain(String msg) {
+        for (Train t : trainService.getAllTrains()) {
+            if (msg.contains(t.getNumber().toLowerCase()) || msg.contains(t.getName().toLowerCase())) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    private String extractStationQuery(String msg) {
+        Pattern p = Pattern.compile("(?:stopping at|stops at|halts? at|via)\\s+([a-zA-Z0-9 ]{2,25})");
+        Matcher m = p.matcher(msg);
+        if (m.find()) {
+            return m.group(1).trim();
+        }
+        Pattern codePattern = Pattern.compile("\\b(kpd|bwt|ajj|mya|nlr|bza|kjm|kgi|katpadi|bangarapet|arakkonam|mandya|nellore|vijayawada|warangal|krishnarajapuram|kengeri)\\b");
+        Matcher cm = codePattern.matcher(msg);
+        if (cm.find()) {
+            return cm.group(1).trim();
+        }
+        return null;
     }
 
     private String normalizeCity(String c) {
