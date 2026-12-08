@@ -2082,4 +2082,19 @@ body {
     color: #0f8a3c;
 }
 
+.train-type-badge {
+    font-size: 11px;
+    background: #eef2f8;
+    color: #213d77;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 3px;
+}
+
+.train-type-badge.vb {
+    background: #e3f2fd;
+    color: #0d47a1;
+    border: 1px solid #90caf9;
+}
+
 

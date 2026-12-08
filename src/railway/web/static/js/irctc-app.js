@@ -212,18 +212,85 @@ function createIrctcTrainCard(train) {
     const generalFare = baseFare.toFixed(2);
     const sleeperFare = (baseFare * 1.5).toFixed(2);
     const acFare = (baseFare * 2.5).toFixed(2);
+    const ccFare = (baseFare * 1.8).toFixed(2);
+    const ecFare = (baseFare * 3.2).toFixed(2);
+
+    const isChairCarTrain = train.trainType === 'VANDE_BHARAT' || train.trainType === 'SHATABDI';
+    const typeBadge = train.trainTypeBadge || '🚆';
+    const typeLabel = (train.trainTypeDisplay || 'DAILY EXPRESS').toUpperCase();
+    const defaultClass = isChairCarTrain ? 'CHAIR_CAR' : 'GENERAL';
 
     const isAvailable = train.availableSeats > 0;
-    const availLabel = isAvailable 
-        ? `AVAILABLE-${String(train.availableSeats).padStart(4, '0')}` 
+    const availLabel = isAvailable
+        ? `AVAILABLE-${String(train.availableSeats).padStart(4, '0')}`
         : `WL (Waiting List)`;
     const availClass = isAvailable ? 'available' : 'waiting';
+
+    const classCardsHtml = isChairCarTrain
+        ? `
+            <div class="class-card selected" onclick="selectClassCard('${train.number}', 'CHAIR_CAR', this)">
+                <div class="class-top-meta">
+                    <span class="class-code">CC (Chair Car)</span>
+                    <span class="class-fare">₹${ccFare}</span>
+                </div>
+                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-cc">
+                    ${availLabel}
+                </div>
+            </div>
+            <div class="class-card" onclick="selectClassCard('${train.number}', 'EXECUTIVE_CHAIR_CAR', this)">
+                <div class="class-top-meta">
+                    <span class="class-code">EC (Executive)</span>
+                    <span class="class-fare">₹${ecFare}</span>
+                </div>
+                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-ec">
+                    ${availLabel}
+                </div>
+            </div>
+            <div class="class-card" onclick="selectClassCard('${train.number}', 'GENERAL', this)">
+                <div class="class-top-meta">
+                    <span class="class-code">2S (General)</span>
+                    <span class="class-fare">₹${generalFare}</span>
+                </div>
+                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-general">
+                    ${availLabel}
+                </div>
+            </div>
+        `
+        : `
+            <div class="class-card selected" onclick="selectClassCard('${train.number}', 'GENERAL', this)">
+                <div class="class-top-meta">
+                    <span class="class-code">2S (General)</span>
+                    <span class="class-fare">₹${generalFare}</span>
+                </div>
+                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-general">
+                    ${availLabel}
+                </div>
+            </div>
+            <div class="class-card" onclick="selectClassCard('${train.number}', 'SLEEPER', this)">
+                <div class="class-top-meta">
+                    <span class="class-code">SL (Sleeper)</span>
+                    <span class="class-fare">₹${sleeperFare}</span>
+                </div>
+                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-sleeper">
+                    ${availLabel}
+                </div>
+            </div>
+            <div class="class-card" onclick="selectClassCard('${train.number}', 'AC', this)">
+                <div class="class-top-meta">
+                    <span class="class-code">3A (AC 3 Tier)</span>
+                    <span class="class-fare">₹${acFare}</span>
+                </div>
+                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-ac">
+                    ${availLabel}
+                </div>
+            </div>
+        `;
 
     card.innerHTML = `
         <div class="train-header-row">
             <div class="train-title-area">
                 <span class="train-name-tag">${train.number} | ${train.name.toUpperCase()}</span>
-                <span style="font-size:11px; background:#eef2f8; color:#213d77; font-weight:700; padding:2px 8px; border-radius:3px;">DAILY EXPRESS</span>
+                <span class="train-type-badge ${train.trainType === 'VANDE_BHARAT' ? 'vb' : ''}">${typeBadge} ${typeLabel}</span>
             </div>
             <div class="runs-on-days">
                 <span>Runs On:</span>
@@ -254,42 +321,11 @@ function createIrctcTrainCard(train) {
         </div>
 
         <div class="class-boxes-row">
-            <!-- 2S GENERAL -->
-            <div class="class-card selected" onclick="selectClassCard('${train.number}', 'GENERAL', this)">
-                <div class="class-top-meta">
-                    <span class="class-code">2S (General)</span>
-                    <span class="class-fare">₹${generalFare}</span>
-                </div>
-                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-general">
-                    ${availLabel}
-                </div>
-            </div>
-
-            <!-- SL SLEEPER -->
-            <div class="class-card" onclick="selectClassCard('${train.number}', 'SLEEPER', this)">
-                <div class="class-top-meta">
-                    <span class="class-code">SL (Sleeper)</span>
-                    <span class="class-fare">₹${sleeperFare}</span>
-                </div>
-                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-sleeper">
-                    ${availLabel}
-                </div>
-            </div>
-
-            <!-- 3A AC -->
-            <div class="class-card" onclick="selectClassCard('${train.number}', 'AC', this)">
-                <div class="class-top-meta">
-                    <span class="class-code">3A (AC 3 Tier)</span>
-                    <span class="class-fare">₹${acFare}</span>
-                </div>
-                <div class="avail-status-pill ${availClass}" id="avail-${train.number}-ac">
-                    ${availLabel}
-                </div>
-            </div>
+            ${classCardsHtml}
 
             <div class="card-actions-row">
                 <button type="button" class="btn-card-schedule" title="View Train Route & Live Status" onclick="openScheduleModal('${train.number}')">🗺️ Route &amp; Live</button>
-                <button type="button" class="btn-book-class" onclick="openBookingModal('${train.number}', 'GENERAL')">Book Now</button>
+                <button type="button" class="btn-book-class" onclick="openBookingModal('${train.number}', '${defaultClass}')">Book Now</button>
                 <button type="button" class="btn-card-rush" title="Simulate AI Passenger Tatkal Bookings" onclick="triggerTatkalRushOnTrain('${train.number}')">⚡ Tatkal Rush</button>
             </div>
         </div>
@@ -473,7 +509,7 @@ async function refreshActiveTrainAvailability() {
                         : (isTatkalSearch ? `TQWL (Tatkal Waiting List)` : `WL (Waiting List)`);
                     const pillClass = isAvail ? 'available' : 'waiting';
 
-                    ['general', 'sleeper', 'ac'].forEach(cls => {
+                    ['general', 'sleeper', 'ac', 'cc', 'ec'].forEach(cls => {
                         const pill = document.getElementById(`avail-${t.number}-${cls}`);
                         if (pill) {
                             pill.textContent = text;
