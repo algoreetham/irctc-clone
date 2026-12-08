@@ -87,6 +87,7 @@ public class AutomatedTestRunner {
         testCase26_TatkalChairCarAndScheduleOrdering();
         testCase27_TrainServiceAndRepositoryEnhancements();
         testCase28_DishaFareAndStationIntents();
+        testCase29_BookingGuardsAndJdbcQuotaPersistence();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -871,6 +872,66 @@ public class AutomatedTestRunner {
             assertTrue("Test 28: Disha Fare/Stop & Json Breakdown", false, "Exception: " + e.getMessage());
         } finally {
             swarmManager.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase29_BookingGuardsAndJdbcQuotaPersistence() {
+        String testDb = "data/test_jdbc_tc29.db";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts = new TrainService();
+            Train demo101 = ts.getTrainByNumber("DEMO101");
+            DivyangPassenger divyang = new DivyangPassenger("Meera Nair", 32, "UDID-2026");
+            ACTicket ticket = new ACTicket("PNR-TC29", divyang, demo101, 1, TicketClass.AC);
+
+            Booking booking = new Booking("PNR-TC29", divyang, demo101, 1, TicketClass.AC, ticket,
+                    312.50, null, BookingStatus.CONFIRMED, 0, "DIVYANGJAN");
+            boolean emptySeatsInitially = !booking.hasAllocatedSeats();
+            booking.setAllocatedSeats(List.of(new AllocatedSeat("B1", 1, BerthType.LOWER)));
+            boolean hasSeatsNow = booking.hasAllocatedSeats();
+
+            boolean negativeRefundRejected = false;
+            try {
+                booking.setRefund(-10.0, 50.0);
+            } catch (IllegalArgumentException expected) {
+                negativeRefundRejected = true;
+            }
+
+            AllocatedSeat s1 = new AllocatedSeat("b1", 1, BerthType.LOWER);
+            AllocatedSeat s2 = new AllocatedSeat("B1", 1, BerthType.LOWER);
+            AllocatedSeat s3 = new AllocatedSeat("B1", 2, BerthType.MIDDLE);
+            boolean seatHelpersValid = s1.equals(s2) && !s1.equals(s3)
+                    && s1.isPreferredLowerOrWindow() && !s3.isPreferredLowerOrWindow();
+
+            Passenger seniorAge = new Passenger("Raghav", 60);
+            Passenger youngAge = new Passenger("Kiran", 59);
+            boolean seniorHelperValid = seniorAge.isSeniorEligible() && !youngAge.isSeniorEligible();
+
+            JdbcBookingRepository jdbcRepo = new JdbcBookingRepository("jdbc:sqlite:" + testDb, ts);
+            jdbcRepo.save(booking);
+            booking.setRefund(250.0, 62.50);
+            booking.cancel();
+            jdbcRepo.update(booking);
+
+            Booking loaded = jdbcRepo.findByPnr("PNR-TC29");
+            boolean jdbcRoundTrip = loaded != null
+                    && "DIVYANGJAN".equals(loaded.getQuota())
+                    && (loaded.getPassenger() instanceof DivyangPassenger)
+                    && "UDID-2026".equals(((DivyangPassenger) loaded.getPassenger()).getDisabilityCardNumber())
+                    && loaded.isCancelled()
+                    && Math.abs(loaded.getRefundAmount() - 250.0) < 0.01
+                    && Math.abs(loaded.getCancellationFee() - 62.50) < 0.01;
+
+            boolean pass = emptySeatsInitially && hasSeatsNow && negativeRefundRejected
+                    && seatHelpersValid && seniorHelperValid && jdbcRoundTrip;
+
+            assertTrue("Test 29: Booking Guards & JDBC Fidelity", pass,
+                    "Verified refund bounds, AllocatedSeat/Passenger helpers, and JDBC Divyang/refund persistence");
+        } catch (Exception e) {
+            assertTrue("Test 29: Booking Guards & JDBC Fidelity", false, "Exception: " + e.getMessage());
+        } finally {
             new File(testDb).delete();
         }
     }
