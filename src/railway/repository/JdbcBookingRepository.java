@@ -9,14 +9,18 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import railway.model.ACTicket;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.DivyangPassenger;
 import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.SeniorPassenger;
 import railway.model.SleeperTicket;
+import railway.model.TatkalTicket;
 import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
@@ -49,7 +53,7 @@ public class JdbcBookingRepository implements BookingRepository {
     }
 
     /**
-     * Creates table schema using JDBC Statement (LUO-5b).
+     * Creates table schema using JDBC Statement (LUO-5b) and applies additive column migrations.
      */
     private void initializeDatabase() {
         String sql = "CREATE TABLE IF NOT EXISTS bookings (" +
@@ -63,23 +67,53 @@ public class JdbcBookingRepository implements BookingRepository {
                 "fare REAL NOT NULL, " +
                 "booking_time TEXT NOT NULL, " +
                 "status TEXT NOT NULL, " +
-                "waiting_list_number INTEGER DEFAULT 0" +
+                "waiting_list_number INTEGER DEFAULT 0, " +
+                "quota TEXT DEFAULT 'GENERAL', " +
+                "refund_amount REAL DEFAULT 0.0, " +
+                "cancellation_fee REAL DEFAULT 0.0, " +
+                "is_divyang INTEGER DEFAULT 0, " +
+                "disability_card TEXT" +
                 ");";
 
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement()) {
             stmt.executeUpdate(sql);
+            ensureSchemaColumns(conn);
             System.out.println("[JDBC Success] Connected to database and verified table schema: " + dbUrl);
         } catch (SQLException e) {
             System.err.println("[JDBC Error] Failed to initialize database: " + e.getMessage());
         }
     }
 
+    private void ensureSchemaColumns(Connection conn) throws SQLException {
+        Set<String> columns = new HashSet<>();
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(bookings)")) {
+            while (rs.next()) {
+                columns.add(rs.getString("name").toLowerCase());
+            }
+        }
+        String[][] migrations = {
+                {"quota", "TEXT DEFAULT 'GENERAL'"},
+                {"refund_amount", "REAL DEFAULT 0.0"},
+                {"cancellation_fee", "REAL DEFAULT 0.0"},
+                {"is_divyang", "INTEGER DEFAULT 0"},
+                {"disability_card", "TEXT"}
+        };
+        try (Statement stmt = conn.createStatement()) {
+            for (String[] col : migrations) {
+                if (!columns.contains(col[0])) {
+                    stmt.executeUpdate("ALTER TABLE bookings ADD COLUMN " + col[0] + " " + col[1]);
+                }
+            }
+        }
+    }
+
     @Override
     public synchronized void save(Booking b) {
         String insertSql = "INSERT OR REPLACE INTO bookings " +
-                "(pnr, passenger_name, passenger_age, is_senior, train_number, seat_count, ticket_class, fare, booking_time, status, waiting_list_number) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                "(pnr, passenger_name, passenger_age, is_senior, train_number, seat_count, ticket_class, fare, booking_time, status, waiting_list_number, quota, refund_amount, cancellation_fee, is_divyang, disability_card) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         Connection conn = null;
         try {
@@ -87,6 +121,9 @@ public class JdbcBookingRepository implements BookingRepository {
             conn.setAutoCommit(false); // Transaction boundary
 
             try (PreparedStatement pstmt = conn.prepareStatement(insertSql)) {
+                boolean isDivyang = b.getPassenger() instanceof DivyangPassenger;
+                String cardNo = isDivyang ? ((DivyangPassenger) b.getPassenger()).getDisabilityCardNumber() : null;
+
                 pstmt.setString(1, b.getPnr());
                 pstmt.setString(2, b.getPassenger().getName());
                 pstmt.setInt(3, b.getPassenger().getAge());
@@ -98,6 +135,11 @@ public class JdbcBookingRepository implements BookingRepository {
                 pstmt.setString(9, b.getBookingTime().format(ISO_FORMATTER));
                 pstmt.setString(10, b.getStatus().name());
                 pstmt.setInt(11, b.getWaitingListNumber());
+                pstmt.setString(12, b.getQuota());
+                pstmt.setDouble(13, b.getRefundAmount());
+                pstmt.setDouble(14, b.getCancellationFee());
+                pstmt.setInt(15, isDivyang ? 1 : 0);
+                pstmt.setString(16, cardNo);
 
                 pstmt.executeUpdate();
             }
@@ -162,13 +204,15 @@ public class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public synchronized void update(Booking b) {
-        String updateSql = "UPDATE bookings SET status = ?, waiting_list_number = ? WHERE pnr = ?";
+        String updateSql = "UPDATE bookings SET status = ?, waiting_list_number = ?, refund_amount = ?, cancellation_fee = ? WHERE pnr = ?";
 
         try (Connection conn = getConnection();
              PreparedStatement pstmt = conn.prepareStatement(updateSql)) {
             pstmt.setString(1, b.getStatus().name());
             pstmt.setInt(2, b.getWaitingListNumber());
-            pstmt.setString(3, b.getPnr());
+            pstmt.setDouble(3, b.getRefundAmount());
+            pstmt.setDouble(4, b.getCancellationFee());
+            pstmt.setString(5, b.getPnr());
             pstmt.executeUpdate();
         } catch (SQLException e) {
             System.err.println("[JDBC Error] Failed to update booking: " + e.getMessage());
@@ -187,10 +231,23 @@ public class JdbcBookingRepository implements BookingRepository {
         LocalDateTime bookingTime = LocalDateTime.parse(rs.getString("booking_time"), ISO_FORMATTER);
         BookingStatus status = BookingStatus.valueOf(rs.getString("status"));
         int wlNumber = rs.getInt("waiting_list_number");
+        String quota = rs.getString("quota");
+        if (quota == null || quota.trim().isEmpty()) {
+            quota = "GENERAL";
+        }
+        double refundAmount = Math.max(0.0, rs.getDouble("refund_amount"));
+        double cancellationFee = Math.max(0.0, rs.getDouble("cancellation_fee"));
+        boolean isDivyang = rs.getInt("is_divyang") == 1;
+        String disabilityCard = rs.getString("disability_card");
 
-        Passenger passenger = (isSenior && age >= SeniorPassenger.MIN_SENIOR_AGE)
-                ? new SeniorPassenger(name, age)
-                : new Passenger(name, age);
+        Passenger passenger;
+        if (isDivyang && disabilityCard != null && !disabilityCard.trim().isEmpty()) {
+            passenger = new DivyangPassenger(name, age, disabilityCard);
+        } else if (isSenior && age >= SeniorPassenger.MIN_SENIOR_AGE) {
+            passenger = new SeniorPassenger(name, age);
+        } else {
+            passenger = new Passenger(name, age);
+        }
 
         Train train = trainService.getTrainByNumber(trainNum);
         if (train == null) {
@@ -198,7 +255,9 @@ public class JdbcBookingRepository implements BookingRepository {
         }
 
         Ticket ticket;
-        if (train.getTrainType() == TrainType.VANDE_BHARAT) {
+        if ("TATKAL".equalsIgnoreCase(quota)) {
+            ticket = new TatkalTicket(pnr, passenger, train, seatCount, ticketClass);
+        } else if (train.getTrainType() == TrainType.VANDE_BHARAT) {
             ticket = new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
         } else {
             switch (ticketClass) {
@@ -217,6 +276,8 @@ public class JdbcBookingRepository implements BookingRepository {
             }
         }
 
-        return new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber);
+        Booking booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber, quota);
+        booking.setRefund(refundAmount, cancellationFee);
+        return booking;
     }
 }
