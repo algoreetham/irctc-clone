@@ -7,7 +7,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-30%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-33%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 [![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
 
 <p align="center">
@@ -291,7 +291,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive 30-assertion automated test suite (28 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
+The repository includes a comprehensive 33-assertion automated test suite (31 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
 
 ```bash
 ./compile.sh
@@ -332,9 +332,12 @@ The repository includes a comprehensive 30-assertion automated test suite (28 te
 [PASS] Test 26: Tatkal CC/EC & Schedule Ordering  - Verified Tatkal CC/EC surcharges, ACTicket class guard, blank station rejection, and stop sorting
 [PASS] Test 27: TrainService & Repo Fidelity      - Verified station search, TrainType filter, normalized WL queue, fare estimate, and CSV round-trip
 [PASS] Test 28: Disha Fare/Stop & Json Breakdown  - Verified DISHA fare/station/VB intents and FareBreakdown JSON serialization
+[PASS] Test 29: Booking Guards & JDBC Fidelity    - Verified refund bounds, AllocatedSeat/Passenger helpers, and JDBC Divyang/refund persistence
+[PASS] Test 30: Divyangjan & Refund Preview       - Verified Divyang 50% booking, Lower Berth allocation, UDID guard, and refund preview
+[PASS] Test 31: Disha WL/Type/Refund & JSON       - Verified train WL queue, train-type filter, PNR refund preview intent, and JSON serialization
 
 ================================================================
-   TEST SUMMARY: 30 PASSED, 0 FAILED (TOTAL 30)
+   TEST SUMMARY: 33 PASSED, 0 FAILED (TOTAL 33)
 ================================================================
 ```
 
@@ -354,9 +357,10 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
 | `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress |
 | `GET` | `/api/trains/{number}/waiting-list` | Retrieves FIFO waiting list queue for the train |
-| `POST` | `/api/bookings` | Reserves a ticket (supports General and Tatkal quotas) |
+| `POST` | `/api/bookings` | Reserves a ticket (supports General, Divyangjan UDID, and Tatkal quotas) |
 | `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
-| `POST` | `/api/bookings/{pnr}/cancel` | Cancels ticket and triggers WL auto-promotion |
+| `GET` | `/api/bookings/{pnr}/refund-preview?hours=24` | Previews IRCTC tiered cancellation fee and refund for the given window |
+| `POST` | `/api/bookings/{pnr}/cancel?hours=72` | Cancels ticket, records tiered refund, and triggers WL auto-promotion |
 | `POST` | `/api/ai/rush?trainNumber=...` | Triggers $>15$ AI bot Tatkal rush on the selected train |
 | `GET` | `/api/ai/feed?limit=10` | Streams real-time AI swarm booking events |
 | `GET` | `/api/ai/status` | Returns active state and speed mode of the AI swarm |
