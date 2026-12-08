@@ -109,6 +109,16 @@ public class BookingService {
      */
     public Booking bookTicket(String trainNumber, String passengerName, int passengerAge,
                               int seatCount, TicketClass ticketClass, String quota) throws RailwayException {
+        return bookTicket(trainNumber, passengerName, passengerAge, seatCount, ticketClass, quota, null);
+    }
+
+    /**
+     * Books a ticket with specific Quota and optional Divyangjan UDID card number.
+     * Supports Divyangjan 50% statutory concession and lower-berth prioritization.
+     */
+    public Booking bookTicket(String trainNumber, String passengerName, int passengerAge,
+                              int seatCount, TicketClass ticketClass, String quota,
+                              String disabilityCardNumber) throws RailwayException {
         if (trainNumber == null || trainNumber.trim().isEmpty()) {
             throw new InvalidInputException("Train number cannot be blank.");
         }
@@ -121,11 +131,17 @@ public class BookingService {
 
         final String effectiveQuota = (quota != null && !quota.trim().isEmpty()) ? quota.trim().toUpperCase() : "GENERAL";
         boolean isTatkal = "TATKAL".equalsIgnoreCase(effectiveQuota);
+        boolean hasDisabilityCard = disabilityCardNumber != null && !disabilityCardNumber.trim().isEmpty();
+        if ("DIVYANGJAN".equalsIgnoreCase(effectiveQuota) && !hasDisabilityCard) {
+            throw new InvalidInputException("Divyangjan quota requires a valid UDID / disability card number.");
+        }
 
         Train train = trainService.getTrainByNumber(trainNumber);
         if (train == null) {
             throw new InvalidInputException("No train found with number: " + trainNumber);
         }
+
+        String queueKey = normalizeTrainNumber(train.getNumber());
 
         // Check seat availability vs Waiting List eligibility
         boolean seatsAvailable;
@@ -133,7 +149,7 @@ public class BookingService {
         synchronized (train) {
             seatsAvailable = train.hasAvailableSeats(seatCount);
             if (!seatsAvailable) {
-                Queue<Booking> queue = trainWaitingQueues.computeIfAbsent(train.getNumber(), k -> new LinkedList<>());
+                Queue<Booking> queue = trainWaitingQueues.computeIfAbsent(queueKey, k -> new LinkedList<>());
                 if (queue.size() >= MAX_WAITING_LIST_LIMIT) {
                     throw new SeatUnavailableException(String.format(
                             "Seats full and Waiting List capacity (%d) reached on train %s.",
@@ -145,10 +161,16 @@ public class BookingService {
 
         // Polymorphic passenger creation (CO-1 / CO-2)
         Passenger passenger;
-        if (passengerAge >= SeniorPassenger.MIN_SENIOR_AGE) {
-            passenger = new SeniorPassenger(passengerName, passengerAge);
-        } else {
-            passenger = new Passenger(passengerName, passengerAge);
+        try {
+            if (hasDisabilityCard) {
+                passenger = new DivyangPassenger(passengerName, passengerAge, disabilityCardNumber);
+            } else if (passengerAge >= SeniorPassenger.MIN_SENIOR_AGE) {
+                passenger = new SeniorPassenger(passengerName, passengerAge);
+            } else {
+                passenger = new Passenger(passengerName, passengerAge);
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidInputException(ex.getMessage());
         }
 
         String pnr = generatePnr();
@@ -196,7 +218,7 @@ public class BookingService {
             booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, totalFare,
                     LocalDateTime.now(), BookingStatus.WAITING_LIST, wlNumber, effectiveQuota);
             synchronized (allocationLock) {
-                Queue<Booking> queue = trainWaitingQueues.computeIfAbsent(train.getNumber(), k -> new LinkedList<>());
+                Queue<Booking> queue = trainWaitingQueues.computeIfAbsent(queueKey, k -> new LinkedList<>());
                 queue.add(booking);
             }
         }
@@ -259,7 +281,7 @@ public class BookingService {
         } else {
             // Remove from waiting queue if it was in waiting list
             synchronized (allocationLock) {
-                Queue<Booking> queue = trainWaitingQueues.get(train.getNumber());
+                Queue<Booking> queue = trainWaitingQueues.get(normalizeTrainNumber(train.getNumber()));
                 if (queue != null) {
                     queue.remove(booking);
                     // Re-index remaining waiting list ranks
@@ -282,9 +304,24 @@ public class BookingService {
         return booking;
     }
 
+    /**
+     * Previews the IRCTC tiered refund and deduction fee for an active booking without cancelling it.
+     */
+    public CancellationPolicy.RefundResult previewRefund(String pnr, double hoursBeforeDeparture)
+            throws BookingNotFoundException, InvalidInputException {
+        if (hoursBeforeDeparture < 0) {
+            throw new InvalidInputException("Hours before departure cannot be negative.");
+        }
+        Booking booking = getBooking(pnr);
+        if (booking.isCancelled()) {
+            throw new InvalidInputException("Booking " + booking.getPnr() + " is already cancelled.");
+        }
+        return CancellationPolicy.calculateRefund(booking, hoursBeforeDeparture);
+    }
+
     private void promoteEligibleWaitingListPassengers(Train train) {
         synchronized (allocationLock) {
-            Queue<Booking> queue = trainWaitingQueues.get(train.getNumber());
+            Queue<Booking> queue = trainWaitingQueues.get(normalizeTrainNumber(train.getNumber()));
             if (queue == null || queue.isEmpty()) {
                 return;
             }
@@ -360,13 +397,29 @@ public class BookingService {
     public FareCalculatorService.FareBreakdown estimateFare(String trainNumber, int passengerAge,
                                                              TicketClass ticketClass, Quota quota, int seatCount)
             throws InvalidInputException {
+        return estimateFare(trainNumber, passengerAge, ticketClass, quota, seatCount, null);
+    }
+
+    /**
+     * Estimates a transparent fare breakdown including optional Divyangjan UDID concession.
+     */
+    public FareCalculatorService.FareBreakdown estimateFare(String trainNumber, int passengerAge,
+                                                             TicketClass ticketClass, Quota quota, int seatCount,
+                                                             String disabilityCardNumber)
+            throws InvalidInputException {
         Train train = trainService.getTrainByNumber(trainNumber);
         if (train == null) {
             throw new InvalidInputException("No train found with number: " + trainNumber);
         }
-        Passenger passenger = (passengerAge >= SeniorPassenger.MIN_SENIOR_AGE)
-                ? new SeniorPassenger("Prospective Passenger", passengerAge)
-                : new Passenger("Prospective Passenger", Math.max(1, passengerAge));
+        int safeAge = Math.max(1, Math.min(120, passengerAge));
+        Passenger passenger;
+        if (disabilityCardNumber != null && !disabilityCardNumber.trim().isEmpty()) {
+            passenger = new DivyangPassenger("Prospective Passenger", safeAge, disabilityCardNumber);
+        } else if (safeAge >= SeniorPassenger.MIN_SENIOR_AGE) {
+            passenger = new SeniorPassenger("Prospective Passenger", safeAge);
+        } else {
+            passenger = new Passenger("Prospective Passenger", safeAge);
+        }
         return new FareCalculatorService().calculateFare(train, passenger, ticketClass, quota, seatCount);
     }
 
