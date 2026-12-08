@@ -46,6 +46,13 @@ public class Passenger {
         return "Adult";
     }
 
+    /**
+     * Returns true if the passenger's age qualifies for Senior Citizen status (60+).
+     */
+    public boolean isSeniorEligible() {
+        return age >= SeniorPassenger.MIN_SENIOR_AGE;
+    }
+
     @Override
     public String toString() {
         return name + " (" + age + " yrs, " + getCategory() + ")";

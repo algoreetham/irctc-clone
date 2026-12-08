@@ -187,6 +187,16 @@ public class Booking {
         }
     }
 
+    /**
+     * Returns true if at least one seat/berth has been assigned to this booking.
+     */
+    public synchronized boolean hasAllocatedSeats() {
+        return allocatedSeats != null && !allocatedSeats.isEmpty();
+    }
+
+    /**
+     * Returns a formatted summary of allocated berths or current waiting/cancelled state.
+     */
     public synchronized String getAllocatedSeatsSummary() {
         if (isWaitingList()) {
             return getStatusLabel();
@@ -205,9 +215,15 @@ public class Booking {
         return cancellationFee;
     }
 
+    /**
+     * Records non-negative refund and cancellation deduction amounts for a cancelled booking.
+     */
     public synchronized void setRefund(double refundAmount, double cancellationFee) {
-        this.refundAmount = refundAmount;
-        this.cancellationFee = cancellationFee;
+        if (refundAmount < 0 || cancellationFee < 0) {
+            throw new IllegalArgumentException("Refund amount and cancellation fee cannot be negative.");
+        }
+        this.refundAmount = Math.round(refundAmount * 100.0) / 100.0;
+        this.cancellationFee = Math.round(cancellationFee * 100.0) / 100.0;
     }
 
     public void displayDetails() {
