@@ -403,6 +403,11 @@
                     👵 <strong>Senior Citizen Concession Applied!</strong> 40% discount will be deducted automatically from the base fare.
                 </div>
 
+                <!-- Divyangjan concession banner -->
+                <div id="divyang-discount-banner" style="display:none; background:#e8f5e9; border:1px solid #a5d6a7; color:#1b5e20; border-radius:4px; padding:8px 12px; font-size:12px; font-weight:700; margin-bottom:14px;">
+                    ♿ <strong>Divyangjan Concession Applied!</strong> 50% statutory discount &amp; Lower Berth priority with valid UDID card.
+                </div>
+
                 <!-- Tatkal advisory banner -->
                 <div id="tatkal-modal-banner" style="display:none; background:#fff3e0; border:1px solid #ffe0b2; color:#e65100; border-radius:4px; padding:8px 12px; font-size:12px; font-weight:700; margin-bottom:14px;">
                     ⚡ <strong>IRCTC Tatkal Quota:</strong> Dynamic surcharge applies (+₹300 for AC, +₹150 for Sleeper, +₹50 for 2S). No concessions applicable under official Indian Railways Tatkal rules.
@@ -420,9 +425,15 @@
                             <label for="book-quota">Booking Quota</label>
                             <select id="book-quota" onchange="handleModalQuotaChange()">
                                 <option value="GENERAL">GENERAL</option>
+                                <option value="DIVYANGJAN">♿ DIVYANGJAN (50% OFF)</option>
                                 <option value="TATKAL">⚡ TATKAL (Fast Track)</option>
                             </select>
                         </div>
+                    </div>
+
+                    <div id="divyang-card-row" class="input-block" style="display:none;">
+                        <label for="book-udid-card">UDID / Disability Certificate Number</label>
+                        <input type="text" id="book-udid-card" placeholder="e.g. UDID-2026-KA01" oninput="updateModalFarePreview()">
                     </div>
 
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">

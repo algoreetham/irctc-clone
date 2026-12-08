@@ -2097,4 +2097,13 @@ body {
     border: 1px solid #90caf9;
 }
 
+.pnr-refund-box {
+    background: #f5f8fd;
+    border: 1px solid #cfd8ea;
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+
+
 

@@ -532,14 +532,26 @@ function handleModalQuotaChange() {
     const quota = quotaSelect ? quotaSelect.value : 'GENERAL';
     const tatkalBanner = document.getElementById('tatkal-modal-banner');
     const seniorBanner = document.getElementById('senior-discount-banner');
+    const divyangBanner = document.getElementById('divyang-discount-banner');
+    const divyangRow = document.getElementById('divyang-card-row');
+    const udidInput = document.getElementById('book-udid-card');
     const ageInput = document.getElementById('book-passenger-age');
     const age = ageInput ? parseInt(ageInput.value, 10) : 0;
+
+    if (divyangRow) divyangRow.style.display = (quota === 'DIVYANGJAN') ? 'flex' : 'none';
+    if (udidInput) udidInput.required = (quota === 'DIVYANGJAN');
 
     if (quota === 'TATKAL') {
         if (tatkalBanner) tatkalBanner.style.display = 'block';
         if (seniorBanner) seniorBanner.style.display = 'none';
+        if (divyangBanner) divyangBanner.style.display = 'none';
+    } else if (quota === 'DIVYANGJAN') {
+        if (tatkalBanner) tatkalBanner.style.display = 'none';
+        if (seniorBanner) seniorBanner.style.display = 'none';
+        if (divyangBanner) divyangBanner.style.display = 'block';
     } else {
         if (tatkalBanner) tatkalBanner.style.display = 'none';
+        if (divyangBanner) divyangBanner.style.display = 'none';
         if (seniorBanner) seniorBanner.style.display = (age >= 60) ? 'block' : 'none';
     }
     updateModalFarePreview();
@@ -557,9 +569,14 @@ async function updateModalFarePreview() {
     const age = Number.isFinite(ageVal) && ageVal > 0 ? Math.min(120, ageVal) : 30;
     const seatsVal = parseInt(document.getElementById('book-seat-count')?.value || '1', 10);
     const seats = Number.isFinite(seatsVal) && seatsVal > 0 ? seatsVal : 1;
+    const rawUdid = document.getElementById('book-udid-card')?.value?.trim() || '';
+    const disabilityCard = quota === 'DIVYANGJAN' ? (rawUdid || 'UDID-PREVIEW') : '';
 
     try {
-        const url = `/api/trains/fare?trainNumber=${encodeURIComponent(trainNumber)}&ticketClass=${encodeURIComponent(ticketClass)}&quota=${encodeURIComponent(quota)}&age=${age}&seats=${seats}`;
+        let url = `/api/trains/fare?trainNumber=${encodeURIComponent(trainNumber)}&ticketClass=${encodeURIComponent(ticketClass)}&quota=${encodeURIComponent(quota)}&age=${age}&seats=${seats}`;
+        if (disabilityCard) {
+            url += `&disabilityCard=${encodeURIComponent(disabilityCard)}`;
+        }
         const res = await fetch(url);
         const json = await res.json();
         if (json.success && json.data) {
@@ -607,6 +624,7 @@ function initBookingForm() {
         const seatCount = parseInt(document.getElementById('book-seat-count').value, 10);
         const ticketClass = document.getElementById('book-ticket-class').value;
         const quota = document.getElementById('book-quota') ? document.getElementById('book-quota').value : 'GENERAL';
+        const disabilityCard = document.getElementById('book-udid-card') ? document.getElementById('book-udid-card').value.trim() : '';
         const simulateFailure = document.getElementById('book-fail-payment').checked;
 
         const payload = {
@@ -616,6 +634,7 @@ function initBookingForm() {
             seatCount,
             ticketClass,
             quota,
+            disabilityCard: quota === 'DIVYANGJAN' ? disabilityCard : '',
             simulateFailure
         };
 
@@ -667,6 +686,8 @@ function openBookingModal(trainNumber, ticketClass = 'GENERAL') {
     document.getElementById('book-passenger-name').value = '';
     document.getElementById('book-passenger-age').value = '';
     document.getElementById('book-seat-count').value = '1';
+    const udidInput = document.getElementById('book-udid-card');
+    if (udidInput) udidInput.value = '';
     document.getElementById('book-fail-payment').checked = false;
 
     // Sync search quota preference
@@ -788,10 +809,20 @@ function displayErsTicket(booking) {
     const tbody = document.getElementById('ers-passenger-tbody');
     if (tbody) {
         const isSenior = booking.passenger.isSenior;
+        const isDivyang = booking.passenger.isDivyang;
         const isTatkal = booking.quota === 'TATKAL' || booking.isTatkal;
-        const berthStatus = booking.status === 'WAITING_LIST' 
+        const berthStatus = booking.status === 'WAITING_LIST'
             ? (isTatkal ? `TQWL-${booking.waitingListNumber}` : `WL-${booking.waitingListNumber}`)
             : (booking.allocatedSeats || (isTatkal ? 'TATKAL CONFIRMED / COACH S1' : 'CONFIRMED / COACH S1'));
+
+        let concessionLabel = 'None';
+        if (isTatkal) {
+            concessionLabel = '<span style="color:#e65100; font-weight:700;">Tatkal Quota (No Concession)</span>';
+        } else if (isDivyang) {
+            concessionLabel = `<span style="color:#1b5e20; font-weight:700;">50% Divyangjan (${booking.passenger.disabilityCardNumber || 'UDID'})</span>`;
+        } else if (isSenior) {
+            concessionLabel = '<span style="color:#4527a0; font-weight:700;">40% Senior Concession</span>';
+        }
 
         tbody.innerHTML = `
             <tr>
@@ -800,7 +831,7 @@ function displayErsTicket(booking) {
                 <td>${booking.passenger.age}</td>
                 <td>${booking.passenger.category}</td>
                 <td><span style="color:${booking.status === 'WAITING_LIST' ? '#e65100' : '#0f8a3c'}; font-weight:800;">${berthStatus}</span></td>
-                <td>${isTatkal ? '<span style="color:#e65100; font-weight:700;">Tatkal Quota (No Concession)</span>' : (isSenior ? '<span style="color:#4527a0; font-weight:700;">40% Senior Concession</span>' : 'None')}</td>
+                <td>${concessionLabel}</td>
             </tr>
         `;
     }
@@ -865,14 +896,33 @@ async function lookupPnr(pnr) {
                         <div><strong>Berth / Coach:</strong> ${b.allocatedSeats || b.statusLabel || b.status}</div>
                         <div><strong>Total Fare:</strong> ₹${b.fare.toFixed(2)}</div>
                         <div><strong>Booked At:</strong> ${b.bookingTime}</div>
+                        ${b.status === 'CANCELLED' ? `<div><strong>Refund Credited:</strong> <span style="color:#0f8a3c; font-weight:700;">₹${(b.refundAmount || 0).toFixed(2)}</span> (Fee: ₹${(b.cancellationFee || 0).toFixed(2)})</div>` : ''}
                     </div>
 
-                    <div style="display:flex; gap:10px;">
+                    ${b.status !== 'CANCELLED' ? `
+                        <div class="pnr-refund-box">
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                                <label for="pnr-cancel-hours" style="font-size:12px; font-weight:700; color:#213d77;">💸 Cancellation Window:</label>
+                                <select id="pnr-cancel-hours" onchange="loadPnrRefundPreview('${b.pnr}')" style="padding:4px 8px; border-radius:4px; border:1px solid #c0c4cc; font-size:12px;">
+                                    <option value="72">&gt; 48 hrs before departure</option>
+                                    <option value="24">12–48 hrs before departure (25%)</option>
+                                    <option value="8">4–12 hrs before departure (50%)</option>
+                                    <option value="2">&lt; 4 hrs / Chart Prepared (0%)</option>
+                                </select>
+                            </div>
+                            <div id="pnr-refund-preview" style="font-size:12px; color:#333;">Calculating refund estimate...</div>
+                        </div>
+                    ` : ''}
+
+                    <div style="display:flex; gap:10px; margin-top:12px;">
                         <button class="btn-search-irctc" style="padding:8px 16px; font-size:12px;" onclick="displayErsTicket(allBookingsCache.find(x => x.pnr === '${b.pnr}') || ${JSON.stringify(b).replace(/"/g, '&quot;')})">View E-Ticket Slip</button>
                         ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:8px 16px;" onclick="cancelBookingAction('${b.pnr}')">Cancel This Ticket</button>` : '<span style="color:#d32f2f; font-weight:700; align-self:center;">This ticket is CANCELLED</span>'}
                     </div>
                 </div>
             `;
+            if (b.status !== 'CANCELLED') {
+                loadPnrRefundPreview(b.pnr);
+            }
         } else {
             resultBox.innerHTML = `<div style="background:#ffebee; color:#c62828; padding:16px; border-radius:4px;">${json.message || 'No record found for this PNR.'}</div>`;
         }
@@ -881,13 +931,33 @@ async function lookupPnr(pnr) {
     }
 }
 
+async function loadPnrRefundPreview(pnr) {
+    const previewBox = document.getElementById('pnr-refund-preview');
+    const hoursSelect = document.getElementById('pnr-cancel-hours');
+    if (!previewBox) return;
+    const hours = hoursSelect ? hoursSelect.value : '72';
+    try {
+        const res = await fetch(`/api/bookings/${encodeURIComponent(pnr)}/refund-preview?hours=${encodeURIComponent(hours)}`);
+        const json = await res.json();
+        if (json.success && json.data) {
+            const r = json.data;
+            previewBox.innerHTML = `Estimated Refund: <strong style="color:${r.refundable ? '#0f8a3c' : '#c62828'};">₹${r.refundAmount.toFixed(2)}</strong> &bull; Deduction: <strong>₹${r.cancellationFee.toFixed(2)}</strong> <span style="color:#666;">(${r.ruleApplied})</span>`;
+        }
+    } catch (err) {
+        previewBox.textContent = 'Refund preview unavailable.';
+    }
+}
+
 async function cancelBookingAction(pnr) {
     if (!confirm(`Are you sure you want to cancel ticket PNR: ${pnr}? If confirmed seats are released, Waiting List passengers will be automatically promoted.`)) {
         return;
     }
 
+    const hoursSelect = document.getElementById('pnr-cancel-hours');
+    const hours = hoursSelect ? hoursSelect.value : '72';
+
     try {
-        const res = await fetch(`/api/bookings/${encodeURIComponent(pnr)}/cancel`, { method: 'POST' });
+        const res = await fetch(`/api/bookings/${encodeURIComponent(pnr)}/cancel?hours=${encodeURIComponent(hours)}`, { method: 'POST' });
         const json = await res.json();
         if (json.success) {
             showToast('✅ Ticket cancelled successfully! Waiting List auto-promotion evaluated.', 'success');
