@@ -88,6 +88,7 @@ public class AutomatedTestRunner {
         testCase27_TrainServiceAndRepositoryEnhancements();
         testCase28_DishaFareAndStationIntents();
         testCase29_BookingGuardsAndJdbcQuotaPersistence();
+        testCase30_DivyangBookingAndRefundPreview();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -931,6 +932,66 @@ public class AutomatedTestRunner {
                     "Verified refund bounds, AllocatedSeat/Passenger helpers, and JDBC Divyang/refund persistence");
         } catch (Exception e) {
             assertTrue("Test 29: Booking Guards & JDBC Fidelity", false, "Exception: " + e.getMessage());
+        } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase30_DivyangBookingAndRefundPreview() {
+        String testDb = "data/test_divyang_tc30.csv";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts = new TrainService();
+            FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+            BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+
+            // Divyangjan quota without UDID card should be rejected
+            boolean missingCardRejected = false;
+            try {
+                bs.bookTicket("DEMO101", "Vikram", 28, 1, TicketClass.AC, "DIVYANGJAN", "  ");
+            } catch (InvalidInputException expected) {
+                missingCardRejected = true;
+            }
+
+            // Divyangjan booking with UDID card: DEMO101 base 250 * AC 2.5 * 0.50 = 312.50 + Lower Berth priority
+            Booking divyangBooking = bs.bookTicket("DEMO101", "Vikram", 28, 1, TicketClass.AC, "DIVYANGJAN", "udid-7744");
+            boolean bookingValid = (divyangBooking.getPassenger() instanceof DivyangPassenger)
+                    && Math.abs(divyangBooking.getFare() - 312.50) < 0.01
+                    && divyangBooking.hasAllocatedSeats()
+                    && divyangBooking.getAllocatedSeats().get(0).getBerthType() == BerthType.LOWER;
+
+            FareCalculatorService.FareBreakdown divyangEstimate = bs.estimateFare(
+                    "DEMO101", 28, TicketClass.AC, Quota.DIVYANGJAN, 1, "udid-7744");
+            // gross 625, 50% discount 312.50 -> net 312.50, 5% GST 15.625 -> total 328.13
+            boolean estimateValid = Math.abs(divyangEstimate.getConcessionDiscount() - 312.50) < 0.01
+                    && Math.abs(divyangEstimate.getTotalFare() - 328.13) < 0.01;
+
+            // Preview refund at 24h before departure (min flat 240 vs 25% of 312.50 = 78.125 -> fee 240, refund 72.50)
+            CancellationPolicy.RefundResult preview24 = bs.previewRefund(divyangBooking.getPnr(), 24.0);
+            boolean previewValid = Math.abs(preview24.getCancellationFee() - 240.0) < 0.01
+                    && Math.abs(preview24.getRefundAmount() - 72.50) < 0.01;
+
+            // Cancel at 8h before departure (50% = 156.25 vs min flat 240 -> fee 240, refund 72.50)
+            Booking cancelled = bs.cancelBooking(divyangBooking.getPnr(), 8.0);
+            boolean cancelValid = cancelled.isCancelled()
+                    && Math.abs(cancelled.getRefundAmount() - 72.50) < 0.01;
+
+            // Preview on already cancelled booking should throw InvalidInputException
+            boolean cancelledPreviewRejected = false;
+            try {
+                bs.previewRefund(divyangBooking.getPnr(), 72.0);
+            } catch (InvalidInputException expected) {
+                cancelledPreviewRejected = true;
+            }
+
+            boolean pass = missingCardRejected && bookingValid && estimateValid
+                    && previewValid && cancelValid && cancelledPreviewRejected;
+
+            assertTrue("Test 30: Divyangjan & Refund Preview", pass,
+                    "Verified Divyang 50% booking, Lower Berth allocation, UDID guard, and refund preview");
+        } catch (Exception e) {
+            assertTrue("Test 30: Divyangjan & Refund Preview", false, "Exception: " + e.getMessage());
         } finally {
             new File(testDb).delete();
         }
