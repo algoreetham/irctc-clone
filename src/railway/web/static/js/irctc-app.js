@@ -137,14 +137,66 @@ function swapStations() {
 
 function initSearchForm() {
     const form = document.getElementById('search-form');
-    if (!form) return;
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const src = document.getElementById('source-input').value.trim();
-        const dst = document.getElementById('dest-input').value.trim();
-        const preferredClass = document.getElementById('class-filter').value;
-        searchTrains(src, dst, preferredClass);
-    });
+    if (form) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const src = document.getElementById('source-input').value.trim();
+            const dst = document.getElementById('dest-input').value.trim();
+            const preferredClass = document.getElementById('class-filter').value;
+            searchTrains(src, dst, preferredClass);
+        });
+    }
+
+    const stationInput = document.getElementById('station-stop-input');
+    if (stationInput) {
+        stationInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchTrainsByStation();
+            }
+        });
+    }
+}
+
+async function searchTrainsByStation(presetQuery) {
+    const input = document.getElementById('station-stop-input');
+    const query = (presetQuery !== undefined ? presetQuery : (input ? input.value : '')).trim();
+    if (!query) {
+        showToast('Enter a station code or name (e.g. KPD or Mandya).', 'error');
+        return;
+    }
+    if (input && presetQuery !== undefined) {
+        input.value = presetQuery;
+    }
+
+    const resultsContainer = document.getElementById('train-results');
+    const countBadge = document.getElementById('results-count');
+    const heading = document.getElementById('results-heading');
+    resultsContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#666;">Checking station timetables...</div>';
+
+    try {
+        const res = await fetch(`/api/trains/station?q=${encodeURIComponent(query)}`);
+        const json = await res.json();
+        if (json.success && json.data) {
+            const trains = json.data;
+            heading.textContent = `TRAINS HALTING AT: ${query.toUpperCase()}`;
+            countBadge.textContent = `${trains.length} Train(s) Found`;
+            if (trains.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div style="background:#fff; border:1px solid #dcdfe6; border-radius:6px; padding:28px; text-align:center;">
+                        <h4 style="color:#213d77; margin-bottom:6px;">No scheduled halts matched "${query}"</h4>
+                        <p style="color:#666; font-size:13px;">Try codes like <strong>KPD</strong>, <strong>MYA</strong>, <strong>BWT</strong>, or <strong>BZA</strong>.</p>
+                    </div>`;
+                return;
+            }
+            resultsContainer.innerHTML = '';
+            trains.forEach(t => resultsContainer.appendChild(createIrctcTrainCard(t)));
+        } else {
+            resultsContainer.innerHTML = `<div style="background:#fff; padding:20px; border-radius:6px; color:#d32f2f;">${json.message || 'Station lookup failed.'}</div>`;
+        }
+    } catch (err) {
+        resultsContainer.innerHTML = `<div style="background:#fff; padding:20px; border-radius:6px; color:#d32f2f;">Failed to query station halts: ${err.message}</div>`;
+    }
 }
 
 async function loadInitialTrains() {

@@ -202,6 +202,19 @@
                                 <span>Find Trains</span> ➔
                             </button>
                         </form>
+
+                        <div class="station-stop-search-bar">
+                            <label for="station-stop-input" style="font-size:11px; font-weight:700; color:#213d77; text-transform:uppercase;">Or Find Trains Halting At Intermediate Station</label>
+                            <div style="display:flex; gap:8px; margin-top:6px;">
+                                <input type="text" id="station-stop-input" placeholder="Station code or name (e.g. KPD, Katpadi, MYA, BZA)" autocomplete="off">
+                                <button type="button" id="station-stop-btn" class="btn-card-schedule" onclick="searchTrainsByStation()">Find Halts</button>
+                            </div>
+                            <div class="popular-chips" style="margin-top:6px;">
+                                <button type="button" class="chip-btn" onclick="searchTrainsByStation('KPD')">Katpadi (KPD)</button>
+                                <button type="button" class="chip-btn" onclick="searchTrainsByStation('MYA')">Mandya (MYA)</button>
+                                <button type="button" class="chip-btn" onclick="searchTrainsByStation('BZA')">Vijayawada (BZA)</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

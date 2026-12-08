@@ -2105,5 +2105,20 @@ body {
     margin-bottom: 10px;
 }
 
+.station-stop-search-bar {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #d0d7e5;
+}
+
+.station-stop-search-bar input {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid #c0c4cc;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+}
+
+
 
 
