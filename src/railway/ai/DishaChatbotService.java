@@ -114,7 +114,38 @@ public class DishaChatbotService {
                 }
                 try {
                     Booking b = bookingService.getBooking(rawPnr);
-                    String statusText = b.isConfirmed() ? "✅ CONFIRMED" : (b.isWaitingList() ? "⏳ WAITING LIST (Rank: WL-" + b.getWaitingListNumber() + ")" : "❌ CANCELLED");
+                    if (msg.contains("refund") || msg.contains("cancellation fee") || msg.contains("cancel charge")) {
+                        if (b.isCancelled()) {
+                            String cancelledReply = String.format(
+                                "💸 **Recorded Refund for Cancelled PNR `%s`:**\n\n" +
+                                "- **Original Fare:** ₹%.2f\n" +
+                                "- **Cancellation Fee:** ₹%.2f\n" +
+                                "- **Refund Credited:** ₹%.2f",
+                                b.getPnr(), b.getFare(), b.getCancellationFee(), b.getRefundAmount()
+                            );
+                            return new ChatResponse(cancelledReply, "PNR_REFUND_PREVIEW", "SHOW_PNR",
+                                "{\"pnr\":\"" + b.getPnr() + "\"}",
+                                Arrays.asList("Check another PNR", "Search all trains", "Refund policy"));
+                        }
+                        CancellationPolicy.RefundResult r72 = CancellationPolicy.calculateRefund(b, 72.0);
+                        CancellationPolicy.RefundResult r24 = CancellationPolicy.calculateRefund(b, 24.0);
+                        CancellationPolicy.RefundResult r8 = CancellationPolicy.calculateRefund(b, 8.0);
+                        String refundReply = String.format(
+                            "💸 **Estimated Refund Tiers for `%s`** (%s | ₹%.2f):\n\n" +
+                            "- **> 48 hrs before departure:** Refund **₹%.2f** (Fee: ₹%.2f)\n" +
+                            "- **12–48 hrs before departure:** Refund **₹%.2f** (Fee: ₹%.2f)\n" +
+                            "- **4–12 hrs before departure:** Refund **₹%.2f** (Fee: ₹%.2f)\n" +
+                            "- **< 4 hrs / Chart Prepared:** ₹0.00 (Non-refundable)",
+                            b.getPnr(), b.getStatusLabel(), b.getFare(),
+                            r72.getRefundAmount(), r72.getCancellationFee(),
+                            r24.getRefundAmount(), r24.getCancellationFee(),
+                            r8.getRefundAmount(), r8.getCancellationFee()
+                        );
+                        return new ChatResponse(refundReply, "PNR_REFUND_PREVIEW", "SHOW_PNR",
+                            "{\"pnr\":\"" + b.getPnr() + "\"}",
+                            Arrays.asList("Status of " + b.getPnr(), "Refund policy", "Waiting list auto-promotion"));
+                    }
+                    String statusText = b.isConfirmed() ? "✅ CONFIRMED" : (b.isWaitingList() ? "⏳ WAITING LIST (Rank: " + b.getStatusLabel() + ")" : "❌ CANCELLED");
                     String reply = String.format(
                         "### 🎫 PNR Inquiry Result: `%s`\n\n" +
                         "- **Passenger:** %s (Age: %d)\n" +
@@ -348,6 +379,54 @@ public class DishaChatbotService {
                     Arrays.asList("Trigger Tatkal Rush on " + results.get(0).getNumber(), "Check waiting list for " + results.get(0).getNumber(), "Senior Citizen Discount"));
             } catch (Exception e) {
                 // fall through
+            }
+        }
+
+        // 4B. TRAIN-SPECIFIC WAITING LIST QUERY
+        if (msg.contains("waiting list") || msg.contains("waitlist") || msg.matches(".*\\bwl\\b.*")) {
+            Train wlTrain = findMentionedTrain(msg);
+            if (wlTrain != null) {
+                List<Booking> wlQueue = bookingService.getWaitingList(wlTrain.getNumber());
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("⏳ **Waiting List Queue for %s | %s**\n\n", wlTrain.getNumber(), wlTrain.getName()));
+                sb.append(String.format("- **Available Seats:** %d / %d\n", wlTrain.getAvailableSeats(), wlTrain.getTotalSeats()));
+                sb.append(String.format("- **Waiting Queue Depth:** %d / %d\n\n", wlQueue.size(), BookingService.MAX_WAITING_LIST_LIMIT));
+                if (wlQueue.isEmpty()) {
+                    sb.append("No passengers are currently on the waiting list for this train.");
+                } else {
+                    int limit = Math.min(5, wlQueue.size());
+                    for (int i = 0; i < limit; i++) {
+                        Booking wb = wlQueue.get(i);
+                        sb.append(String.format("- **%s** (`%s`) — %s (%d seats)\n",
+                                wb.getStatusLabel(), wb.getPnr(), wb.getPassenger().getName(), wb.getSeatCount()));
+                    }
+                }
+                return new ChatResponse(sb.toString(), "TRAIN_WAITING_LIST", "SELECT_TRAIN",
+                        "{\"trainNumber\":\"" + wlTrain.getNumber() + "\"}",
+                        Arrays.asList("Book on " + wlTrain.getNumber(), "Trigger Tatkal Rush on " + wlTrain.getNumber(), "Schedule of " + wlTrain.getNumber()));
+            }
+        }
+
+        // 4C. TRAIN TYPE FILTER QUERY (e.g., "vande bharat trains", "shatabdi trains")
+        if (msg.contains("train") && (msg.contains("vande") || msg.contains("shatabdi") || msg.contains("rajdhani") || msg.contains("mail"))) {
+            TrainType filterType = TrainType.MAIL_EXPRESS;
+            if (msg.contains("vande")) filterType = TrainType.VANDE_BHARAT;
+            else if (msg.contains("shatabdi")) filterType = TrainType.SHATABDI;
+            else if (msg.contains("rajdhani")) filterType = TrainType.RAJDHANI;
+
+            List<Train> typedTrains = trainService.getTrainsByType(filterType);
+            if (!typedTrains.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("%s **%s Trains (%d found):**\n\n",
+                        filterType.getBadge(), filterType.getDisplayName(), typedTrains.size()));
+                for (Train t : typedTrains) {
+                    sb.append(String.format("- **%s | %s**: %s ➔ %s | Seats: **%d** | Base: ₹%.2f\n",
+                            t.getNumber(), t.getName(), t.getSource(), t.getDestination(),
+                            t.getAvailableSeats(), t.getBaseFare()));
+                }
+                return new ChatResponse(sb.toString(), "TRAIN_TYPE_LIST", "SELECT_TRAIN",
+                        "{\"trainNumber\":\"" + typedTrains.get(0).getNumber() + "\"}",
+                        Arrays.asList("Schedule of " + typedTrains.get(0).getNumber(), "Fare on " + typedTrains.get(0).getNumber(), "Show all trains"));
             }
         }
 
