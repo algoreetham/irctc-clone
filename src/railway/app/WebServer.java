@@ -29,6 +29,7 @@ import railway.repository.BookingRepository;
 import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
 import railway.service.BookingService;
+import railway.service.CancellationPolicy;
 import railway.service.DemoPaymentService;
 import railway.service.FareCalculatorService;
 import railway.service.TrainService;
@@ -249,8 +250,10 @@ public class WebServer {
                     sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Age must be 1-120 and seats must be positive.", null));
                     return;
                 }
+                String disabilityCard = query.get("disabilityCard");
                 try {
-                    FareCalculatorService.FareBreakdown breakdown = bookingService.estimateFare(trainNumber, age, ticketClass, quota, seats);
+                    FareCalculatorService.FareBreakdown breakdown = bookingService.estimateFare(
+                            trainNumber, age, ticketClass, quota, seats, disabilityCard);
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Fare estimate", JsonUtil.toJson(breakdown)));
                 } catch (RailwayException ex) {
                     sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
@@ -344,14 +347,31 @@ public class WebServer {
             }
 
             String path = exchange.getRequestURI().getPath();
+            Map<String, String> query = parseQueryParams(exchange.getRequestURI().getQuery());
 
             if ("POST".equalsIgnoreCase(method)) {
                 if (path.endsWith("/cancel")) {
                     String[] parts = path.split("/");
                     if (parts.length >= 4) {
                         String pnr = parts[parts.length - 2].trim();
+                        String body = readRequestBody(exchange);
+                        double hours = 72.0;
+                        if (query.containsKey("hours") && !query.get("hours").trim().isEmpty()) {
+                            try {
+                                hours = Double.parseDouble(query.get("hours").trim());
+                            } catch (NumberFormatException ex) {
+                                sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid hours parameter.", null));
+                                return;
+                            }
+                        } else if (body != null && body.contains("\"hours\"")) {
+                            hours = JsonUtil.extractJsonDouble(body, "hours", 72.0);
+                        }
+                        if (hours < 0) {
+                            sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Hours before departure cannot be negative.", null));
+                            return;
+                        }
                         try {
-                            Booking cancelled = bookingService.cancelBooking(pnr);
+                            Booking cancelled = bookingService.cancelBooking(pnr, hours);
                             sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking cancelled successfully", JsonUtil.toJson(cancelled)));
                         } catch (BookingNotFoundException ex) {
                             sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
@@ -369,6 +389,7 @@ public class WebServer {
                     int seatCount = JsonUtil.extractJsonInt(body, "seatCount", 0);
                     String ticketClassStr = JsonUtil.extractJsonString(body, "ticketClass");
                     String quota = JsonUtil.extractJsonString(body, "quota");
+                    String disabilityCard = JsonUtil.extractJsonString(body, "disabilityCard");
                     boolean simulateFailure = JsonUtil.extractJsonBool(body, "simulateFailure", false);
 
                     TicketClass ticketClass = TicketClass.GENERAL;
@@ -381,7 +402,8 @@ public class WebServer {
                     paymentService.setSimulateFailure(simulateFailure);
 
                     try {
-                        Booking booking = bookingService.bookTicket(trainNumber, passengerName, passengerAge, seatCount, ticketClass, quota);
+                        Booking booking = bookingService.bookTicket(
+                                trainNumber, passengerName, passengerAge, seatCount, ticketClass, quota, disabilityCard);
                         String msg = booking.isWaitingList()
                                 ? ("Booking registered on WAITING LIST (Rank: " + booking.getStatusLabel() + ")")
                                 : (booking.isTatkal() ? "⚡ Tatkal booking confirmed!" : "Booking confirmed!");
@@ -396,6 +418,30 @@ public class WebServer {
                 if (path.equals("/api/bookings") || path.equals("/api/bookings/")) {
                     List<Booking> all = bookingService.getBookingHistory();
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking history", JsonUtil.bookingsToJson(all)));
+                } else if (path.endsWith("/refund-preview")) {
+                    String[] parts = path.split("/");
+                    if (parts.length < 5) {
+                        sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid refund preview URL", null));
+                        return;
+                    }
+                    String pnr = parts[parts.length - 2].trim();
+                    double hours = 72.0;
+                    if (query.containsKey("hours") && !query.get("hours").trim().isEmpty()) {
+                        try {
+                            hours = Double.parseDouble(query.get("hours").trim());
+                        } catch (NumberFormatException ex) {
+                            sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid numeric hours parameter.", null));
+                            return;
+                        }
+                    }
+                    try {
+                        CancellationPolicy.RefundResult refund = bookingService.previewRefund(pnr, hours);
+                        sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Refund preview", JsonUtil.toJson(refund)));
+                    } catch (BookingNotFoundException ex) {
+                        sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
+                    } catch (RailwayException ex) {
+                        sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
+                    }
                 } else {
                     String pnr = path.substring("/api/bookings/".length()).trim();
                     try {

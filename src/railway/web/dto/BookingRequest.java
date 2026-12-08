@@ -12,6 +12,7 @@ public class BookingRequest {
     private int seatCount;
     private TicketClass ticketClass;
     private String quota = "GENERAL";
+    private String disabilityCard;
     private boolean simulateFailure;
 
     public BookingRequest() {
@@ -71,6 +72,14 @@ public class BookingRequest {
 
     public void setQuota(String quota) {
         this.quota = quota;
+    }
+
+    public String getDisabilityCard() {
+        return disabilityCard;
+    }
+
+    public void setDisabilityCard(String disabilityCard) {
+        this.disabilityCard = disabilityCard;
     }
 
     public boolean isSimulateFailure() {

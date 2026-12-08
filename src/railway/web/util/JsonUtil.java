@@ -3,10 +3,12 @@ package railway.web.util;
 import java.util.List;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.DivyangPassenger;
 import railway.model.SeniorPassenger;
 import railway.model.StationStop;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.service.CancellationPolicy;
 import railway.service.FareCalculatorService;
 
 /**
@@ -91,16 +93,19 @@ public class JsonUtil {
     public static String toJson(Booking b) {
         if (b == null) return "null";
         boolean isSenior = b.getPassenger() instanceof SeniorPassenger;
+        boolean isDivyang = b.getPassenger() instanceof DivyangPassenger;
+        String cardNo = isDivyang ? ((DivyangPassenger) b.getPassenger()).getDisabilityCardNumber() : "";
         String statusLabel = b.getStatusLabel();
         String seatsAllocated = b.getAllocatedSeatsSummary();
+        String trainType = b.getTrain().getTrainType() != null ? b.getTrain().getTrainType().name() : "MAIL_EXPRESS";
 
         return String.format(
                 "{\"pnr\":\"%s\",\"status\":\"%s\",\"statusLabel\":\"%s\",\"waitingListNumber\":%d,\"quota\":\"%s\",\"isTatkal\":%b," +
                 "\"fare\":%.2f,\"refundAmount\":%.2f,\"cancellationFee\":%.2f,\"allocatedSeats\":\"%s\",\"seatCount\":%d," +
                 "\"ticketClass\":\"%s\",\"classDisplayName\":\"%s\",\"bookingTime\":\"%s\"," +
-                "\"passenger\":{\"name\":\"%s\",\"age\":%d,\"category\":\"%s\",\"isSenior\":%b}," +
+                "\"passenger\":{\"name\":\"%s\",\"age\":%d,\"category\":\"%s\",\"isSenior\":%b,\"isDivyang\":%b,\"disabilityCardNumber\":\"%s\"}," +
                 "\"train\":{\"number\":\"%s\",\"name\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
-                "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"availableSeats\":%d}}",
+                "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"availableSeats\":%d,\"trainType\":\"%s\"}}",
                 escape(b.getPnr()),
                 escape(b.getStatus().name()),
                 escape(statusLabel),
@@ -119,13 +124,16 @@ public class JsonUtil {
                 b.getPassenger().getAge(),
                 escape(b.getPassenger().getCategory()),
                 isSenior,
+                isDivyang,
+                escape(cardNo),
                 escape(b.getTrain().getNumber()),
                 escape(b.getTrain().getName()),
                 escape(b.getTrain().getSource()),
                 escape(b.getTrain().getDestination()),
                 escape(b.getTrain().getDepartureTime()),
                 escape(b.getTrain().getArrivalTime()),
-                b.getTrain().getAvailableSeats()
+                b.getTrain().getAvailableSeats(),
+                escape(trainType)
         );
     }
 
@@ -154,6 +162,18 @@ public class JsonUtil {
                 fb.getCateringCharge(),
                 fb.getGstAmount(),
                 fb.getTotalFare()
+        );
+    }
+
+    public static String toJson(CancellationPolicy.RefundResult rr) {
+        if (rr == null) return "null";
+        return String.format(
+                "{\"originalFare\":%.2f,\"cancellationFee\":%.2f,\"refundAmount\":%.2f,\"refundable\":%b,\"ruleApplied\":\"%s\"}",
+                rr.getOriginalFare(),
+                rr.getCancellationFee(),
+                rr.getRefundAmount(),
+                rr.isRefundable(),
+                escape(rr.getRuleApplied())
         );
     }
 
