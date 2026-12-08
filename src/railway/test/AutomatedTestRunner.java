@@ -89,6 +89,7 @@ public class AutomatedTestRunner {
         testCase28_DishaFareAndStationIntents();
         testCase29_BookingGuardsAndJdbcQuotaPersistence();
         testCase30_DivyangBookingAndRefundPreview();
+        testCase31_DishaWaitlistTrainTypeAndRefundJson();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -993,6 +994,50 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 30: Divyangjan & Refund Preview", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase31_DishaWaitlistTrainTypeAndRefundJson() {
+        String testDb = "data/test_disha_tc31.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            // Fill DEMO202 and create one WL ticket
+            bs.bookTicket("DEMO202", "Full Cabin", 30, 40, TicketClass.GENERAL);
+            Booking wlBooking = bs.bookTicket("DEMO202", "Waitlist Guest", 29, 1, TicketClass.SLEEPER);
+            Booking confirmed = bs.bookTicket("DEMO101", "Divya", 35, 1, TicketClass.AC, "DIVYANGJAN", "UDID-555");
+
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            DishaChatbotService.ChatResponse wlResp = disha.processMessage("check waiting list for DEMO202");
+            DishaChatbotService.ChatResponse typeResp = disha.processMessage("show vande bharat trains");
+            DishaChatbotService.ChatResponse pnrRefundResp = disha.processMessage("refund for " + confirmed.getPnr());
+
+            boolean intentsValid = "TRAIN_WAITING_LIST".equals(wlResp.intent)
+                    && wlResp.reply.contains(wlBooking.getPnr())
+                    && "TRAIN_TYPE_LIST".equals(typeResp.intent)
+                    && typeResp.reply.contains("VB20607")
+                    && "PNR_REFUND_PREVIEW".equals(pnrRefundResp.intent)
+                    && pnrRefundResp.reply.contains("12–48 hrs");
+
+            CancellationPolicy.RefundResult preview = bs.previewRefund(confirmed.getPnr(), 24.0);
+            String refundJson = JsonUtil.toJson(preview);
+            String bookingJson = JsonUtil.toJson(confirmed);
+            boolean jsonValid = refundJson.contains("\"refundAmount\":72.50")
+                    && refundJson.contains("\"refundable\":true")
+                    && bookingJson.contains("\"isDivyang\":true")
+                    && bookingJson.contains("\"disabilityCardNumber\":\"UDID-555\"");
+
+            assertTrue("Test 31: Disha WL/Type/Refund & JSON", intentsValid && jsonValid,
+                    "Verified train WL queue, train-type filter, PNR refund preview intent, and JSON serialization");
+        } catch (Exception e) {
+            assertTrue("Test 31: Disha WL/Type/Refund & JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
