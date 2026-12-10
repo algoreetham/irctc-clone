@@ -90,6 +90,7 @@ public class AutomatedTestRunner {
         testCase29_BookingGuardsAndJdbcQuotaPersistence();
         testCase30_DivyangBookingAndRefundPreview();
         testCase31_DishaWaitlistTrainTypeAndRefundJson();
+        testCase32_TicketClassTrainOccupancyAndScheduleDistance();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1039,6 +1040,43 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase32_TicketClassTrainOccupancyAndScheduleDistance() {
+        try {
+            boolean classParsingValid = TicketClass.fromString("3a") == TicketClass.AC
+                    && TicketClass.fromString("cc") == TicketClass.CHAIR_CAR
+                    && TicketClass.fromString("EC") == TicketClass.EXECUTIVE_CHAIR_CAR
+                    && TicketClass.fromString("sleeper") == TicketClass.SLEEPER
+                    && TicketClass.fromString("2S") == TicketClass.GENERAL
+                    && TicketClass.fromString("UNKNOWN") == null
+                    && "3A".equals(TicketClass.AC.getShortCode());
+
+            Train train = new Train("OCC1", "Occupancy Express", "Bengaluru", "Chennai",
+                    "06:00 AM", "11:00 AM", 50, 300.0);
+            boolean emptyState = !train.isFull() && train.getOccupancyPercent() == 0;
+            train.reserveSeats(25);
+            boolean halfState = Math.abs(train.getOccupancyRatio() - 0.50) < 0.001
+                    && train.getOccupancyPercent() == 50
+                    && !train.isFull();
+            train.reserveSeats(25);
+            boolean fullState = train.isFull() && train.getOccupancyPercent() == 100;
+
+            TrainService ts = new TrainService();
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            boolean scheduleSegmentValid = s101 != null
+                    && s101.getIntermediateStopCount() == 4
+                    && s101.getDistanceBetween("SBC", "KPD") == 229
+                    && s101.getDistanceBetween("KJM", "KPD") == 215
+                    && s101.getDistanceBetween("KPD", "SBC") == -1
+                    && s101.getDistanceBetween("SBC", "UNKNOWN") == -1;
+
+            assertTrue("Test 32: TicketClass/Occupancy/Distance",
+                    classParsingValid && emptyState && halfState && fullState && scheduleSegmentValid,
+                    "Verified TicketClass short codes, Train occupancy metrics, and TrainSchedule segment distances");
+        } catch (Exception e) {
+            assertTrue("Test 32: TicketClass/Occupancy/Distance", false, "Exception: " + e.getMessage());
         }
     }
 }
