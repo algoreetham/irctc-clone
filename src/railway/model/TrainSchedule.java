@@ -90,6 +90,35 @@ public class TrainSchedule {
     }
 
     /**
+     * Returns the number of intermediate halts excluding origin and terminal stops.
+     */
+    public synchronized int getIntermediateStopCount() {
+        return Math.max(0, stops.size() - 2);
+    }
+
+    /**
+     * Computes the segment distance in kilometers between two scheduled station codes (or names).
+     *
+     * @param fromQuery origin station code or name
+     * @param toQuery   destination station code or name
+     * @return distance in km (&gt;= 0) if both stops exist in forward itinerary order, or -1 otherwise
+     */
+    public synchronized int getDistanceBetween(String fromQuery, String toQuery) {
+        StationStop from = findStopByCode(fromQuery);
+        if (from == null) {
+            from = findStopByName(fromQuery);
+        }
+        StationStop to = findStopByCode(toQuery);
+        if (to == null) {
+            to = findStopByName(toQuery);
+        }
+        if (from == null || to == null || to.getStopNumber() < from.getStopNumber()) {
+            return -1;
+        }
+        return Math.max(0, to.getDistanceKm() - from.getDistanceKm());
+    }
+
+    /**
      * Simulates live running status based on simulated journey progression.
      */
     public synchronized String getLiveRunningStatus(int simulatedProgressPercent) {
