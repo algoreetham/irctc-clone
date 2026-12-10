@@ -16,6 +16,7 @@ import java.util.Map;
 import railway.model.ACTicket;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.DivyangPassenger;
 import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.SeniorPassenger;
@@ -33,7 +34,7 @@ import railway.service.TrainService;
  * Demonstrates File I/O, Character Stream classes (CO-4, PrO-12, LUO-4e).
  */
 public class FileBookingRepository implements BookingRepository {
-    private static final String CSV_HEADER = "PNR,PassengerName,PassengerAge,IsSenior,TrainNumber,SeatCount,TicketClass,Fare,BookingTime,Status,WaitingListNumber,Quota";
+    private static final String CSV_HEADER = "PNR,PassengerName,PassengerAge,IsSenior,TrainNumber,SeatCount,TicketClass,Fare,BookingTime,Status,WaitingListNumber,Quota,IsDivyang,DisabilityCard,RefundAmount,CancellationFee";
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     private final String filePath;
@@ -116,9 +117,15 @@ public class FileBookingRepository implements BookingRepository {
             BookingStatus status = BookingStatus.valueOf(parts[9].trim());
             int wlNumber = (parts.length >= 11 && !parts[10].trim().isEmpty()) ? Integer.parseInt(parts[10].trim()) : 0;
             String quota = (parts.length >= 12 && !parts[11].trim().isEmpty()) ? parts[11].trim().toUpperCase() : "GENERAL";
+            boolean isDivyang = parts.length >= 13 && Boolean.parseBoolean(parts[12].trim());
+            String disabilityCard = parts.length >= 14 ? parts[13].trim() : "";
+            double refundAmount = (parts.length >= 15 && !parts[14].trim().isEmpty()) ? Math.max(0.0, Double.parseDouble(parts[14].trim())) : 0.0;
+            double cancellationFee = (parts.length >= 16 && !parts[15].trim().isEmpty()) ? Math.max(0.0, Double.parseDouble(parts[15].trim())) : 0.0;
 
             Passenger passenger;
-            if (isSenior && passengerAge >= SeniorPassenger.MIN_SENIOR_AGE) {
+            if (isDivyang && !disabilityCard.isEmpty()) {
+                passenger = new DivyangPassenger(passengerName, passengerAge, disabilityCard);
+            } else if (isSenior && passengerAge >= SeniorPassenger.MIN_SENIOR_AGE) {
                 passenger = new SeniorPassenger(passengerName, passengerAge);
             } else {
                 passenger = new Passenger(passengerName, passengerAge);
@@ -151,7 +158,9 @@ public class FileBookingRepository implements BookingRepository {
                 }
             }
 
-            return new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber, quota);
+            Booking booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber, quota);
+            booking.setRefund(refundAmount, cancellationFee);
+            return booking;
         } catch (Exception ex) {
             System.err.println("[Repository Warning] Skipping malformed record: " + line + " (" + ex.getMessage() + ")");
             return null;
@@ -209,7 +218,11 @@ public class FileBookingRepository implements BookingRepository {
 
     private String formatToCsv(Booking b) {
         boolean isSenior = b.getPassenger() instanceof SeniorPassenger;
+        boolean isDivyang = b.getPassenger() instanceof DivyangPassenger;
         String safeName = b.getPassenger().getName().replace(",", " ").replace("\n", " ").replace("\r", " ").trim();
+        String safeCard = isDivyang
+                ? ((DivyangPassenger) b.getPassenger()).getDisabilityCardNumber().replace(",", " ").replace("\n", " ").replace("\r", " ").trim()
+                : "";
         return String.join(",",
                 b.getPnr(),
                 safeName,
@@ -222,7 +235,11 @@ public class FileBookingRepository implements BookingRepository {
                 b.getBookingTime().format(ISO_FORMATTER),
                 b.getStatus().name(),
                 String.valueOf(b.getWaitingListNumber()),
-                b.getQuota()
+                b.getQuota(),
+                String.valueOf(isDivyang),
+                safeCard,
+                String.format("%.2f", b.getRefundAmount()),
+                String.format("%.2f", b.getCancellationFee())
         );
     }
 }
