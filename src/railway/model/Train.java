@@ -125,6 +125,27 @@ public class Train {
     }
 
     /**
+     * Returns true when all seats on the train are currently reserved.
+     */
+    public synchronized boolean isFull() {
+        return this.availableSeats == 0;
+    }
+
+    /**
+     * Returns the current seat occupancy ratio in the range [0.0, 1.0].
+     */
+    public synchronized double getOccupancyRatio() {
+        return 1.0 - ((double) this.availableSeats / this.totalSeats);
+    }
+
+    /**
+     * Returns the current seat occupancy percentage rounded to the nearest integer (0-100).
+     */
+    public synchronized int getOccupancyPercent() {
+        return (int) Math.round(getOccupancyRatio() * 100.0);
+    }
+
+    /**
      * Safely reserves seats, ensuring seat count does not drop below zero.
      */
     public synchronized void reserveSeats(int requestedSeats) throws SeatUnavailableException, InvalidInputException {

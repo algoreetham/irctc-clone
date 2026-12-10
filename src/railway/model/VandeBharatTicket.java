@@ -29,7 +29,7 @@ public class VandeBharatTicket extends Ticket {
         double base = train.getBaseFare() * ticketClass.getFareMultiplier();
 
         // Calculate dynamic surge factor from current occupancy
-        double occupancyRatio = 1.0 - ((double) train.getAvailableSeats() / train.getTotalSeats());
+        double occupancyRatio = train.getOccupancyRatio();
         double surgeMultiplier = 1.0;
         if (occupancyRatio >= 0.80) {
             surgeMultiplier = 1.25; // 25% surge for high demand
