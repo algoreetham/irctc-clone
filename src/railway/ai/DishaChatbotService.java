@@ -151,14 +151,16 @@ public class DishaChatbotService {
                         "- **Passenger:** %s (Age: %d)\n" +
                         "- **Train:** %s - %s\n" +
                         "- **Route:** %s ➔ %s\n" +
-                        "- **Class:** %s | **Seats Booked:** %d\n" +
+                        "- **Class:** %s | **Quota:** %s | **Seats Booked:** %d\n" +
+                        "- **Berth / Coach:** %s\n" +
                         "- **Current Status:** %s\n" +
                         "- **Fare Paid:** ₹%.2f\n\n" +
                         "You can view or cancel this ticket using the Booking History tab.",
                         b.getPnr(), b.getPassenger().getName(), b.getPassenger().getAge(),
                         b.getTrain().getNumber(), b.getTrain().getName(),
                         b.getTrain().getSource(), b.getTrain().getDestination(),
-                        b.getTicket().getTicketClass().name(), b.getSeatCount(),
+                        b.getTicket().getTicketClass().name(), b.getQuota(), b.getSeatCount(),
+                        b.getAllocatedSeatsSummary(),
                         statusText, b.getFare()
                     );
                     return new ChatResponse(reply, "PNR_RESULT", "SHOW_PNR", "{\"pnr\":\"" + b.getPnr() + "\"}",
@@ -298,6 +300,37 @@ public class DishaChatbotService {
                 return new ChatResponse(reply, "FARE_BREAKDOWN", "SELECT_TRAIN",
                     "{\"trainNumber\":\"" + targetTrain.getNumber() + "\"}",
                     Arrays.asList("Book on " + targetTrain.getNumber(), "Schedule of " + targetTrain.getNumber(), "Refund policy"));
+            }
+        }
+
+        // 3C-2. SEGMENT DISTANCE CHECK (e.g. "distance between SBC and KPD on DEMO101")
+        if (msg.contains("distance") || msg.contains("how far") || msg.contains("km between")) {
+            Pattern distPattern = Pattern.compile("(?:between|from)\\s+([a-zA-Z]{2,20})\\s+(?:and|to)\\s+([a-zA-Z]{2,20})");
+            Matcher dm = distPattern.matcher(msg);
+            Train distTrain = findMentionedTrain(msg);
+            if (distTrain == null) {
+                distTrain = trainService.getTrainByNumber("DEMO101");
+            }
+            if (distTrain != null) {
+                TrainSchedule sched = trainService.getTrainSchedule(distTrain.getNumber());
+                if (sched != null && dm.find()) {
+                    String fromQ = dm.group(1).trim();
+                    String toQ = dm.group(2).trim();
+                    int km = sched.getDistanceBetween(fromQ, toQ);
+                    if (km >= 0) {
+                        String reply = String.format(
+                            "📏 **Segment Distance on %s | %s**\n\n" +
+                            "- **Segment:** `%s` ➔ `%s`\n" +
+                            "- **Distance:** **%d km** (Total route: %d km across %d stops)",
+                            distTrain.getNumber(), distTrain.getName(),
+                            fromQ.toUpperCase(), toQ.toUpperCase(), km,
+                            sched.getTotalDistanceKm(), sched.getStopCount()
+                        );
+                        return new ChatResponse(reply, "ROUTE_DISTANCE", "SHOW_SCHEDULE",
+                            "{\"trainNumber\":\"" + distTrain.getNumber() + "\"}",
+                            Arrays.asList("Schedule of " + distTrain.getNumber(), "Fare on " + distTrain.getNumber(), "Show all trains"));
+                    }
+                }
             }
         }
 
@@ -516,6 +549,34 @@ public class DishaChatbotService {
                 null,
                 null,
                 Arrays.asList("Check PNR Status", "Waiting list auto-promotion", "Schedule of DEMO101")
+            );
+        }
+
+        // 6C. RESERVATION QUOTAS & BERTH LAYOUT INFO
+        if (msg.contains("quota") || msg.contains("ladies") || msg.contains("premium tatkal")) {
+            StringBuilder qb = new StringBuilder("🏷️ **Indian Railways Reservation Quotas (`Quota`):**\n\n");
+            for (Quota q : Quota.values()) {
+                String rule = q.getSurgeFactor() > 0
+                        ? String.format("+%.0f%% dynamic surge, no concessions", q.getSurgeFactor() * 100)
+                        : (q == Quota.DIVYANGJAN ? "50% concession + Lower Berth priority"
+                        : (q == Quota.SENIOR_CITIZEN ? "40% concession (Age 60+) + Lower Berth priority" : "Standard fare & concessions"));
+                qb.append(String.format("- **%s (`%s`)** — %s\n", q.getDisplayName(), q.getCode(), rule));
+            }
+            return new ChatResponse(qb.toString(), "QUOTA_INFO", null, null,
+                Arrays.asList("Divyangjan concession", "Senior Citizen Concession", "Bengaluru to Chennai trains"));
+        }
+
+        if (msg.contains("berth") || msg.contains("coach layout") || msg.contains("window seat")) {
+            return new ChatResponse(
+                "💺 **Coach & Berth Allocation Codes (`BerthType`):**\n\n" +
+                "- **`LB` (Lower Berth)** & **`SL` (Side Lower)** — Prioritized automatically for Senior Citizens (60+) & Divyangjan passengers.\n" +
+                "- **`MB` (Middle Berth)** & **`UB` (Upper Berth)** & **`SU` (Side Upper)** — Standard Sleeper (`S`) and 3A (`B`) tiers.\n" +
+                "- **`WS` (Window Seat)** & **`AS` (Aisle Seat)** — Allocated on Shatabdi & Vande Bharat Chair Cars (`CC` / `EC`).\n\n" +
+                "Click **💺 3D Coach View** on any train card to inspect live compartment occupancy!",
+                "BERTH_LAYOUT_INFO",
+                null,
+                null,
+                Arrays.asList("Show all trains", "Senior Citizen Concession", "Divyangjan concession")
             );
         }
 
