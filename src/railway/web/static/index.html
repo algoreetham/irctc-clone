@@ -273,6 +273,12 @@
                         <h3 id="results-heading" class="route-info-heading">BENGALURU ➔ CHENNAI</h3>
                     </div>
                     <div class="filter-sort-controls">
+                        <div class="train-type-filter-bar" role="group" aria-label="Filter trains by type">
+                            <button type="button" class="chip-btn active" onclick="filterTrainsByType('ALL', this)">All Routes</button>
+                            <button type="button" class="chip-btn" onclick="filterTrainsByType('VANDE_BHARAT', this)">⚡ Vande Bharat</button>
+                            <button type="button" class="chip-btn" onclick="filterTrainsByType('SHATABDI', this)">⚡ Shatabdi</button>
+                            <button type="button" class="chip-btn" onclick="filterTrainsByType('MAIL_EXPRESS', this)">🚆 Mail / Express</button>
+                        </div>
                         <span id="results-count" class="avail-status-pill available">Searching timetable...</span>
                         <button type="button" class="chip-btn" onclick="searchTrains('Bengaluru','Chennai')">🔄 Refresh Availability</button>
                     </div>

@@ -255,6 +255,45 @@ async function searchTrains(source, dest, preferredClass = 'ALL') {
     }
 }
 
+async function filterTrainsByType(trainType, btn) {
+    document.querySelectorAll('.train-type-filter-bar .chip-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    if (trainType === 'ALL') {
+        const src = document.getElementById('source-input')?.value.trim() || 'Bengaluru';
+        const dst = document.getElementById('dest-input')?.value.trim() || 'Chennai';
+        searchTrains(src, dst, document.getElementById('class-filter')?.value || 'ALL');
+        return;
+    }
+
+    const resultsContainer = document.getElementById('train-results');
+    const countBadge = document.getElementById('results-count');
+    const heading = document.getElementById('results-heading');
+    if (resultsContainer) {
+        resultsContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#666;">Filtering trains by category...</div>';
+    }
+
+    try {
+        const res = await fetch(`/api/trains?type=${encodeURIComponent(trainType)}`);
+        const json = await res.json();
+        if (json.success && json.data) {
+            const trains = json.data;
+            if (heading) heading.textContent = `${trainType.replace('_', ' ')} NETWORK SERVICES`;
+            if (countBadge) countBadge.textContent = `${trains.length} Train(s) Found`;
+            if (trains.length === 0) {
+                resultsContainer.innerHTML = `<div style="background:#fff; border:1px solid #dcdfe6; border-radius:6px; padding:24px; text-align:center;">No trains found for category ${trainType}.</div>`;
+                return;
+            }
+            resultsContainer.innerHTML = '';
+            trains.forEach(t => resultsContainer.appendChild(createIrctcTrainCard(t)));
+        }
+    } catch (err) {
+        if (resultsContainer) {
+            resultsContainer.innerHTML = `<div style="background:#fff; padding:20px; border-radius:6px; color:#d32f2f;">Filter failed: ${err.message}</div>`;
+        }
+    }
+}
+
 function createIrctcTrainCard(train) {
     const card = document.createElement('div');
     card.className = 'irctc-train-card';
@@ -271,6 +310,9 @@ function createIrctcTrainCard(train) {
     const typeBadge = train.trainTypeBadge || '🚆';
     const typeLabel = (train.trainTypeDisplay || 'DAILY EXPRESS').toUpperCase();
     const defaultClass = isChairCarTrain ? 'CHAIR_CAR' : 'GENERAL';
+    const occupancyPct = typeof train.occupancyPercent === 'number'
+        ? train.occupancyPercent
+        : Math.round((1 - (train.availableSeats / (train.totalSeats || 1))) * 100);
 
     const isAvailable = train.availableSeats > 0;
     const availLabel = isAvailable
@@ -343,6 +385,7 @@ function createIrctcTrainCard(train) {
             <div class="train-title-area">
                 <span class="train-name-tag">${train.number} | ${train.name.toUpperCase()}</span>
                 <span class="train-type-badge ${train.trainType === 'VANDE_BHARAT' ? 'vb' : ''}">${typeBadge} ${typeLabel}</span>
+                <span class="occupancy-pill ${occupancyPct >= 80 ? 'high' : ''}" id="occ-${train.number}">${occupancyPct}% Occupied</span>
             </div>
             <div class="runs-on-days">
                 <span>Runs On:</span>
@@ -568,6 +611,15 @@ async function refreshActiveTrainAvailability() {
                             pill.className = `avail-status-pill ${pillClass}`;
                         }
                     });
+
+                    const occEl = document.getElementById(`occ-${t.number}`);
+                    if (occEl) {
+                        const occ = typeof t.occupancyPercent === 'number'
+                            ? t.occupancyPercent
+                            : Math.round((1 - (t.availableSeats / (t.totalSeats || 1))) * 100);
+                        occEl.textContent = `${occ}% Occupied`;
+                        occEl.className = `occupancy-pill ${occ >= 80 ? 'high' : ''}`;
+                    }
                 }
             });
         }
@@ -1125,13 +1177,16 @@ async function loadAvailabilityGrid() {
 
             allDemoTrains.forEach(t => {
                 const isAvail = t.availableSeats > 0;
+                const occ = typeof t.occupancyPercent === 'number'
+                    ? t.occupancyPercent
+                    : Math.round((1 - (t.availableSeats / (t.totalSeats || 1))) * 100);
                 html += `
                     <tr>
                         <td><strong>${t.number}</strong><br><span style="color:#666; font-size:12px;">${t.name}</span></td>
                         <td>${t.source} ➔ ${t.destination}</td>
                         <td>${t.departureTime} - ${t.arrivalTime}</td>
                         <td>${t.totalSeats}</td>
-                        <td><strong style="color:${isAvail ? '#0f8a3c' : '#d32f2f'};">${t.availableSeats}</strong></td>
+                        <td><strong style="color:${isAvail ? '#0f8a3c' : '#d32f2f'};">${t.availableSeats}</strong> <span class="occupancy-pill ${occ >= 80 ? 'high' : ''}">${occ}%</span></td>
                         <td>
                             <span class="avail-status-pill ${isAvail ? 'available' : 'waiting'}">
                                 ${isAvail ? `AVAILABLE (${t.availableSeats})` : 'FULL (WL ACTIVE)'}
