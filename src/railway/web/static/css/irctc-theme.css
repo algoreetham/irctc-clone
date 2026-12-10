@@ -2146,6 +2146,38 @@ body {
     color: #c62828;
 }
 
+.schedule-stop-badge {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+
+.schedule-stop-badge.origin {
+    background: #e8f5e9;
+    color: #1b5e20;
+}
+
+.schedule-stop-badge.terminal {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.schedule-row-active {
+    background: #eef5ff !important;
+    outline: 1.5px solid var(--irctc-navy);
+}
+
+.history-meta-tag {
+    display: inline-block;
+    font-size: 11px;
+    color: #555;
+    margin-top: 2px;
+}
+
 
 
 

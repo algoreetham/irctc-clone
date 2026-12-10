@@ -823,6 +823,16 @@ async function openScheduleModal(trainNumber) {
     const slider = document.getElementById('schedule-progress-slider');
     const progressVal = document.getElementById('schedule-progress-val');
     const liveBanner = document.getElementById('schedule-live-banner');
+    const bookBtn = document.getElementById('schedule-book-btn');
+
+    if (bookBtn) {
+        bookBtn.onclick = () => {
+            closeModal('schedule-modal');
+            const trainObj = allDemoTrains.find(t => t.number.toUpperCase() === trainNumber.toUpperCase());
+            const isCc = trainObj && (trainObj.trainType === 'VANDE_BHARAT' || trainObj.trainType === 'SHATABDI');
+            openBookingModal(trainNumber, isCc ? 'CHAIR_CAR' : 'GENERAL');
+        };
+    }
 
     titleEl.textContent = `${trainNumber} - TRAIN TIMETABLE & LIVE STATUS`;
     subtitleEl.textContent = 'Fetching route timetable...';
@@ -834,6 +844,7 @@ async function openScheduleModal(trainNumber) {
         if (progressVal) progressVal.textContent = '45%';
         slider.oninput = () => {
             if (progressVal) progressVal.textContent = `${slider.value}%`;
+            highlightScheduleStopAtProgress(slider.value);
             refreshLiveStatus(trainNumber, slider.value);
         };
     }
@@ -845,22 +856,29 @@ async function openScheduleModal(trainNumber) {
         const json = await res.json();
         if (json.success && json.data) {
             const sched = json.data;
+            const stops = sched.stops || [];
             titleEl.textContent = `${sched.trainNumber} | ${sched.trainName.toUpperCase()}`;
-            subtitleEl.textContent = `Total Route Distance: ${sched.totalDistanceKm} km • ${(sched.stops || []).length} Scheduled Stops`;
+            subtitleEl.textContent = `Total Route Distance: ${sched.totalDistanceKm} km • ${stops.length} Scheduled Stops`;
 
-            tbody.innerHTML = (sched.stops || []).map(stop => `
-                <tr>
-                    <td>${stop.stopNumber}</td>
-                    <td><code>${stop.stationCode}</code></td>
-                    <td><strong>${stop.stationName}</strong></td>
-                    <td>${stop.arrivalTime}</td>
-                    <td>${stop.departureTime}</td>
-                    <td>${stop.haltMinutes > 0 ? stop.haltMinutes + 'm' : '--'}</td>
-                    <td>${stop.distanceKm} km</td>
-                    <td>Day ${stop.dayNumber}</td>
-                </tr>
-            `).join('');
+            tbody.innerHTML = stops.map((stop, idx) => {
+                const roleBadge = idx === 0
+                    ? '<span class="schedule-stop-badge origin">ORIGIN</span>'
+                    : (idx === stops.length - 1 ? '<span class="schedule-stop-badge terminal">TERMINAL</span>' : '');
+                return `
+                    <tr data-stop-idx="${idx}">
+                        <td>${stop.stopNumber}</td>
+                        <td><code>${stop.stationCode}</code></td>
+                        <td><strong>${stop.stationName}</strong> ${roleBadge}</td>
+                        <td>${stop.arrivalTime}</td>
+                        <td>${stop.departureTime}</td>
+                        <td>${stop.haltMinutes > 0 ? stop.haltMinutes + 'm' : '--'}</td>
+                        <td>${stop.distanceKm} km</td>
+                        <td>Day ${stop.dayNumber}</td>
+                    </tr>
+                `;
+            }).join('');
 
+            highlightScheduleStopAtProgress(slider ? slider.value : 45);
             refreshLiveStatus(trainNumber, slider ? slider.value : 45);
         } else {
             subtitleEl.textContent = 'Timetable unavailable';
@@ -887,6 +905,16 @@ async function refreshLiveStatus(trainNumber, progress) {
     } catch (err) {
         liveBanner.textContent = 'Unable to fetch live status.';
     }
+}
+
+function highlightScheduleStopAtProgress(progress) {
+    const rows = document.querySelectorAll('#schedule-stops-tbody tr[data-stop-idx]');
+    if (!rows.length) return;
+    const pct = Math.max(0, Math.min(100, Number(progress) || 0));
+    const activeIdx = Math.min(rows.length - 1, Math.round((pct / 100) * (rows.length - 1)));
+    rows.forEach((row, idx) => {
+        row.classList.toggle('schedule-row-active', idx === activeIdx);
+    });
 }
 
 // -------------------------------------------------------------
@@ -1256,7 +1284,7 @@ async function loadBookingHistory() {
                         <td>${b.passenger.name} (${b.passenger.age}y${b.passenger.isSenior ? ' 👵' : ''})</td>
                         <td>${b.train.number} - ${b.train.name}</td>
                         <td>${b.train.source} ➔ ${b.train.destination}</td>
-                        <td>${b.classDisplayName} (${b.seatCount})</td>
+                        <td>${b.classDisplayName} (${b.seatCount})<br><span class="history-meta-tag">${b.quota || 'GENERAL'} • ${b.allocatedSeats || b.statusLabel || b.status}</span></td>
                         <td>₹${b.fare.toFixed(2)}</td>
                         <td>
                             <button class="btn-book-class" style="padding:4px 8px; font-size:11px; background:#213d77;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>

@@ -19,8 +19,9 @@ function initDishaChat() {
     if (!trigger || !dialog) return;
 
     trigger.addEventListener('click', () => {
-        dialog.classList.toggle('hidden');
-        if (!dialog.classList.contains('hidden') && !dishaInitialized) {
+        const isHidden = dialog.classList.toggle('hidden');
+        trigger.setAttribute('aria-expanded', String(!isHidden));
+        if (!isHidden && !dishaInitialized) {
             dishaInitialized = true;
             sendToDisha(""); // Fetch welcome greeting
             setTimeout(() => input.focus(), 200);
@@ -37,6 +38,8 @@ function initDishaChat() {
     if (closeBtn) {
         closeBtn.addEventListener('click', () => {
             dialog.classList.add('hidden');
+            trigger.setAttribute('aria-expanded', 'false');
+            trigger.focus();
         });
     }
 
@@ -53,8 +56,10 @@ function initDishaChat() {
 
 function openDisha() {
     const dialog = document.getElementById('disha-dialog');
+    const trigger = document.getElementById('disha-trigger');
     if (dialog) {
         dialog.classList.remove('hidden');
+        if (trigger) trigger.setAttribute('aria-expanded', 'true');
         if (!dishaInitialized) {
             dishaInitialized = true;
             sendToDisha("");
