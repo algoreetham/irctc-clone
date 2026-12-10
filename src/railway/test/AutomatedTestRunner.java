@@ -92,6 +92,7 @@ public class AutomatedTestRunner {
         testCase31_DishaWaitlistTrainTypeAndRefundJson();
         testCase32_TicketClassTrainOccupancyAndScheduleDistance();
         testCase33_PolicyGuardsWaitlistPositionAndCsvFidelity();
+        testCase34_DishaDistanceQuotaBerthAndJsonSafety();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1142,6 +1143,50 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 33: Policy Guards, WL Pos & CSV", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase34_DishaDistanceQuotaBerthAndJsonSafety() {
+        String testDb = "data/test_disha_tc34.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            Booking booked = bs.bookTicket("DEMO101", "Pranav", 65, 1, TicketClass.AC, "GENERAL");
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+            DishaChatbotService.ChatResponse pnrResp = disha.processMessage("status of " + booked.getPnr());
+            DishaChatbotService.ChatResponse distResp = disha.processMessage("distance between SBC and KPD on DEMO101");
+            DishaChatbotService.ChatResponse quotaResp = disha.processMessage("what quotas are supported");
+            DishaChatbotService.ChatResponse berthResp = disha.processMessage("explain berth layout codes");
+
+            boolean dishaValid = "PNR_RESULT".equals(pnrResp.intent)
+                    && pnrResp.reply.contains("Quota:")
+                    && pnrResp.reply.contains("(LB)")
+                    && "ROUTE_DISTANCE".equals(distResp.intent)
+                    && distResp.reply.contains("229 km")
+                    && "QUOTA_INFO".equals(quotaResp.intent)
+                    && quotaResp.reply.contains("Divyangjan")
+                    && "BERTH_LAYOUT_INFO".equals(berthResp.intent)
+                    && berthResp.reply.contains("Window Seat");
+
+            String trainsJson = JsonUtil.trainsToJson(java.util.Arrays.asList(ts.getTrainByNumber("DEMO101"), null));
+            String bookingsJson = JsonUtil.bookingsToJson(java.util.Arrays.asList(booked, null));
+            boolean jsonValid = !trainsJson.contains("null")
+                    && trainsJson.contains("\"occupancyPercent\":")
+                    && !bookingsJson.contains("null")
+                    && bookingsJson.contains(booked.getPnr());
+
+            assertTrue("Test 34: Disha Distance/Quota/Berth & JSON", dishaValid && jsonValid,
+                    "Verified PNR berth/quota details, segment distance/quota/berth intents, and null-safe JSON");
+        } catch (Exception e) {
+            assertTrue("Test 34: Disha Distance/Quota/Berth & JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
