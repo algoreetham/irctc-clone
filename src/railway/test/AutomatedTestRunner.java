@@ -91,6 +91,7 @@ public class AutomatedTestRunner {
         testCase30_DivyangBookingAndRefundPreview();
         testCase31_DishaWaitlistTrainTypeAndRefundJson();
         testCase32_TicketClassTrainOccupancyAndScheduleDistance();
+        testCase33_PolicyGuardsWaitlistPositionAndCsvFidelity();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1077,6 +1078,71 @@ public class AutomatedTestRunner {
                     "Verified TicketClass short codes, Train occupancy metrics, and TrainSchedule segment distances");
         } catch (Exception e) {
             assertTrue("Test 32: TicketClass/Occupancy/Distance", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase33_PolicyGuardsWaitlistPositionAndCsvFidelity() {
+        String testDb = "data/test_csv_tc33.csv";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts = new TrainService();
+            FileBookingRepository repo1 = new FileBookingRepository(testDb, ts);
+            BookingService bs1 = new BookingService(ts, new DemoPaymentService(), repo1);
+
+            Booking sample = bs1.bookTicket("DEMO101", "Divya", 30, 1, TicketClass.AC, "DIVYANGJAN", "UDID-901");
+
+            boolean negativePolicyRejected = false;
+            try {
+                CancellationPolicy.calculateRefund(sample, -1.0);
+            } catch (IllegalArgumentException expected) {
+                negativePolicyRejected = true;
+            }
+
+            boolean nanCancelRejected = false;
+            try {
+                bs1.cancelBooking(sample.getPnr(), Double.NaN);
+            } catch (InvalidInputException expected) {
+                nanCancelRejected = true;
+            }
+
+            boolean invalidEstimateRejected = false;
+            try {
+                bs1.estimateFare("DEMO101", 30, null, Quota.GENERAL, 1);
+            } catch (InvalidInputException expected) {
+                invalidEstimateRejected = true;
+            }
+
+            // Cancel sample at 24h -> refund 72.50, fee 240.00
+            bs1.cancelBooking(sample.getPnr(), 24.0);
+
+            // Fill DEMO202 to verify getWaitingListPosition
+            bs1.bookTicket("DEMO202", "Cabin Fill", 28, 40, TicketClass.GENERAL);
+            Booking wl1 = bs1.bookTicket("DEMO202", "WL One", 24, 1, TicketClass.GENERAL);
+            Booking wl2 = bs1.bookTicket("DEMO202", "WL Two", 26, 1, TicketClass.GENERAL);
+            boolean wlPositionsValid = bs1.getWaitingListPosition(wl1.getPnr()) == 1
+                    && bs1.getWaitingListPosition(wl2.getPnr()) == 2
+                    && bs1.getWaitingListPosition(sample.getPnr()) == 0;
+
+            // Reload from CSV and verify Divyang UDID + refund/fee persistence
+            TrainService ts2 = new TrainService();
+            FileBookingRepository repo2 = new FileBookingRepository(testDb, ts2);
+            Booking reloaded = repo2.findByPnr(sample.getPnr());
+            boolean csvFidelity = reloaded != null
+                    && (reloaded.getPassenger() instanceof DivyangPassenger)
+                    && "UDID-901".equals(((DivyangPassenger) reloaded.getPassenger()).getDisabilityCardNumber())
+                    && reloaded.isCancelled()
+                    && Math.abs(reloaded.getRefundAmount() - 72.50) < 0.01
+                    && Math.abs(reloaded.getCancellationFee() - 240.00) < 0.01;
+
+            boolean pass = negativePolicyRejected && nanCancelRejected && invalidEstimateRejected
+                    && wlPositionsValid && csvFidelity;
+            assertTrue("Test 33: Policy Guards, WL Pos & CSV", pass,
+                    "Verified negative/NaN guards, getWaitingListPosition, and CSV Divyang/refund round-trip");
+        } catch (Exception e) {
+            assertTrue("Test 33: Policy Guards, WL Pos & CSV", false, "Exception: " + e.getMessage());
+        } finally {
+            new File(testDb).delete();
         }
     }
 }
