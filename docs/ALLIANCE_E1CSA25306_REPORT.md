@@ -46,7 +46,7 @@ We hereby declare that this micro-project work entitled **"IRCTC-Inspired Railwa
    - 6.3 Exception Handling and Multithreaded Allocation (CO-3)
    - 6.4 Collections (FIFO Queue, Hashtable, Stack) and Lambda Streams (CO-4)
    - 6.5 Database Connectivity (JDBC) and HTTP Servlets (CO-5)
-7. [System Testing & Verification Table (33 Assertions)](#7-system-testing--verification-table)
+7. [System Testing & Verification Table (36 Assertions)](#7-system-testing--verification-table)
 8. [Student Work Diary & Weekly Action Plan (15 Weeks / 15 Hours)](#8-student-work-diary--weekly-action-plan)
 9. [Viva-Voce Oral Examination Preparation](#9-viva-voce-oral-examination-preparation)
 10. [Conclusion & Future Enhancements](#10-conclusion--future-enhancements)
@@ -279,7 +279,7 @@ return trainList.stream()
 
 ### 6.5 Database Connectivity (JDBC) and Servlets (CO-5, PrO-13, PrO-14, PrO-15)
 - **JDBC Persistence:** `JdbcBookingRepository` connects via `DriverManager.getConnection("jdbc:sqlite:data/railway.db")`. It utilizes `PreparedStatement` with SQL parameter binding and atomic transactions (`setAutoCommit(false)`, `commit()`, `rollback()`).
-- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/trains/station`, `/api/trains/fare`, `/api/bookings/{pnr}/refund-preview`, and `/api/ai/disha`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
+- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains?type=...`, `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/trains/station`, `/api/trains/fare`, `/api/bookings/{pnr}/refund-preview`, and `/api/ai/disha`) in parity with Spring Boot REST controllers (`TrainApiController`, `BookingApiController`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
 
 ---
 
@@ -320,6 +320,9 @@ return trainList.stream()
 | **31** | **Booking Guards & JDBC Fidelity** | Negative refund check, `AllocatedSeat` equality, SQLite `DIVYANGJAN` round-trip | Rejects negative refund/fee and persists quota, UDID, and refund amounts via JDBC | **PASS** |
 | **32** | **Divyangjan Booking & Refund Preview** | `DIVYANGJAN` quota with/without UDID, `previewRefund(pnr, 24.0)`, cancel at 8h | Enforces UDID guard, 50% concession + `LB` berth, and computes tiered refunds | **PASS** |
 | **33** | **DISHA WL/Type/Refund & JSON** | `"check waiting list for DEMO202"`, `"show vande bharat trains"`, `"refund for PNR"` | Returns live WL queue, filtered train types, refund tiers, and `RefundResult` JSON | **PASS** |
+| **34** | **TicketClass, Occupancy & Segment Distance** | `TicketClass.fromString("3A")`, `Train.getOccupancyPercent()`, `getDistanceBetween("SBC", "KPD")` | Resolves short codes, computes occupancy ratio/full state, and returns `229 km` | **PASS** |
+| **35** | **Policy Guards, WL Position & CSV Parity** | Negative/NaN cancel hours, `getWaitingListPosition`, CSV `DivyangPassenger` & refund reload | Rejects invalid hours, tracks WL rank, and persists UDID + refund/fee in CSV | **PASS** |
+| **36** | **DISHA Distance/Quota/Berth & JSON Safety** | `"distance between SBC and KPD"`, `"what quotas are supported"`, null-padded JSON lists | Returns segment distance, quota/berth guides, PNR berth/quota, and null-safe JSON | **PASS** |
 
 ---
 
