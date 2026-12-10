@@ -255,6 +255,9 @@ public class BookingService {
      * and auto-promotes eligible waiting list tickets.
      */
     public Booking cancelBooking(String pnr, double hoursBeforeDeparture) throws RailwayException {
+        if (Double.isNaN(hoursBeforeDeparture) || hoursBeforeDeparture < 0) {
+            throw new InvalidInputException("Hours before departure cannot be negative.");
+        }
         Booking booking = getBooking(pnr);
 
         if (booking.isCancelled()) {
@@ -309,7 +312,7 @@ public class BookingService {
      */
     public CancellationPolicy.RefundResult previewRefund(String pnr, double hoursBeforeDeparture)
             throws BookingNotFoundException, InvalidInputException {
-        if (hoursBeforeDeparture < 0) {
+        if (Double.isNaN(hoursBeforeDeparture) || hoursBeforeDeparture < 0) {
             throw new InvalidInputException("Hours before departure cannot be negative.");
         }
         Booking booking = getBooking(pnr);
@@ -370,6 +373,26 @@ public class BookingService {
         return new ArrayList<>(queue);
     }
 
+    /**
+     * Returns the current 1-based waiting list position for a PNR, or 0 if not waitlisted.
+     */
+    public synchronized int getWaitingListPosition(String pnr) {
+        if (pnr == null || pnr.trim().isEmpty()) {
+            return 0;
+        }
+        String target = pnr.trim().toUpperCase();
+        for (Queue<Booking> queue : trainWaitingQueues.values()) {
+            int pos = 1;
+            for (Booking wb : queue) {
+                if (target.equals(wb.getPnr())) {
+                    return pos;
+                }
+                pos++;
+            }
+        }
+        return 0;
+    }
+
     public Stack<Booking> getRecentActionsStack() {
         return recentActionsStack;
     }
@@ -407,6 +430,15 @@ public class BookingService {
                                                              TicketClass ticketClass, Quota quota, int seatCount,
                                                              String disabilityCardNumber)
             throws InvalidInputException {
+        if (trainNumber == null || trainNumber.trim().isEmpty()) {
+            throw new InvalidInputException("Train number cannot be blank.");
+        }
+        if (ticketClass == null) {
+            throw new InvalidInputException("Ticket class cannot be null.");
+        }
+        if (seatCount <= 0) {
+            throw new InvalidInputException("Seat count must be positive.");
+        }
         Train train = trainService.getTrainByNumber(trainNumber);
         if (train == null) {
             throw new InvalidInputException("No train found with number: " + trainNumber);

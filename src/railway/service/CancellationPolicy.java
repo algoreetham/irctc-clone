@@ -63,6 +63,9 @@ public class CancellationPolicy {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null.");
         }
+        if (Double.isNaN(hoursBeforeDeparture) || hoursBeforeDeparture < 0) {
+            throw new IllegalArgumentException("Hours before departure cannot be negative or NaN.");
+        }
 
         double fare = booking.getFare();
         int seats = booking.getSeatCount();
