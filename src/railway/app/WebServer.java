@@ -25,6 +25,7 @@ import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.model.TrainType;
 import railway.repository.BookingRepository;
 import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
@@ -225,9 +226,8 @@ public class WebServer {
                 }
                 TicketClass ticketClass = TicketClass.GENERAL;
                 if (query.get("ticketClass") != null && !query.get("ticketClass").trim().isEmpty()) {
-                    try {
-                        ticketClass = TicketClass.valueOf(query.get("ticketClass").trim().toUpperCase());
-                    } catch (IllegalArgumentException ex) {
+                    ticketClass = TicketClass.fromString(query.get("ticketClass"));
+                    if (ticketClass == null) {
                         sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid ticketClass: " + query.get("ticketClass"), null));
                         return;
                     }
@@ -320,8 +320,19 @@ public class WebServer {
                     sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "Train not found: " + trainNum, null));
                 }
             } else {
-                List<Train> all = trainService.getAllTrains();
-                sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "All demo trains", JsonUtil.trainsToJson(all)));
+                String typeParam = query.get("type");
+                if (typeParam != null && !typeParam.trim().isEmpty() && !"ALL".equalsIgnoreCase(typeParam.trim())) {
+                    try {
+                        TrainType filterType = TrainType.valueOf(typeParam.trim().toUpperCase());
+                        List<Train> filtered = trainService.getTrainsByType(filterType);
+                        sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, filterType.getDisplayName() + " trains", JsonUtil.trainsToJson(filtered)));
+                    } catch (IllegalArgumentException ex) {
+                        sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid train type: " + typeParam, null));
+                    }
+                } else {
+                    List<Train> all = trainService.getAllTrains();
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "All demo trains", JsonUtil.trainsToJson(all)));
+                }
             }
         }
 
@@ -393,10 +404,11 @@ public class WebServer {
                     boolean simulateFailure = JsonUtil.extractJsonBool(body, "simulateFailure", false);
 
                     TicketClass ticketClass = TicketClass.GENERAL;
-                    if (ticketClassStr != null) {
-                        try {
-                            ticketClass = TicketClass.valueOf(ticketClassStr.toUpperCase().trim());
-                        } catch (Exception ignored) {}
+                    if (ticketClassStr != null && !ticketClassStr.trim().isEmpty()) {
+                        TicketClass parsed = TicketClass.fromString(ticketClassStr);
+                        if (parsed != null) {
+                            ticketClass = parsed;
+                        }
                     }
 
                     paymentService.setSimulateFailure(simulateFailure);

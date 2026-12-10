@@ -17,6 +17,9 @@ import railway.service.FareCalculatorService;
  */
 public class JsonUtil {
 
+    /**
+     * Serializes a Train instance with type metadata and live occupancy percentage.
+     */
     public static String toJson(Train t) {
         if (t == null) return "null";
         String typeName = t.getTrainType() != null ? t.getTrainType().name() : "MAIL_EXPRESS";
@@ -25,7 +28,7 @@ public class JsonUtil {
 
         return String.format(
                 "{\"number\":\"%s\",\"name\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
-                "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"totalSeats\":%d,\"availableSeats\":%d,\"baseFare\":%.2f," +
+                "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"totalSeats\":%d,\"availableSeats\":%d,\"occupancyPercent\":%d,\"baseFare\":%.2f," +
                 "\"trainType\":\"%s\",\"trainTypeBadge\":\"%s\",\"trainTypeDisplay\":\"%s\"}",
                 escape(t.getNumber()),
                 escape(t.getName()),
@@ -35,6 +38,7 @@ public class JsonUtil {
                 escape(t.getArrivalTime()),
                 t.getTotalSeats(),
                 t.getAvailableSeats(),
+                t.getOccupancyPercent(),
                 t.getBaseFare(),
                 escape(typeName),
                 escape(typeBadge),
@@ -42,14 +46,20 @@ public class JsonUtil {
         );
     }
 
+    /**
+     * Serializes a list of trains into a JSON array, skipping null entries.
+     */
     public static String trainsToJson(List<Train> trains) {
         if (trains == null || trains.isEmpty()) {
             return "[]";
         }
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < trains.size(); i++) {
-            sb.append(toJson(trains.get(i)));
-            if (i < trains.size() - 1) sb.append(",");
+        boolean first = true;
+        for (Train t : trains) {
+            if (t == null) continue;
+            if (!first) sb.append(",");
+            sb.append(toJson(t));
+            first = false;
         }
         sb.append("]");
         return sb.toString();
@@ -137,14 +147,20 @@ public class JsonUtil {
         );
     }
 
+    /**
+     * Serializes a list of bookings into a JSON array, skipping null entries.
+     */
     public static String bookingsToJson(List<Booking> bookings) {
         if (bookings == null || bookings.isEmpty()) {
             return "[]";
         }
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < bookings.size(); i++) {
-            sb.append(toJson(bookings.get(i)));
-            if (i < bookings.size() - 1) sb.append(",");
+        boolean first = true;
+        for (Booking b : bookings) {
+            if (b == null) continue;
+            if (!first) sb.append(",");
+            sb.append(toJson(b));
+            first = false;
         }
         sb.append("]");
         return sb.toString();

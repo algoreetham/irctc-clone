@@ -1,6 +1,8 @@
 package railway.web.spring;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,8 +11,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import railway.exception.RailwayException;
+import railway.model.Booking;
+import railway.model.Quota;
+import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.model.TrainType;
+import railway.service.BookingService;
+import railway.service.FareCalculatorService;
 import railway.service.TrainService;
 import railway.web.dto.ApiResponse;
 
@@ -23,13 +31,25 @@ import railway.web.dto.ApiResponse;
 public class TrainApiController {
 
     private final TrainService trainService;
+    private final BookingService bookingService;
 
-    public TrainApiController(TrainService trainService) {
+    public TrainApiController(TrainService trainService, BookingService bookingService) {
         this.trainService = trainService;
+        this.bookingService = bookingService;
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Train>>> getAllTrains() {
+    public ResponseEntity<ApiResponse<List<Train>>> getAllTrains(
+            @RequestParam(required = false) String type) {
+        if (type != null && !type.trim().isEmpty() && !"ALL".equalsIgnoreCase(type.trim())) {
+            try {
+                TrainType trainType = TrainType.valueOf(type.trim().toUpperCase());
+                List<Train> filtered = trainService.getTrainsByType(trainType);
+                return ResponseEntity.ok(ApiResponse.ok(trainType.getDisplayName() + " trains", filtered));
+            } catch (IllegalArgumentException ex) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid train type: " + type));
+            }
+        }
         List<Train> trains = trainService.getAllTrains();
         return ResponseEntity.ok(ApiResponse.ok("All demo trains", trains));
     }
@@ -68,5 +88,49 @@ public class TrainApiController {
     public ResponseEntity<ApiResponse<List<Train>>> searchByStation(@RequestParam String q) {
         List<Train> matches = trainService.searchTrainsByStation(q);
         return ResponseEntity.ok(ApiResponse.ok("Found " + matches.size() + " train(s)", matches));
+    }
+
+    @GetMapping("/fare")
+    public ResponseEntity<ApiResponse<FareCalculatorService.FareBreakdown>> estimateFare(
+            @RequestParam String trainNumber,
+            @RequestParam(defaultValue = "GENERAL") String ticketClass,
+            @RequestParam(defaultValue = "GENERAL") String quota,
+            @RequestParam(defaultValue = "30") int age,
+            @RequestParam(defaultValue = "1") int seats,
+            @RequestParam(required = false) String disabilityCard) {
+        TicketClass tc = TicketClass.fromString(ticketClass);
+        if (tc == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Invalid ticketClass: " + ticketClass));
+        }
+        try {
+            FareCalculatorService.FareBreakdown breakdown = bookingService.estimateFare(
+                    trainNumber, age, tc, Quota.fromString(quota), seats, disabilityCard);
+            return ResponseEntity.ok(ApiResponse.ok("Fare estimate", breakdown));
+        } catch (RailwayException ex) {
+            return ResponseEntity.status(404).body(ApiResponse.error(ex.getMessage()));
+        }
+    }
+
+    @GetMapping("/{number}/live")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getLiveStatus(
+            @PathVariable String number,
+            @RequestParam(defaultValue = "45") int progress) {
+        TrainSchedule schedule = trainService.getTrainSchedule(number);
+        if (schedule == null) {
+            return ResponseEntity.status(404).body(ApiResponse.error("No schedule found for " + number));
+        }
+        int clamped = Math.max(0, Math.min(100, progress));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("trainNumber", schedule.getTrainNumber());
+        payload.put("trainName", schedule.getTrainName());
+        payload.put("totalDistanceKm", schedule.getTotalDistanceKm());
+        payload.put("status", schedule.getLiveRunningStatus(clamped));
+        payload.put("progress", clamped);
+        return ResponseEntity.ok(ApiResponse.ok("Live status", payload));
+    }
+
+    @GetMapping("/{number}/waiting-list")
+    public ResponseEntity<ApiResponse<List<Booking>>> getWaitingList(@PathVariable String number) {
+        return ResponseEntity.ok(ApiResponse.ok("Waiting list for " + number, bookingService.getWaitingList(number)));
     }
 }
