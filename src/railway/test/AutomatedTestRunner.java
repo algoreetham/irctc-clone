@@ -93,6 +93,7 @@ public class AutomatedTestRunner {
         testCase32_TicketClassTrainOccupancyAndScheduleDistance();
         testCase33_PolicyGuardsWaitlistPositionAndCsvFidelity();
         testCase34_DishaDistanceQuotaBerthAndJsonSafety();
+        testCase35_BerthTrainTypeBookingAndStopHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1188,6 +1189,59 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase35_BerthTrainTypeBookingAndStopHelpers() {
+        try {
+            boolean berthValid = BerthType.fromString("lb") == BerthType.LOWER
+                    && BerthType.fromString("WS") == BerthType.WINDOW
+                    && BerthType.fromString("unknown") == null
+                    && BerthType.LOWER.isLowerLevel()
+                    && BerthType.SIDE_LOWER.isLowerLevel()
+                    && !BerthType.UPPER.isLowerLevel();
+
+            boolean trainTypeValid = TrainType.fromString("vande bharat") == TrainType.VANDE_BHARAT
+                    && TrainType.fromString("Shatabdi Express") == TrainType.SHATABDI
+                    && TrainType.fromString("bad") == null
+                    && TrainType.VANDE_BHARAT.isChairCarService()
+                    && TrainType.SHATABDI.isChairCarService()
+                    && !TrainType.RAJDHANI.isChairCarService();
+
+            TrainService ts = new TrainService();
+            Train demo101 = ts.getTrainByNumber("DEMO101");
+            DivyangPassenger divyang = new DivyangPassenger("Kavya", 27, "UDID-3501");
+            SeniorPassenger senior = new SeniorPassenger("Mohan", 66);
+            ACTicket divTicket = new ACTicket("PNR-M35A", divyang, demo101, 1, TicketClass.AC);
+            TatkalTicket tqTicket = new TatkalTicket("PNR-M35B", senior, demo101, 1, TicketClass.AC);
+
+            Booking activeDiv = new Booking("PNR-M35A", divyang, demo101, 1, TicketClass.AC, divTicket,
+                    312.50, null, BookingStatus.CONFIRMED, 0, "DIVYANGJAN");
+            Booking tatkalBooking = new Booking("PNR-M35B", senior, demo101, 1, TicketClass.AC, tqTicket,
+                    925.00, null, BookingStatus.CONFIRMED, 0, "TATKAL");
+            tatkalBooking.cancel();
+
+            boolean bookingValid = activeDiv.isActive()
+                    && activeDiv.isDivyang()
+                    && !activeDiv.isSenior()
+                    && activeDiv.getConcessionSummary().contains("UDID-3501")
+                    && !tatkalBooking.isActive()
+                    && "CANCELLED".equals(tatkalBooking.getStatusLabel());
+
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            StationStop origin = s101.getOrigin();
+            StationStop mid = s101.findStopByCode("KPD");
+            StationStop terminal = s101.getDestination();
+            boolean stopValid = origin != null && !origin.isIntermediate()
+                    && mid != null && mid.isIntermediate()
+                    && "[KPD] Katpadi Jn".equals(mid.getFormattedLabel())
+                    && terminal != null && !terminal.isIntermediate();
+
+            assertTrue("Test 35: Berth/TrainType/Booking/Stop",
+                    berthValid && trainTypeValid && bookingValid && stopValid,
+                    "Verified BerthType/TrainType parsing, Booking helpers, and StationStop formatting");
+        } catch (Exception e) {
+            assertTrue("Test 35: Berth/TrainType/Booking/Stop", false, "Exception: " + e.getMessage());
         }
     }
 }
