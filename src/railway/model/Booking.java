@@ -158,6 +158,43 @@ public class Booking {
     }
 
     /**
+     * Returns true if this reservation is still active (CONFIRMED or WAITING_LIST).
+     */
+    public synchronized boolean isActive() {
+        return status != BookingStatus.CANCELLED;
+    }
+
+    /**
+     * Returns true if the passenger is a Divyangjan concession holder.
+     */
+    public boolean isDivyang() {
+        return passenger instanceof DivyangPassenger;
+    }
+
+    /**
+     * Returns true if the passenger is a Senior Citizen concession holder.
+     */
+    public boolean isSenior() {
+        return passenger instanceof SeniorPassenger;
+    }
+
+    /**
+     * Returns a human-readable summary of the concession or quota rule applied.
+     */
+    public String getConcessionSummary() {
+        if (isTatkal()) {
+            return "Tatkal Quota (No Concession)";
+        }
+        if (isDivyang()) {
+            return "50% Divyangjan (" + ((DivyangPassenger) passenger).getDisabilityCardNumber() + ")";
+        }
+        if (isSenior()) {
+            return "40% Senior Citizen";
+        }
+        return "Standard Fare";
+    }
+
+    /**
      * Promotes a waiting list ticket to Confirmed status upon seat availability.
      */
     public synchronized void promoteToConfirmed() {

@@ -90,6 +90,20 @@ public class StationStop {
         return "--".equals(departureTime);
     }
 
+    /**
+     * Returns true if this stop is an intermediate halt between origin and terminal stations.
+     */
+    public boolean isIntermediate() {
+        return !isOrigin() && !isTerminal();
+    }
+
+    /**
+     * Returns a compact station label formatted as {@code [CODE] Station Name}.
+     */
+    public String getFormattedLabel() {
+        return "[" + stationCode + "] " + stationName;
+    }
+
     @Override
     public String toString() {
         return String.format("#%d [%s] %-22s Arr: %s | Dep: %s | Halt: %dm | %d km",
