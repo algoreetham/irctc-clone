@@ -95,6 +95,7 @@ public class AutomatedTestRunner {
         testCase34_DishaDistanceQuotaBerthAndJsonSafety();
         testCase35_BerthTrainTypeBookingAndStopHelpers();
         testCase36_ServiceQuotaGuardsStatusFilterAndTrainHelpers();
+        testCase37_DishaRecommendationsSummaryAndJsonBookingFields();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1293,6 +1294,47 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 36: Service Quotas/Status/Filters", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase37_DishaRecommendationsSummaryAndJsonBookingFields() {
+        String testDb = "data/test_disha_tc37.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            Booking booked = bs.bookTicket("DEMO101", "Asha Devi", 64, 1, TicketClass.AC, "SENIOR_CITIZEN");
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+            DishaChatbotService.ChatResponse fastest = disha.processMessage("which is the fastest train");
+            DishaChatbotService.ChatResponse cheapest = disha.processMessage("cheapest train please");
+            DishaChatbotService.ChatResponse summary = disha.processMessage("show my bookings summary");
+            DishaChatbotService.ChatResponse pnrResp = disha.processMessage("status of " + booked.getPnr());
+
+            boolean dishaValid = "TRAIN_RECOMMENDATION".equals(fastest.intent)
+                    && fastest.reply.contains("VB20607")
+                    && "TRAIN_RECOMMENDATION".equals(cheapest.intent)
+                    && cheapest.reply.contains("150.00")
+                    && "BOOKING_SUMMARY".equals(summary.intent)
+                    && summary.reply.contains("Confirmed:")
+                    && summary.reply.contains(booked.getPnr())
+                    && "PNR_RESULT".equals(pnrResp.intent)
+                    && pnrResp.reply.contains("40% Senior Citizen");
+
+            String bookingJson = JsonUtil.toJson(booked);
+            boolean jsonValid = bookingJson.contains("\"isActive\":true")
+                    && bookingJson.contains("\"concessionSummary\":\"40% Senior Citizen\"");
+
+            assertTrue("Test 37: Disha Recommend/Summary & JSON", dishaValid && jsonValid,
+                    "Verified fastest/cheapest train, booking summary, PNR concession, and JsonUtil fields");
+        } catch (Exception e) {
+            assertTrue("Test 37: Disha Recommend/Summary & JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
