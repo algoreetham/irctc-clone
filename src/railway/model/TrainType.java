@@ -32,6 +32,37 @@ public enum TrainType {
         return badge;
     }
 
+    /**
+     * Returns true if this train type primarily operates chair-car seating ({@code VANDE_BHARAT} or {@code SHATABDI}).
+     */
+    public boolean isChairCarService() {
+        return this == VANDE_BHARAT || this == SHATABDI;
+    }
+
+    /**
+     * Parses a train type from its enum name or display label (case-insensitive, spaces or underscores accepted).
+     *
+     * @param text train type identifier or display label
+     * @return matching TrainType, or null if blank or unrecognized
+     */
+    public static TrainType fromString(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = text.trim().toUpperCase().replace(' ', '_').replace('-', '_');
+        for (TrainType tt : values()) {
+            if (tt.name().equals(normalized) || tt.displayName.equalsIgnoreCase(text.trim())) {
+                return tt;
+            }
+        }
+        String lower = text.trim().toLowerCase();
+        if (lower.contains("vande")) return VANDE_BHARAT;
+        if (lower.contains("shatabdi")) return SHATABDI;
+        if (lower.contains("rajdhani")) return RAJDHANI;
+        if (lower.contains("mail") || lower.contains("express")) return MAIL_EXPRESS;
+        return null;
+    }
+
     @Override
     public String toString() {
         return badge + " " + displayName;
