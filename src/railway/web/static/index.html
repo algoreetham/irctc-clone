@@ -181,6 +181,7 @@
                                         <option value="GENERAL">GENERAL</option>
                                         <option value="LADIES">LADIES</option>
                                         <option value="SR_CITIZEN">LOWER BERTH / SR. CITIZEN (40% OFF)</option>
+                                        <option value="DIVYANGJAN">DIVYANGJAN / UDID (50% OFF)</option>
                                         <option value="TATKAL">TATKAL</option>
                                         <option value="PREMIUM_TATKAL">PREMIUM TATKAL</option>
                                     </select>
@@ -453,6 +454,7 @@
                             <label for="book-quota">Booking Quota</label>
                             <select id="book-quota" onchange="handleModalQuotaChange()">
                                 <option value="GENERAL">GENERAL</option>
+                                <option value="SENIOR_CITIZEN">👵 SENIOR CITIZEN (40% OFF)</option>
                                 <option value="DIVYANGJAN">♿ DIVYANGJAN (50% OFF)</option>
                                 <option value="TATKAL">⚡ TATKAL (Fast Track)</option>
                             </select>
@@ -637,6 +639,7 @@
 
             <div class="ers-footer-actions">
                 <button type="button" class="btn-card-rush" style="background:#eef2f8; color:#213d77; border:1px solid #d0d7e5;" onclick="closeModal('ers-modal')">Close</button>
+                <button type="button" id="ers-copy-pnr-btn" class="btn-card-schedule" onclick="copyPnrToClipboard(document.getElementById('ers-pnr').textContent)">📋 Copy PNR</button>
                 <button type="button" class="btn-search-irctc" style="padding:8px 18px; font-size:12px;" onclick="printErsTicket()">🖨️ Print / Save Ticket</button>
             </div>
         </div>

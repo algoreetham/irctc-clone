@@ -654,6 +654,13 @@ function handleModalQuotaChange() {
         if (tatkalBanner) tatkalBanner.style.display = 'none';
         if (seniorBanner) seniorBanner.style.display = 'none';
         if (divyangBanner) divyangBanner.style.display = 'block';
+    } else if (quota === 'SENIOR_CITIZEN') {
+        if (tatkalBanner) tatkalBanner.style.display = 'none';
+        if (divyangBanner) divyangBanner.style.display = 'none';
+        if (seniorBanner) seniorBanner.style.display = 'block';
+        if (ageInput && !ageInput.value) {
+            ageInput.value = '60';
+        }
     } else {
         if (tatkalBanner) tatkalBanner.style.display = 'none';
         if (divyangBanner) divyangBanner.style.display = 'none';
@@ -799,7 +806,15 @@ function openBookingModal(trainNumber, ticketClass = 'GENERAL') {
     const searchQuota = document.getElementById('quota-select');
     const modalQuota = document.getElementById('book-quota');
     if (searchQuota && modalQuota) {
-        modalQuota.value = (searchQuota.value === 'TATKAL' || searchQuota.value === 'PREMIUM_TATKAL') ? 'TATKAL' : 'GENERAL';
+        if (searchQuota.value === 'TATKAL' || searchQuota.value === 'PREMIUM_TATKAL') {
+            modalQuota.value = 'TATKAL';
+        } else if (searchQuota.value === 'DIVYANGJAN') {
+            modalQuota.value = 'DIVYANGJAN';
+        } else if (searchQuota.value === 'SR_CITIZEN' || searchQuota.value === 'SENIOR_CITIZEN') {
+            modalQuota.value = 'SENIOR_CITIZEN';
+        } else {
+            modalQuota.value = 'GENERAL';
+        }
     }
     handleModalQuotaChange();
 
@@ -978,6 +993,19 @@ function displayErsTicket(booking) {
 
 function printErsTicket() {
     window.print();
+}
+
+async function copyPnrToClipboard(pnr) {
+    const clean = (pnr || '').trim();
+    if (!clean) return;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(clean);
+        }
+        showToast(`📋 Copied ${clean} to clipboard!`, 'success');
+    } catch (err) {
+        showToast(`PNR: ${clean}`, 'info');
+    }
 }
 
 // -------------------------------------------------------------
