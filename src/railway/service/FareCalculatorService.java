@@ -62,6 +62,20 @@ public class FareCalculatorService {
             return totalFare;
         }
 
+        /**
+         * Returns true if a passenger concession discount was applied to this fare.
+         */
+        public boolean hasConcessionDiscount() {
+            return concessionDiscount > 0.0;
+        }
+
+        /**
+         * Returns the net fare excluding GST and onboard catering.
+         */
+        public double getNetFareBeforeTaxAndCatering() {
+            return Math.round(Math.max(0.0, totalFare - gstAmount - cateringCharge) * 100.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format(
@@ -72,7 +86,8 @@ public class FareCalculatorService {
 
     public FareBreakdown calculateFare(Train train, Passenger passenger, TicketClass ticketClass,
                                        Quota quota, int seatCount) {
-        if (train == null || passenger == null || ticketClass == null || seatCount <= 0) {
+        if (train == null || passenger == null || ticketClass == null || seatCount <= 0
+                || Double.isNaN(train.getBaseFare())) {
             throw new IllegalArgumentException("Invalid arguments for fare calculation.");
         }
 

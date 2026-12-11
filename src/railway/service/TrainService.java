@@ -176,6 +176,29 @@ public class TrainService {
     }
 
     /**
+     * Filters trains by TrainType and optionally restricts to trains with available seats.
+     */
+    public List<Train> getTrainsByType(TrainType trainType, boolean onlyAvailable) {
+        return getTrainsByType(trainType).stream()
+                .filter(t -> !onlyAvailable || t.getAvailableSeats() > 0)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns true if a train with the given number exists in the registry.
+     */
+    public boolean hasTrain(String trainNumber) {
+        return getTrainByNumber(trainNumber) != null;
+    }
+
+    /**
+     * Returns the total number of trains registered in the timetable.
+     */
+    public int getTrainCount() {
+        return trainList.size();
+    }
+
+    /**
      * Finds all trains whose scheduled stops match the given station code or name.
      */
     public List<Train> searchTrainsByStation(String stationQuery) {
