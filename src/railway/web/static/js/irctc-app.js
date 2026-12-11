@@ -6,6 +6,7 @@
 
 let allDemoTrains = [];
 let allBookingsCache = [];
+let activeHistoryFilter = 'ALL';
 let activeTrainNumber = 'DEMO101';
 let activeTicketClass = 'GENERAL';
 let aiFeedLastId = 0;
@@ -1239,19 +1240,47 @@ async function loadAvailabilityGrid() {
 // -------------------------------------------------------------
 // BOOKING HISTORY TAB
 // -------------------------------------------------------------
-async function loadBookingHistory() {
+async function loadBookingHistory(statusFilter = 'ALL', btn = null) {
     const container = document.getElementById('history-content-area');
+    const summaryBar = document.getElementById('history-summary-bar');
     if (!container) return;
+
+    activeHistoryFilter = statusFilter || 'ALL';
+    if (btn) {
+        document.querySelectorAll('#history-tab .train-type-filter-bar .chip-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
 
     container.innerHTML = '<div style="padding:20px; text-align:center;">Retrieving booking audit history...</div>';
 
     try {
-        const res = await fetch('/api/bookings');
-        const json = await res.json();
-        if (json.success && json.data) {
-            allBookingsCache = json.data;
-            if (allBookingsCache.length === 0) {
-                container.innerHTML = '<div style="background:#fff; padding:24px; text-align:center; color:#666; border-radius:6px;">No reservations in history yet. Search trains and make your first booking!</div>';
+        const allRes = await fetch('/api/bookings');
+        const allJson = await allRes.json();
+        if (allJson.success && allJson.data) {
+            allBookingsCache = allJson.data;
+            const confirmedCount = allBookingsCache.filter(b => b.status === 'CONFIRMED').length;
+            const wlCount = allBookingsCache.filter(b => b.status === 'WAITING_LIST').length;
+            const cancelledCount = allBookingsCache.filter(b => b.status === 'CANCELLED').length;
+            if (summaryBar) {
+                summaryBar.innerHTML = `
+                    <span class="history-stat-pill">Total: <strong>${allBookingsCache.length}</strong></span>
+                    <span class="history-stat-pill confirmed">Confirmed: <strong>${confirmedCount}</strong></span>
+                    <span class="history-stat-pill waiting">WL: <strong>${wlCount}</strong></span>
+                    <span class="history-stat-pill cancelled">Cancelled: <strong>${cancelledCount}</strong></span>
+                `;
+            }
+
+            let rows = allBookingsCache;
+            if (activeHistoryFilter !== 'ALL') {
+                const filteredRes = await fetch(`/api/bookings?status=${encodeURIComponent(activeHistoryFilter)}`);
+                const filteredJson = await filteredRes.json();
+                if (filteredJson.success && filteredJson.data) {
+                    rows = filteredJson.data;
+                }
+            }
+
+            if (rows.length === 0) {
+                container.innerHTML = `<div style="background:#fff; padding:24px; text-align:center; color:#666; border-radius:6px;">No ${activeHistoryFilter === 'ALL' ? '' : activeHistoryFilter.replace('_', ' ').toLowerCase() + ' '}reservations found.</div>`;
                 return;
             }
 
@@ -1272,20 +1301,24 @@ async function loadBookingHistory() {
                     <tbody>
             `;
 
-            allBookingsCache.forEach(b => {
+            rows.forEach(b => {
                 const isConfirmed = b.status === 'CONFIRMED';
                 const isWl = b.status === 'WAITING_LIST';
                 const statusClass = isConfirmed ? 'available' : (isWl ? 'waiting' : '');
+                const badges = `${b.passenger.isSenior ? ' 👵' : ''}${b.passenger.isDivyang ? ' ♿' : ''}`;
+                const refundNote = b.status === 'CANCELLED' && b.refundAmount > 0
+                    ? `<br><span class="history-meta-tag" style="color:#0f8a3c;">Refund: ₹${b.refundAmount.toFixed(2)}</span>`
+                    : '';
 
                 html += `
                     <tr>
                         <td><code>${b.pnr}</code></td>
                         <td><span class="avail-status-pill ${statusClass}">${b.statusLabel || b.status}</span></td>
-                        <td>${b.passenger.name} (${b.passenger.age}y${b.passenger.isSenior ? ' 👵' : ''})</td>
+                        <td>${b.passenger.name} (${b.passenger.age}y${badges})</td>
                         <td>${b.train.number} - ${b.train.name}</td>
                         <td>${b.train.source} ➔ ${b.train.destination}</td>
                         <td>${b.classDisplayName} (${b.seatCount})<br><span class="history-meta-tag">${b.quota || 'GENERAL'} • ${b.allocatedSeats || b.statusLabel || b.status}</span></td>
-                        <td>₹${b.fare.toFixed(2)}</td>
+                        <td>₹${b.fare.toFixed(2)}${refundNote}</td>
                         <td>
                             <button class="btn-book-class" style="padding:4px 8px; font-size:11px; background:#213d77;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>
                             ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:4px 8px; font-size:11px;" onclick="cancelBookingAction('${b.pnr}')">Cancel</button>` : ''}

@@ -345,9 +345,18 @@
             <div class="card" style="margin:20px 0;">
                 <div class="card-header-irctc">
                     <h2><span>📜</span> RESERVATION TRANSACTION AUDIT HISTORY</h2>
-                    <button class="chip-btn" style="background:#fff; color:#213d77;" onclick="loadBookingHistory()">🔄 Refresh History</button>
+                    <button class="chip-btn" style="background:#fff; color:#213d77;" onclick="loadBookingHistory(activeHistoryFilter)">🔄 Refresh History</button>
                 </div>
                 <div class="card-body">
+                    <div class="history-toolbar">
+                        <div class="train-type-filter-bar" role="group" aria-label="Filter bookings by status">
+                            <button type="button" class="chip-btn active" onclick="loadBookingHistory('ALL', this)">All Bookings</button>
+                            <button type="button" class="chip-btn" onclick="loadBookingHistory('CONFIRMED', this)">✅ Confirmed</button>
+                            <button type="button" class="chip-btn" onclick="loadBookingHistory('WAITING_LIST', this)">⏳ Waitlisted</button>
+                            <button type="button" class="chip-btn" onclick="loadBookingHistory('CANCELLED', this)">❌ Cancelled</button>
+                        </div>
+                        <div id="history-summary-bar" class="history-summary-chips" aria-live="polite"></div>
+                    </div>
                     <div id="history-content-area">
                         <!-- Populated via JS -->
                     </div>
