@@ -87,12 +87,18 @@ public class Booking {
     }
 
     public boolean isTatkal() {
-        return "TATKAL".equalsIgnoreCase(quota);
+        return "TATKAL".equalsIgnoreCase(quota) || "PREMIUM_TATKAL".equalsIgnoreCase(quota);
     }
 
     public String getStatusLabel() {
+        if (status == BookingStatus.CANCELLED) {
+            return BookingStatus.CANCELLED.name();
+        }
         if (status == BookingStatus.WAITING_LIST) {
             return isTatkal() ? ("TQWL-" + waitingListNumber) : ("WL-" + waitingListNumber);
+        }
+        if ("PREMIUM_TATKAL".equalsIgnoreCase(quota)) {
+            return "PREMIUM TATKAL " + status.name();
         }
         return isTatkal() ? "TATKAL CONFIRMED" : status.name();
     }

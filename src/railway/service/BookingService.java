@@ -129,11 +129,19 @@ public class BookingService {
             throw new InvalidInputException("Please select a valid ticket class.");
         }
 
-        final String effectiveQuota = (quota != null && !quota.trim().isEmpty()) ? quota.trim().toUpperCase() : "GENERAL";
-        boolean isTatkal = "TATKAL".equalsIgnoreCase(effectiveQuota);
+        String rawQuota = (quota != null && !quota.trim().isEmpty()) ? quota.trim().toUpperCase() : "GENERAL";
+        if ("SR_CITIZEN".equals(rawQuota)) {
+            rawQuota = "SENIOR_CITIZEN";
+        }
+        Quota parsedQuota = Quota.fromString(rawQuota);
+        final String effectiveQuota = parsedQuota.name();
+        boolean isTatkal = (parsedQuota == Quota.TATKAL || parsedQuota == Quota.PREMIUM_TATKAL);
         boolean hasDisabilityCard = disabilityCardNumber != null && !disabilityCardNumber.trim().isEmpty();
-        if ("DIVYANGJAN".equalsIgnoreCase(effectiveQuota) && !hasDisabilityCard) {
+        if (parsedQuota == Quota.DIVYANGJAN && !hasDisabilityCard) {
             throw new InvalidInputException("Divyangjan quota requires a valid UDID / disability card number.");
+        }
+        if (parsedQuota == Quota.SENIOR_CITIZEN && passengerAge < SeniorPassenger.MIN_SENIOR_AGE) {
+            throw new InvalidInputException("Senior Citizen quota requires passenger age 60 or above.");
         }
 
         Train train = trainService.getTrainByNumber(trainNumber);
@@ -399,6 +407,18 @@ public class BookingService {
 
     public List<Booking> getBookingHistory() {
         return bookingRepository.findAll();
+    }
+
+    /**
+     * Returns all bookings matching the specified lifecycle status.
+     */
+    public List<Booking> getBookingsByStatus(BookingStatus status) {
+        if (status == null) {
+            return getBookingHistory();
+        }
+        return bookingRepository.findAll().stream()
+                .filter(b -> b.getStatus() == status)
+                .collect(Collectors.toList());
     }
 
     /**
