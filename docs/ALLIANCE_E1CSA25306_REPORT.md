@@ -279,7 +279,7 @@ return trainList.stream()
 
 ### 6.5 Database Connectivity (JDBC) and Servlets (CO-5, PrO-13, PrO-14, PrO-15)
 - **JDBC Persistence:** `JdbcBookingRepository` connects via `DriverManager.getConnection("jdbc:sqlite:data/railway.db")`. It utilizes `PreparedStatement` with SQL parameter binding and atomic transactions (`setAutoCommit(false)`, `commit()`, `rollback()`).
-- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains?type=...`, `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/trains/station`, `/api/trains/fare`, `/api/bookings/{pnr}/refund-preview`, and `/api/ai/disha`) in parity with Spring Boot REST controllers (`TrainApiController`, `BookingApiController`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
+- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains?type=...&availableOnly=true`, `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/trains/station`, `/api/trains/fare`, `/api/bookings?status=...`, `/api/bookings/{pnr}/refund-preview`, and `/api/ai/disha`) in parity with Spring Boot REST controllers (`TrainApiController`, `BookingApiController`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
 
 ---
 
@@ -323,6 +323,9 @@ return trainList.stream()
 | **34** | **TicketClass, Occupancy & Segment Distance** | `TicketClass.fromString("3A")`, `Train.getOccupancyPercent()`, `getDistanceBetween("SBC", "KPD")` | Resolves short codes, computes occupancy ratio/full state, and returns `229 km` | **PASS** |
 | **35** | **Policy Guards, WL Position & CSV Parity** | Negative/NaN cancel hours, `getWaitingListPosition`, CSV `DivyangPassenger` & refund reload | Rejects invalid hours, tracks WL rank, and persists UDID + refund/fee in CSV | **PASS** |
 | **36** | **DISHA Distance/Quota/Berth & JSON Safety** | `"distance between SBC and KPD"`, `"what quotas are supported"`, null-padded JSON lists | Returns segment distance, quota/berth guides, PNR berth/quota, and null-safe JSON | **PASS** |
+| **37** | **BerthType, TrainType, Booking & StationStop** | `BerthType.fromString("lb")`, `TrainType.fromString("vande bharat")`, `Booking.isActive()`, `StationStop.isIntermediate()` | Resolves codes/labels, reports concession summary, and formats `[KPD] Katpadi Jn` | **PASS** |
+| **38** | **Service Quotas, Status Filter & Train Filters** | `SS`/`TQ` quota codes, Senior age `< 60`, `getBookingsByStatus`, `getTrainsByType(type, true)` | Normalizes quotas, enforces Senior age 60+ guard, and filters active/available records | **PASS** |
+| **39** | **DISHA Recommendations, Summary & JSON Fields** | `"which is the fastest train"`, `"cheapest train"`, `"show my bookings summary"` | Recommends `VB20607`/cheapest train, summarizes PNRs, and emits `isActive`/`concessionSummary` | **PASS** |
 
 ---
 

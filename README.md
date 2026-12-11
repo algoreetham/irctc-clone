@@ -7,7 +7,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-36%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-39%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 [![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
 
 <p align="center">
@@ -96,6 +96,7 @@ A 100% local Natural Language Processing (NLP) conversational assistant with zer
   * *"Check status of PNR-1001"* $\rightarrow$ Fetches passenger status, quota, allocated berth, and confirmation level.
   * *"Distance between SBC and KPD on DEMO101"* $\rightarrow$ Computes segment distance (`229 km`) and opens the interactive timetable.
   * *"Explain berth layout codes"* / *"What quotas are supported"* $\rightarrow$ Explains Indian Railways berth codes (`LB`, `MB`, `UB`, `SL`, `SU`, `WS`, `AS`) and reservation quotas.
+  * *"Which is the fastest train"* / *"Cheapest train"* / *"Show my bookings summary"* $\rightarrow$ Recommends top services by speed/fare and summarizes active vs cancelled PNRs.
   * *"Start Tatkal rush on DEMO101"* $\rightarrow$ Dispatches the AI bot swarm directly from the conversation.
   * *"Explain Senior Citizen concession"* $\rightarrow$ Explains the 40% discount for passengers aged 60+.
 * **Actionable Suggestion Chips:** One-click prompt pills for quick navigation.
@@ -293,7 +294,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive 36-assertion automated test suite (34 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
+The repository includes a comprehensive 39-assertion automated test suite (37 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
 
 ```bash
 ./compile.sh
@@ -340,9 +341,12 @@ The repository includes a comprehensive 36-assertion automated test suite (34 te
 [PASS] Test 32: TicketClass/Occupancy/Distance    - Verified TicketClass short codes, Train occupancy metrics, and TrainSchedule segment distances
 [PASS] Test 33: Policy Guards, WL Pos & CSV       - Verified negative/NaN guards, getWaitingListPosition, and CSV Divyang/refund round-trip
 [PASS] Test 34: Disha Distance/Quota/Berth & JSON - Verified PNR berth/quota details, segment distance/quota/berth intents, and null-safe JSON
+[PASS] Test 35: Berth/TrainType/Booking/Stop      - Verified BerthType/TrainType parsing, Booking helpers, and StationStop formatting
+[PASS] Test 36: Service Quotas/Status/Filters     - Verified SS/TQ quota normalization, Senior guard, status filtering, and FareBreakdown helpers
+[PASS] Test 37: Disha Recommend/Summary & JSON    - Verified fastest/cheapest train, booking summary, PNR concession, and JsonUtil fields
 
 ================================================================
-   TEST SUMMARY: 36 PASSED, 0 FAILED (TOTAL 36)
+   TEST SUMMARY: 39 PASSED, 0 FAILED (TOTAL 39)
 ================================================================
 ```
 
@@ -354,7 +358,7 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/trains?type=...` | Retrieves all trains (optionally filtered by `TrainType`: `VANDE_BHARAT`, `SHATABDI`, `MAIL_EXPRESS`) with occupancy metrics |
+| `GET` | `/api/trains?type=...&availableOnly=true` | Retrieves all trains (optionally filtered by `TrainType` name/label and seat availability) with occupancy metrics |
 | `GET` | `/api/trains/search?source=...&destination=...` | Filters timetable for matching routes |
 | `GET` | `/api/trains/station?q=...` | Searches trains halting at an intermediate station code or name |
 | `GET` | `/api/trains/fare?trainNumber=...&ticketClass=...&quota=...&age=...&seats=...` | Calculates transparent fare breakdown (GST, concession, surcharge, catering) |
@@ -362,7 +366,8 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
 | `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress |
 | `GET` | `/api/trains/{number}/waiting-list` | Retrieves FIFO waiting list queue for the train |
-| `POST` | `/api/bookings` | Reserves a ticket (supports General, Divyangjan UDID, and Tatkal quotas) |
+| `POST` | `/api/bookings` | Reserves a ticket (supports General, Senior Citizen, Divyangjan UDID, Tatkal, and short-code quotas) |
+| `GET` | `/api/bookings?status=...&trainNumber=...` | Retrieves booking audit history (optionally filtered by `CONFIRMED`, `WAITING_LIST`, `CANCELLED`, or train number) |
 | `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
 | `GET` | `/api/bookings/{pnr}/refund-preview?hours=24` | Previews IRCTC tiered cancellation fee and refund for the given window |
 | `POST` | `/api/bookings/{pnr}/cancel?hours=72` | Cancels ticket, records tiered refund, and triggers WL auto-promotion |
