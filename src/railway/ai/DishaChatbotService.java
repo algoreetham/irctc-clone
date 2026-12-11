@@ -152,6 +152,7 @@ public class DishaChatbotService {
                         "- **Train:** %s - %s\n" +
                         "- **Route:** %s ➔ %s\n" +
                         "- **Class:** %s | **Quota:** %s | **Seats Booked:** %d\n" +
+                        "- **Concession:** %s\n" +
                         "- **Berth / Coach:** %s\n" +
                         "- **Current Status:** %s\n" +
                         "- **Fare Paid:** ₹%.2f\n\n" +
@@ -160,6 +161,7 @@ public class DishaChatbotService {
                         b.getTrain().getNumber(), b.getTrain().getName(),
                         b.getTrain().getSource(), b.getTrain().getDestination(),
                         b.getTicket().getTicketClass().name(), b.getQuota(), b.getSeatCount(),
+                        b.getConcessionSummary(),
                         b.getAllocatedSeatsSummary(),
                         statusText, b.getFare()
                     );
@@ -592,6 +594,66 @@ public class DishaChatbotService {
                 null,
                 Arrays.asList("Trigger Tatkal Rush on DEMO101", "View Booking History", "Senior Citizen Concession")
             );
+        }
+
+        // 7B. FASTEST / CHEAPEST TRAIN RECOMMENDATION
+        if (msg.contains("cheapest") || msg.contains("lowest fare") || msg.contains("budget train")
+                || msg.contains("fastest") || msg.contains("speediest")) {
+            List<Train> all = trainService.getAllTrains();
+            if (!all.isEmpty()) {
+                boolean wantsFastest = msg.contains("fastest") || msg.contains("speediest");
+                Train best = all.get(0);
+                for (Train t : all) {
+                    if (wantsFastest) {
+                        if (t.getTrainType().getSpeedFactor() > best.getTrainType().getSpeedFactor()) {
+                            best = t;
+                        }
+                    } else if (t.getBaseFare() < best.getBaseFare()) {
+                        best = t;
+                    }
+                }
+                String label = wantsFastest ? "Fastest Service" : "Most Affordable Service";
+                String reply = String.format(
+                    "🏆 **%s Recommendation: %s | %s**\n\n" +
+                    "- **Route:** %s ➔ %s (%s – %s)\n" +
+                    "- **Category:** %s %s (Speed Factor: %.2fx)\n" +
+                    "- **Base Fare:** ₹%.2f | **Available Seats:** %d / %d",
+                    label, best.getNumber(), best.getName(),
+                    best.getSource(), best.getDestination(), best.getDepartureTime(), best.getArrivalTime(),
+                    best.getTrainType().getBadge(), best.getTrainType().getDisplayName(),
+                    best.getTrainType().getSpeedFactor(), best.getBaseFare(),
+                    best.getAvailableSeats(), best.getTotalSeats()
+                );
+                return new ChatResponse(reply, "TRAIN_RECOMMENDATION", "SELECT_TRAIN",
+                    "{\"trainNumber\":\"" + best.getNumber() + "\"}",
+                    Arrays.asList("Fare on " + best.getNumber(), "Schedule of " + best.getNumber(), "Show all trains"));
+            }
+        }
+
+        // 7C. BOOKING SUMMARY / RECENT RESERVATIONS
+        if (msg.contains("my bookings") || msg.contains("booking summary") || msg.contains("recent bookings") || msg.contains("all bookings")) {
+            List<Booking> history = bookingService.getBookingHistory();
+            long confirmedCount = history.stream().filter(Booking::isConfirmed).count();
+            long wlCount = history.stream().filter(Booking::isWaitingList).count();
+            long cancelledCount = history.stream().filter(Booking::isCancelled).count();
+
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("📜 **Reservation Summary (%d total):**\n\n", history.size()));
+            sb.append(String.format("- ✅ **Confirmed:** %d | ⏳ **Waitlisted:** %d | ❌ **Cancelled:** %d\n\n",
+                    confirmedCount, wlCount, cancelledCount));
+            if (history.isEmpty()) {
+                sb.append("No bookings recorded yet. Search trains to create your first reservation!");
+            } else {
+                int start = Math.max(0, history.size() - 3);
+                for (int i = history.size() - 1; i >= start; i--) {
+                    Booking b = history.get(i);
+                    sb.append(String.format("- `%s` — **%s** (%s) | %s | ₹%.2f\n",
+                            b.getPnr(), b.getTrain().getNumber(), b.getStatusLabel(),
+                            b.getPassenger().getName(), b.getFare()));
+                }
+            }
+            return new ChatResponse(sb.toString(), "BOOKING_SUMMARY", null, null,
+                Arrays.asList("Check PNR Status", "Show all trains", "Refund policy"));
         }
 
         // 8. LIST ALL TRAINS
