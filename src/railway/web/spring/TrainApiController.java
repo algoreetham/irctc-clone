@@ -40,17 +40,17 @@ public class TrainApiController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<Train>>> getAllTrains(
-            @RequestParam(required = false) String type) {
+            @RequestParam(required = false) String type,
+            @RequestParam(defaultValue = "false") boolean availableOnly) {
         if (type != null && !type.trim().isEmpty() && !"ALL".equalsIgnoreCase(type.trim())) {
-            try {
-                TrainType trainType = TrainType.valueOf(type.trim().toUpperCase());
-                List<Train> filtered = trainService.getTrainsByType(trainType);
+            TrainType trainType = TrainType.fromString(type);
+            if (trainType != null) {
+                List<Train> filtered = trainService.getTrainsByType(trainType, availableOnly);
                 return ResponseEntity.ok(ApiResponse.ok(trainType.getDisplayName() + " trains", filtered));
-            } catch (IllegalArgumentException ex) {
-                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid train type: " + type));
             }
+            return ResponseEntity.badRequest().body(ApiResponse.error("Invalid train type: " + type));
         }
-        List<Train> trains = trainService.getAllTrains();
+        List<Train> trains = trainService.getTrainsByType(null, availableOnly);
         return ResponseEntity.ok(ApiResponse.ok("All demo trains", trains));
     }
 

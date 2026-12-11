@@ -110,15 +110,16 @@ public class JsonUtil {
         String trainType = b.getTrain().getTrainType() != null ? b.getTrain().getTrainType().name() : "MAIL_EXPRESS";
 
         return String.format(
-                "{\"pnr\":\"%s\",\"status\":\"%s\",\"statusLabel\":\"%s\",\"waitingListNumber\":%d,\"quota\":\"%s\",\"isTatkal\":%b," +
+                "{\"pnr\":\"%s\",\"status\":\"%s\",\"statusLabel\":\"%s\",\"isActive\":%b,\"waitingListNumber\":%d,\"quota\":\"%s\",\"isTatkal\":%b," +
                 "\"fare\":%.2f,\"refundAmount\":%.2f,\"cancellationFee\":%.2f,\"allocatedSeats\":\"%s\",\"seatCount\":%d," +
-                "\"ticketClass\":\"%s\",\"classDisplayName\":\"%s\",\"bookingTime\":\"%s\"," +
+                "\"ticketClass\":\"%s\",\"classDisplayName\":\"%s\",\"concessionSummary\":\"%s\",\"bookingTime\":\"%s\"," +
                 "\"passenger\":{\"name\":\"%s\",\"age\":%d,\"category\":\"%s\",\"isSenior\":%b,\"isDivyang\":%b,\"disabilityCardNumber\":\"%s\"}," +
                 "\"train\":{\"number\":\"%s\",\"name\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
                 "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"availableSeats\":%d,\"trainType\":\"%s\"}}",
                 escape(b.getPnr()),
                 escape(b.getStatus().name()),
                 escape(statusLabel),
+                b.isActive(),
                 b.getWaitingListNumber(),
                 escape(b.getQuota()),
                 b.isTatkal(),
@@ -129,6 +130,7 @@ public class JsonUtil {
                 b.getSeatCount(),
                 escape(b.getTicketClass().name()),
                 escape(b.getTicketClass().getDisplayName()),
+                escape(b.getConcessionSummary()),
                 escape(b.getFormattedBookingTime()),
                 escape(b.getPassenger().getName()),
                 b.getPassenger().getAge(),

@@ -20,6 +20,7 @@ import railway.ai.DishaChatbotService;
 import railway.exception.BookingNotFoundException;
 import railway.exception.RailwayException;
 import railway.model.Booking;
+import railway.model.BookingStatus;
 import railway.model.Quota;
 import railway.model.StationStop;
 import railway.model.TicketClass;
@@ -321,16 +322,17 @@ public class WebServer {
                 }
             } else {
                 String typeParam = query.get("type");
+                boolean availableOnly = "true".equalsIgnoreCase(query.get("availableOnly"));
                 if (typeParam != null && !typeParam.trim().isEmpty() && !"ALL".equalsIgnoreCase(typeParam.trim())) {
-                    try {
-                        TrainType filterType = TrainType.valueOf(typeParam.trim().toUpperCase());
-                        List<Train> filtered = trainService.getTrainsByType(filterType);
+                    TrainType filterType = TrainType.fromString(typeParam);
+                    if (filterType != null) {
+                        List<Train> filtered = trainService.getTrainsByType(filterType, availableOnly);
                         sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, filterType.getDisplayName() + " trains", JsonUtil.trainsToJson(filtered)));
-                    } catch (IllegalArgumentException ex) {
+                    } else {
                         sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid train type: " + typeParam, null));
                     }
                 } else {
-                    List<Train> all = trainService.getAllTrains();
+                    List<Train> all = trainService.getTrainsByType(null, availableOnly);
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "All demo trains", JsonUtil.trainsToJson(all)));
                 }
             }
@@ -406,9 +408,11 @@ public class WebServer {
                     TicketClass ticketClass = TicketClass.GENERAL;
                     if (ticketClassStr != null && !ticketClassStr.trim().isEmpty()) {
                         TicketClass parsed = TicketClass.fromString(ticketClassStr);
-                        if (parsed != null) {
-                            ticketClass = parsed;
+                        if (parsed == null) {
+                            sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid ticketClass: " + ticketClassStr, null));
+                            return;
                         }
+                        ticketClass = parsed;
                     }
 
                     paymentService.setSimulateFailure(simulateFailure);
@@ -428,8 +432,23 @@ public class WebServer {
                 }
             } else if ("GET".equalsIgnoreCase(method)) {
                 if (path.equals("/api/bookings") || path.equals("/api/bookings/")) {
-                    List<Booking> all = bookingService.getBookingHistory();
-                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking history", JsonUtil.bookingsToJson(all)));
+                    String statusParam = query.get("status");
+                    String trainParam = query.get("trainNumber");
+                    List<Booking> results;
+                    if (statusParam != null && !statusParam.trim().isEmpty() && !"ALL".equalsIgnoreCase(statusParam.trim())) {
+                        try {
+                            BookingStatus statusFilter = BookingStatus.valueOf(statusParam.trim().toUpperCase());
+                            results = bookingService.getBookingsByStatus(statusFilter);
+                        } catch (IllegalArgumentException ex) {
+                            sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid booking status: " + statusParam, null));
+                            return;
+                        }
+                    } else if (trainParam != null && !trainParam.trim().isEmpty()) {
+                        results = bookingService.getBookingsByTrain(trainParam);
+                    } else {
+                        results = bookingService.getBookingHistory();
+                    }
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking history", JsonUtil.bookingsToJson(results)));
                 } else if (path.endsWith("/refund-preview")) {
                     String[] parts = path.split("/");
                     if (parts.length < 5) {

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import railway.exception.BookingNotFoundException;
 import railway.exception.RailwayException;
 import railway.model.Booking;
+import railway.model.BookingStatus;
 import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.DemoPaymentService;
@@ -98,7 +99,20 @@ public class BookingApiController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Booking>>> getAllBookings() {
+    public ResponseEntity<ApiResponse<List<Booking>>> getAllBookings(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String trainNumber) {
+        if (status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status.trim())) {
+            try {
+                BookingStatus filter = BookingStatus.valueOf(status.trim().toUpperCase());
+                return ResponseEntity.ok(ApiResponse.ok("Filtered bookings", bookingService.getBookingsByStatus(filter)));
+            } catch (IllegalArgumentException ex) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid booking status: " + status));
+            }
+        }
+        if (trainNumber != null && !trainNumber.trim().isEmpty()) {
+            return ResponseEntity.ok(ApiResponse.ok("Train bookings", bookingService.getBookingsByTrain(trainNumber)));
+        }
         List<Booking> history = bookingService.getBookingHistory();
         return ResponseEntity.ok(ApiResponse.ok("All bookings", history));
     }
