@@ -94,6 +94,7 @@ public class AutomatedTestRunner {
         testCase33_PolicyGuardsWaitlistPositionAndCsvFidelity();
         testCase34_DishaDistanceQuotaBerthAndJsonSafety();
         testCase35_BerthTrainTypeBookingAndStopHelpers();
+        testCase36_ServiceQuotaGuardsStatusFilterAndTrainHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1242,6 +1243,57 @@ public class AutomatedTestRunner {
                     "Verified BerthType/TrainType parsing, Booking helpers, and StationStop formatting");
         } catch (Exception e) {
             assertTrue("Test 35: Berth/TrainType/Booking/Stop", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase36_ServiceQuotaGuardsStatusFilterAndTrainHelpers() {
+        String testDb = "data/test_svc_tc36.csv";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts = new TrainService();
+            FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+            BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+
+            boolean youngSeniorRejected = false;
+            try {
+                bs.bookTicket("DEMO101", "Younger", 45, 1, TicketClass.AC, "SR_CITIZEN");
+            } catch (InvalidInputException expected) {
+                youngSeniorRejected = true;
+            }
+
+            Booking seniorQuotaBooking = bs.bookTicket("DEMO101", "Elderly", 65, 1, TicketClass.AC, "SS");
+            Booking tatkalShortBooking = bs.bookTicket("DEMO101", "Fast Rider", 30, 1, TicketClass.SLEEPER, "TQ");
+            bs.cancelBooking(tatkalShortBooking.getPnr(), 72.0);
+
+            boolean quotaAndStatusValid = "SENIOR_CITIZEN".equals(seniorQuotaBooking.getQuota())
+                    && seniorQuotaBooking.isSenior()
+                    && seniorQuotaBooking.hasAllocatedSeats()
+                    && seniorQuotaBooking.getAllocatedSeats().get(0).getBerthType() == BerthType.LOWER
+                    && "TATKAL".equals(tatkalShortBooking.getQuota())
+                    && bs.getBookingsByStatus(BookingStatus.CONFIRMED).size() == 1
+                    && bs.getBookingsByStatus(BookingStatus.CANCELLED).size() == 1;
+
+            // Exhaust VB20607 to test availableOnly filtering
+            bs.bookTicket("VB20607", "Group Lead", 32, 52, TicketClass.CHAIR_CAR);
+            boolean trainServiceValid = ts.getTrainCount() == 5
+                    && ts.hasTrain("demo101")
+                    && !ts.hasTrain("NOPE999")
+                    && ts.getTrainsByType(TrainType.VANDE_BHARAT, false).size() == 1
+                    && ts.getTrainsByType(TrainType.VANDE_BHARAT, true).isEmpty();
+
+            FareCalculatorService.FareBreakdown seniorBreak = bs.estimateFare(
+                    "DEMO101", 65, TicketClass.AC, Quota.SENIOR_CITIZEN, 1);
+            boolean breakdownValid = seniorBreak.hasConcessionDiscount()
+                    && Math.abs(seniorBreak.getNetFareBeforeTaxAndCatering() - 375.0) < 0.01;
+
+            assertTrue("Test 36: Service Quotas/Status/Filters",
+                    youngSeniorRejected && quotaAndStatusValid && trainServiceValid && breakdownValid,
+                    "Verified SS/TQ quota normalization, Senior guard, status filtering, and FareBreakdown helpers");
+        } catch (Exception e) {
+            assertTrue("Test 36: Service Quotas/Status/Filters", false, "Exception: " + e.getMessage());
+        } finally {
+            new File(testDb).delete();
         }
     }
 }
