@@ -23,8 +23,10 @@ import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.SeniorPassenger;
+import railway.model.SleeperTicket;
 import railway.model.StationStop;
 import railway.model.TatkalTicket;
+import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
@@ -96,6 +98,7 @@ public class AutomatedTestRunner {
         testCase35_BerthTrainTypeBookingAndStopHelpers();
         testCase36_ServiceQuotaGuardsStatusFilterAndTrainHelpers();
         testCase37_DishaRecommendationsSummaryAndJsonBookingFields();
+        testCase38_TicketFactoryBookingStatusAndScheduleProgress();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1336,6 +1339,63 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase38_TicketFactoryBookingStatusAndScheduleProgress() {
+        try {
+            boolean statusValid = BookingStatus.fromString("wl") == BookingStatus.WAITING_LIST
+                    && BookingStatus.fromString("confirmed") == BookingStatus.CONFIRMED
+                    && BookingStatus.fromString("Cancelled") == BookingStatus.CANCELLED
+                    && BookingStatus.fromString("unknown") == null
+                    && "Waiting List".equals(BookingStatus.WAITING_LIST.getDisplayName());
+
+            boolean quotaValid = Quota.fromString("sr_citizen") == Quota.SENIOR_CITIZEN
+                    && Quota.TATKAL.isTatkalFamily()
+                    && Quota.PREMIUM_TATKAL.isTatkalFamily()
+                    && !Quota.GENERAL.isTatkalFamily();
+
+            TrainService ts = new TrainService();
+            Train demo101 = ts.getTrainByNumber("DEMO101");
+            Train vb = ts.getTrainByNumber("VB20607");
+            Passenger adult = new Passenger("Riya", 29);
+
+            Ticket ptTicket = Ticket.createTicket("PNR-T38A", adult, demo101, 1, TicketClass.AC, "PREMIUM_TATKAL");
+            Ticket vbTicket = Ticket.createTicket("PNR-T38B", adult, vb, 1, TicketClass.CHAIR_CAR, "GENERAL");
+            Ticket ccTicket = Ticket.createTicket("PNR-T38C", adult, demo101, 1, TicketClass.CHAIR_CAR, "GENERAL");
+            Ticket slTicket = Ticket.createTicket("PNR-T38D", adult, demo101, 1, TicketClass.SLEEPER, "GENERAL");
+            Ticket genTicket = Ticket.createTicket("PNR-T38E", adult, demo101, 1, TicketClass.GENERAL, "GENERAL");
+
+            boolean factoryValid = (ptTicket instanceof TatkalTicket)
+                    && (vbTicket instanceof VandeBharatTicket)
+                    && (ccTicket instanceof ACTicket)
+                    && (slTicket instanceof SleeperTicket)
+                    && (genTicket instanceof GeneralTicket);
+
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            StationStop kpd = s101.findStopByCode("KPD");
+            StationStop origin = s101.getOrigin();
+            StationStop overnight = new StationStop(2, "NGP", "Nagpur", "01:00 AM", "01:05 AM", 5, 500, 2);
+
+            boolean scheduleValid = s101.hasStop("kpd")
+                    && s101.hasStop("Katpadi")
+                    && !s101.hasStop("DEL")
+                    && kpd != null && kpd.hasHalt()
+                    && origin != null && !origin.hasHalt()
+                    && overnight.isOvernightStop()
+                    && s101.getStopAtProgress(0) != null && "SBC".equals(s101.getStopAtProgress(0).getStationCode())
+                    && s101.getStopAtProgress(100) != null && "MAS".equals(s101.getStopAtProgress(100).getStationCode())
+                    && s101.getStopAtProgress(50) != null;
+
+            demo101.reserveSeats(4);
+            boolean trainValid = demo101.getBookedSeats() == 4
+                    && "Bengaluru -> Chennai".equals(demo101.getRouteSummary());
+
+            assertTrue("Test 38: Ticket Factory, Status & Progress",
+                    statusValid && quotaValid && factoryValid && scheduleValid && trainValid,
+                    "Verified Ticket.createTicket, BookingStatus/Quota parsing, StationStop/Schedule progress, and Train helpers");
+        } catch (Exception e) {
+            assertTrue("Test 38: Ticket Factory, Status & Progress", false, "Exception: " + e.getMessage());
         }
     }
 }
