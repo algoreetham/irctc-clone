@@ -9,6 +9,7 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -105,6 +106,9 @@ public class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public synchronized void save(Booking b) {
+        if (b == null) {
+            return;
+        }
         String insertSql = "INSERT OR REPLACE INTO bookings " +
                 "(pnr, passenger_name, passenger_age, is_senior, train_number, seat_count, ticket_class, fare, booking_time, status, waiting_list_number, quota, refund_amount, cancellation_fee, is_divyang, disability_card) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -198,6 +202,9 @@ public class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public synchronized void update(Booking b) {
+        if (b == null) {
+            return;
+        }
         String updateSql = "UPDATE bookings SET status = ?, waiting_list_number = ?, refund_amount = ?, cancellation_fee = ? WHERE pnr = ?";
 
         try (Connection conn = getConnection();
@@ -211,6 +218,58 @@ public class JdbcBookingRepository implements BookingRepository {
         } catch (SQLException e) {
             System.err.println("[JDBC Error] Failed to update booking: " + e.getMessage());
         }
+    }
+
+    /**
+     * Returns the JDBC connection URL configured for this repository.
+     */
+    public String getDbUrl() {
+        return dbUrl;
+    }
+
+    @Override
+    public synchronized long countByStatus(BookingStatus status) {
+        String sql = (status == null)
+                ? "SELECT COUNT(*) FROM bookings"
+                : "SELECT COUNT(*) FROM bookings WHERE status = ?";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            if (status != null) {
+                pstmt.setString(1, status.name());
+            }
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getLong(1);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("[JDBC Error] Failed to count bookings by status: " + e.getMessage());
+        }
+        return 0L;
+    }
+
+    @Override
+    public synchronized List<Booking> findByTrainNumber(String trainNumber) {
+        if (trainNumber == null || trainNumber.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Booking> list = new ArrayList<>();
+        String query = "SELECT * FROM bookings WHERE UPPER(train_number) = ? ORDER BY booking_time DESC";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setString(1, trainNumber.trim().toUpperCase());
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    Booking b = mapRowToBooking(rs);
+                    if (b != null) {
+                        list.add(b);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("[JDBC Error] Failed to query bookings by train number: " + e.getMessage());
+        }
+        return list;
     }
 
     private Booking mapRowToBooking(ResultSet rs) throws SQLException {
