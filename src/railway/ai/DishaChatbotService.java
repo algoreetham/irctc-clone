@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import railway.model.Booking;
+import railway.model.BookingStatus;
 import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.SeniorPassenger;
@@ -114,7 +115,7 @@ public class DishaChatbotService {
                 }
                 try {
                     Booking b = bookingService.getBooking(rawPnr);
-                    if (msg.contains("refund") || msg.contains("cancellation fee") || msg.contains("cancel charge")) {
+                    if (msg.contains("refund") || msg.contains("cancellation fee") || msg.contains("cancel charge") || msg.contains("cancel")) {
                         if (b.isCancelled()) {
                             String cancelledReply = String.format(
                                 "💸 **Recorded Refund for Cancelled PNR `%s`:**\n\n" +
@@ -128,6 +129,20 @@ public class DishaChatbotService {
                                 Arrays.asList("Check another PNR", "Search all trains", "Refund policy"));
                         }
                         CancellationPolicy.RefundResult r72 = CancellationPolicy.calculateRefund(b, 72.0);
+                        if (msg.contains("cancel") && !msg.contains("refund") && !msg.contains("fee") && !msg.contains("charge")) {
+                            String cancelGuide = String.format(
+                                "🛑 **Cancellation Guidance for `%s`** (%s | ₹%.2f):\n\n" +
+                                "- **Estimated >48h Refund:** **₹%.2f** (%.1f%% of fare, Fee: ₹%.2f)\n" +
+                                "- **Rule:** %s\n\n" +
+                                "I have opened `%s` in the **PNR Status & Cancel** tab so you can choose a cancellation window and confirm.",
+                                b.getPnr(), b.getStatusLabel(), b.getFare(),
+                                r72.getRefundAmount(), r72.getRefundPercentage(), r72.getCancellationFee(),
+                                r72.getRuleApplied(), b.getPnr()
+                            );
+                            return new ChatResponse(cancelGuide, "PNR_CANCEL_GUIDE", "SHOW_PNR",
+                                "{\"pnr\":\"" + b.getPnr() + "\"}",
+                                Arrays.asList("Refund for " + b.getPnr(), "Status of " + b.getPnr(), "Refund policy"));
+                        }
                         CancellationPolicy.RefundResult r24 = CancellationPolicy.calculateRefund(b, 24.0);
                         CancellationPolicy.RefundResult r8 = CancellationPolicy.calculateRefund(b, 8.0);
                         String refundReply = String.format(
@@ -233,14 +248,17 @@ public class DishaChatbotService {
                     if (schedule != null) {
                         if (wantsLive && !wantsSchedule) {
                             String liveStatus = schedule.getLiveRunningStatus(45);
+                            StationStop currentStop = schedule.getStopAtProgress(45);
+                            String stopLine = currentStop != null ? currentStop.getFormattedLabel() : t.getSource();
                             String reply = String.format(
                                 "📡 **Live Running Status: %s | %s**\n\n" +
                                 "- **Status:** %s\n" +
-                                "- **Total Distance:** %d km across %d stops\n" +
+                                "- **Active Halt:** %s\n" +
+                                "- **Total Distance:** %d km across %d stops (%d intermediate halts)\n" +
                                 "- **Origin ➔ Destination:** %s ➔ %s\n\n" +
                                 "Open **Route & Live** on the train card to scrub simulated journey progress!",
-                                t.getNumber(), t.getName(), liveStatus,
-                                schedule.getTotalDistanceKm(), schedule.getStopCount(),
+                                t.getNumber(), t.getName(), liveStatus, stopLine,
+                                schedule.getTotalDistanceKm(), schedule.getStopCount(), schedule.getIntermediateStopCount(),
                                 t.getSource(), t.getDestination()
                             );
                             return new ChatResponse(reply, "TRAIN_LIVE_STATUS", "SHOW_SCHEDULE",
@@ -599,19 +617,9 @@ public class DishaChatbotService {
         // 7B. FASTEST / CHEAPEST TRAIN RECOMMENDATION
         if (msg.contains("cheapest") || msg.contains("lowest fare") || msg.contains("budget train")
                 || msg.contains("fastest") || msg.contains("speediest")) {
-            List<Train> all = trainService.getAllTrains();
-            if (!all.isEmpty()) {
-                boolean wantsFastest = msg.contains("fastest") || msg.contains("speediest");
-                Train best = all.get(0);
-                for (Train t : all) {
-                    if (wantsFastest) {
-                        if (t.getTrainType().getSpeedFactor() > best.getTrainType().getSpeedFactor()) {
-                            best = t;
-                        }
-                    } else if (t.getBaseFare() < best.getBaseFare()) {
-                        best = t;
-                    }
-                }
+            boolean wantsFastest = msg.contains("fastest") || msg.contains("speediest");
+            Train best = wantsFastest ? trainService.getFastestTrain() : trainService.getCheapestTrain();
+            if (best != null) {
                 String label = wantsFastest ? "Fastest Service" : "Most Affordable Service";
                 String reply = String.format(
                     "🏆 **%s Recommendation: %s | %s**\n\n" +
@@ -633,9 +641,9 @@ public class DishaChatbotService {
         // 7C. BOOKING SUMMARY / RECENT RESERVATIONS
         if (msg.contains("my bookings") || msg.contains("booking summary") || msg.contains("recent bookings") || msg.contains("all bookings")) {
             List<Booking> history = bookingService.getBookingHistory();
-            long confirmedCount = history.stream().filter(Booking::isConfirmed).count();
-            long wlCount = history.stream().filter(Booking::isWaitingList).count();
-            long cancelledCount = history.stream().filter(Booking::isCancelled).count();
+            int confirmedCount = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
+            int wlCount = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
+            int cancelledCount = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
 
             StringBuilder sb = new StringBuilder();
             sb.append(String.format("📜 **Reservation Summary (%d total):**\n\n", history.size()));
@@ -654,6 +662,27 @@ public class DishaChatbotService {
             }
             return new ChatResponse(sb.toString(), "BOOKING_SUMMARY", null, null,
                 Arrays.asList("Check PNR Status", "Show all trains", "Refund policy"));
+        }
+
+        // 7D. NETWORK & SYSTEM STATS
+        if (msg.contains("network stats") || msg.contains("system stats") || msg.contains("total seats") || msg.contains("dashboard stats")) {
+            int trainCount = trainService.getTrainCount();
+            int totalAvail = trainService.getTotalAvailableSeatsAcrossNetwork();
+            int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
+            int waitlisted = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
+            int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
+            double netRevenue = bookingService.getTotalCollectedRevenue();
+
+            String reply = String.format(
+                "📈 **Indian Railways Network Telemetry:**\n\n" +
+                "- **Active Trains:** %d services\n" +
+                "- **Available Berths Across Network:** %d seats\n" +
+                "- **Bookings:** %d Confirmed | %d Waitlisted | %d Cancelled\n" +
+                "- **Net Collected Fare:** ₹%.2f",
+                trainCount, totalAvail, confirmed, waitlisted, cancelled, netRevenue
+            );
+            return new ChatResponse(reply, "NETWORK_STATS", null, null,
+                Arrays.asList("Show all trains", "Show my bookings summary", "Fastest train"));
         }
 
         // 8. LIST ALL TRAINS
