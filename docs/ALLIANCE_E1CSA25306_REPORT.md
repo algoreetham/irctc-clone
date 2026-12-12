@@ -46,7 +46,7 @@ We hereby declare that this micro-project work entitled **"IRCTC-Inspired Railwa
    - 6.3 Exception Handling and Multithreaded Allocation (CO-3)
    - 6.4 Collections (FIFO Queue, Hashtable, Stack) and Lambda Streams (CO-4)
    - 6.5 Database Connectivity (JDBC) and HTTP Servlets (CO-5)
-7. [System Testing & Verification Table (36 Assertions)](#7-system-testing--verification-table)
+7. [System Testing & Verification Table (42 Assertions)](#7-system-testing--verification-table)
 8. [Student Work Diary & Weekly Action Plan (15 Weeks / 15 Hours)](#8-student-work-diary--weekly-action-plan)
 9. [Viva-Voce Oral Examination Preparation](#9-viva-voce-oral-examination-preparation)
 10. [Conclusion & Future Enhancements](#10-conclusion--future-enhancements)
@@ -279,7 +279,7 @@ return trainList.stream()
 
 ### 6.5 Database Connectivity (JDBC) and Servlets (CO-5, PrO-13, PrO-14, PrO-15)
 - **JDBC Persistence:** `JdbcBookingRepository` connects via `DriverManager.getConnection("jdbc:sqlite:data/railway.db")`. It utilizes `PreparedStatement` with SQL parameter binding and atomic transactions (`setAutoCommit(false)`, `commit()`, `rollback()`).
-- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains?type=...&availableOnly=true`, `/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/trains/station`, `/api/trains/fare`, `/api/bookings?status=...`, `/api/bookings/{pnr}/refund-preview`, and `/api/ai/disha`) in parity with Spring Boot REST controllers (`TrainApiController`, `BookingApiController`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application.
+- **Servlets & Dynamic Web:** `WebServer` handles HTTP GET/POST requests (including `/api/trains?type=...&availableOnly=true`, `/api/trains/{number}/schedule`, `/api/trains/{number}/live` with `currentStop`/`nextStop`, `/api/trains/station`, `/api/trains/fare`, `/api/bookings?status=...` via `BookingStatus.fromString`, `/api/bookings/{pnr}/refund-preview` with `refundPercent`, and `/api/ai/disha`) in parity with Spring Boot REST controllers (`TrainApiController`, `BookingApiController`), returning structured JSON API payloads and serving the responsive IRCTC-themed web application with live Booking History search and PNR copy shortcuts.
 
 ---
 
@@ -326,6 +326,9 @@ return trainList.stream()
 | **37** | **BerthType, TrainType, Booking & StationStop** | `BerthType.fromString("lb")`, `TrainType.fromString("vande bharat")`, `Booking.isActive()`, `StationStop.isIntermediate()` | Resolves codes/labels, reports concession summary, and formats `[KPD] Katpadi Jn` | **PASS** |
 | **38** | **Service Quotas, Status Filter & Train Filters** | `SS`/`TQ` quota codes, Senior age `< 60`, `getBookingsByStatus`, `getTrainsByType(type, true)` | Normalizes quotas, enforces Senior age 60+ guard, and filters active/available records | **PASS** |
 | **39** | **DISHA Recommendations, Summary & JSON Fields** | `"which is the fastest train"`, `"cheapest train"`, `"show my bookings summary"` | Recommends `VB20607`/cheapest train, summarizes PNRs, and emits `isActive`/`concessionSummary` | **PASS** |
+| **40** | **Ticket Factory, BookingStatus & Progress** | `Ticket.createTicket`, `BookingStatus.fromString("wl")`, `TrainSchedule.getStopAtProgress` | Creates polymorphic tickets, parses aliases, and resolves active stops at `0–100%` | **PASS** |
+| **41** | **Repo Fidelity, PNR Counter & Service Metrics** | `PREMIUM_TATKAL` CSV reload (`PNR-1500`), `getTotalCollectedRevenue()`, `getRefundPercentage()` | Preserves `TatkalTicket`, advances PNR counter past `1500`, and computes network metrics | **PASS** |
+| **42** | **DISHA Network Stats, Cancel Guide & Live JSON** | `"show network stats"`, `"how to cancel PNR"`, `JsonUtil.toLiveStatusJson` | Reports live telemetry, cancellation guidance, and `currentStop`/`nextStop`/`refundPercent` JSON | **PASS** |
 
 ---
 
