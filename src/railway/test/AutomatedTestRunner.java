@@ -100,6 +100,7 @@ public class AutomatedTestRunner {
         testCase37_DishaRecommendationsSummaryAndJsonBookingFields();
         testCase38_TicketFactoryBookingStatusAndScheduleProgress();
         testCase39_RepoFidelityPnrCounterAndServiceMetrics();
+        testCase40_DishaNetworkStatsCancelGuideAndJsonFields();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1451,6 +1452,54 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 39: Repo Fidelity, PNR & Metrics", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase40_DishaNetworkStatsCancelGuideAndJsonFields() {
+        String testDb = "data/test_disha_tc40.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            Booking booked = bs.bookTicket("DEMO101", "Vikram", 34, 1, TicketClass.AC, "GENERAL");
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+            DishaChatbotService.ChatResponse statsResp = disha.processMessage("show network stats");
+            DishaChatbotService.ChatResponse cancelResp = disha.processMessage("how to cancel " + booked.getPnr());
+            DishaChatbotService.ChatResponse liveResp = disha.processMessage("live status of DEMO101");
+
+            boolean dishaValid = "NETWORK_STATS".equals(statsResp.intent)
+                    && statsResp.reply.contains("Active Trains:")
+                    && statsResp.reply.contains("Net Collected Fare:")
+                    && "PNR_CANCEL_GUIDE".equals(cancelResp.intent)
+                    && "SHOW_PNR".equals(cancelResp.actionType)
+                    && cancelResp.reply.contains(booked.getPnr())
+                    && "TRAIN_LIVE_STATUS".equals(liveResp.intent)
+                    && liveResp.reply.contains("Active Halt:")
+                    && liveResp.reply.contains("intermediate halts");
+
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            String liveJson = JsonUtil.toLiveStatusJson(s101, 45);
+            String liveEndJson = JsonUtil.toLiveStatusJson(s101, 100);
+            CancellationPolicy.RefundResult rr = CancellationPolicy.calculateRefund(booked, 72.0);
+            String refundJson = JsonUtil.toJson(rr);
+
+            boolean jsonValid = liveJson.contains("\"currentStop\":{")
+                    && liveJson.contains("\"nextStop\":{")
+                    && liveJson.contains("\"stopCount\":6")
+                    && liveEndJson.contains("\"nextStop\":null")
+                    && refundJson.contains("\"refundPercent\":");
+
+            assertTrue("Test 40: Disha Stats/Cancel & Live JSON", dishaValid && jsonValid,
+                    "Verified DISHA network stats, cancel guide, live stop details, and live/refund JSON fields");
+        } catch (Exception e) {
+            assertTrue("Test 40: Disha Stats/Cancel & Live JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
