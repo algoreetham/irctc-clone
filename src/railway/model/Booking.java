@@ -269,6 +269,46 @@ public class Booking {
         this.cancellationFee = Math.round(cancellationFee * 100.0) / 100.0;
     }
 
+    /**
+     * Returns true if a refund or cancellation fee has been recorded for this booking.
+     */
+    public synchronized boolean hasRefundRecorded() {
+        return refundAmount > 0.0 || cancellationFee > 0.0;
+    }
+
+    /**
+     * Returns the net fare retained by the railway after subtracting any refunded amount.
+     */
+    public synchronized double getNetRetainedAmount() {
+        return Math.max(0.0, Math.round((fare - refundAmount) * 100.0) / 100.0);
+    }
+
+    /**
+     * Returns the formatted waiting list rank ({@code WL-n} or {@code TQWL-n}), or empty string if not waitlisted.
+     */
+    public synchronized String getWaitingListRankLabel() {
+        if (status != BookingStatus.WAITING_LIST || waitingListNumber <= 0) {
+            return "";
+        }
+        return isTatkal() ? ("TQWL-" + waitingListNumber) : ("WL-" + waitingListNumber);
+    }
+
+    /**
+     * Returns true if PNR, passenger name, train number/name, or route matches the search query (case-insensitive).
+     */
+    public boolean matchesSearchQuery(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            return true;
+        }
+        String q = query.trim().toLowerCase();
+        return pnr.toLowerCase().contains(q)
+                || passenger.getName().toLowerCase().contains(q)
+                || train.getNumber().toLowerCase().contains(q)
+                || train.getName().toLowerCase().contains(q)
+                || train.getSource().toLowerCase().contains(q)
+                || train.getDestination().toLowerCase().contains(q);
+    }
+
     public void displayDetails() {
         System.out.println("==================================================");
         System.out.println("             DEMO TICKET CONFIRMATION             ");

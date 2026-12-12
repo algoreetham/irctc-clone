@@ -23,6 +23,20 @@ public enum BookingStatus {
     }
 
     /**
+     * Returns true if this status represents a terminal lifecycle state ({@code CANCELLED}).
+     */
+    public boolean isTerminal() {
+        return this == CANCELLED;
+    }
+
+    /**
+     * Returns true if this status represents an active booking ({@code CONFIRMED} or {@code WAITING_LIST}).
+     */
+    public boolean isActiveState() {
+        return this != CANCELLED;
+    }
+
+    /**
      * Parses a booking status from its enum name, display label, or shorthand alias (e.g., "WL").
      *
      * @param text status name or alias

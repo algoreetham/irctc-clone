@@ -40,6 +40,24 @@ public enum TrainType {
     }
 
     /**
+     * Returns true if this train type is a flagship premium rail service ({@code VANDE_BHARAT}, {@code RAJDHANI}, or {@code SHATABDI}).
+     */
+    public boolean isPremiumService() {
+        return this == VANDE_BHARAT || this == RAJDHANI || this == SHATABDI;
+    }
+
+    /**
+     * Estimates journey duration in minutes for a route of {@code distanceKm} based on a 65 km/h baseline scaled by {@link #getSpeedFactor()}.
+     */
+    public int estimateDurationMinutes(int distanceKm) {
+        if (distanceKm <= 0) {
+            return 0;
+        }
+        double effectiveKmh = 65.0 * speedFactor;
+        return (int) Math.max(1, Math.round((distanceKm / effectiveKmh) * 60.0));
+    }
+
+    /**
      * Parses a train type from its enum name or display label (case-insensitive, spaces or underscores accepted).
      *
      * @param text train type identifier or display label
