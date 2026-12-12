@@ -14,6 +14,28 @@ public class VandeBharatTicket extends Ticket {
     }
 
     /**
+     * Returns the dynamic occupancy surge multiplier applied to this train's current load:
+     * 1.25 (&gt;=80% full), 1.15 (&gt;=50% full), or 1.0 (below 50%).
+     */
+    public double getOccupancySurgeMultiplier() {
+        double occupancyRatio = getTrain().getOccupancyRatio();
+        if (occupancyRatio >= 0.80) {
+            return 1.25; // 25% surge for high demand
+        }
+        if (occupancyRatio >= 0.50) {
+            return 1.15; // 15% surge for moderate demand
+        }
+        return 1.0;
+    }
+
+    /**
+     * Returns the total onboard catering charge across all seats in this ticket.
+     */
+    public double getTotalCateringCharges() {
+        return CATERING_CHARGES * getSeatCount();
+    }
+
+    /**
      * Calculates fare with dynamic surge pricing:
      * - Base train fare * class multiplier * passenger concession
      * - Dynamic occupancy surge: +15% if >50% full, +25% if >80% full
@@ -27,15 +49,7 @@ public class VandeBharatTicket extends Ticket {
         int seatCount = getSeatCount();
 
         double base = train.getBaseFare() * ticketClass.getFareMultiplier();
-
-        // Calculate dynamic surge factor from current occupancy
-        double occupancyRatio = train.getOccupancyRatio();
-        double surgeMultiplier = 1.0;
-        if (occupancyRatio >= 0.80) {
-            surgeMultiplier = 1.25; // 25% surge for high demand
-        } else if (occupancyRatio >= 0.50) {
-            surgeMultiplier = 1.15; // 15% surge for moderate demand
-        }
+        double surgeMultiplier = getOccupancySurgeMultiplier();
 
         double farePerSeat = (base * surgeMultiplier * passenger.getFareDiscountFactor()) + CATERING_CHARGES;
         return Math.round(farePerSeat * seatCount * 100.0) / 100.0;

@@ -120,6 +120,17 @@ public class Train {
                this.destination.equalsIgnoreCase(queryDestination.trim());
     }
 
+    /**
+     * Returns true if either the origin or destination station matches the given query (case-insensitive).
+     */
+    public boolean matchesEndpoint(String stationQuery) {
+        if (stationQuery == null || stationQuery.trim().isEmpty()) {
+            return false;
+        }
+        String needle = stationQuery.trim();
+        return this.source.equalsIgnoreCase(needle) || this.destination.equalsIgnoreCase(needle);
+    }
+
     public synchronized boolean hasAvailableSeats(int requestedSeats) {
         return requestedSeats > 0 && requestedSeats <= this.availableSeats;
     }
@@ -143,6 +154,30 @@ public class Train {
      */
     public synchronized boolean isFull() {
         return this.availableSeats == 0;
+    }
+
+    /**
+     * Returns the fraction of seats remaining available in the range [0.0, 1.0].
+     */
+    public synchronized double getRemainingSeatsRatio() {
+        return (double) this.availableSeats / this.totalSeats;
+    }
+
+    /**
+     * Returns true when seats remain available but at most 20% of capacity is left.
+     */
+    public synchronized boolean isLowAvailability() {
+        return this.availableSeats > 0 && getRemainingSeatsRatio() <= 0.20;
+    }
+
+    /**
+     * Returns a concise inventory status label: {@code "FULL"}, {@code "LIMITED"}, or {@code "AVAILABLE"}.
+     */
+    public synchronized String getAvailabilityStatusLabel() {
+        if (isFull()) {
+            return "FULL";
+        }
+        return isLowAvailability() ? "LIMITED" : "AVAILABLE";
     }
 
     /**
