@@ -96,6 +96,11 @@ public class TrainSchedule {
         return Math.max(0, stops.size() - 2);
     }
 
+    private StationStop findStop(String query) {
+        StationStop found = findStopByCode(query);
+        return found != null ? found : findStopByName(query);
+    }
+
     /**
      * Computes the segment distance in kilometers between two scheduled station codes (or names).
      *
@@ -104,14 +109,8 @@ public class TrainSchedule {
      * @return distance in km (&gt;= 0) if both stops exist in forward itinerary order, or -1 otherwise
      */
     public synchronized int getDistanceBetween(String fromQuery, String toQuery) {
-        StationStop from = findStopByCode(fromQuery);
-        if (from == null) {
-            from = findStopByName(fromQuery);
-        }
-        StationStop to = findStopByCode(toQuery);
-        if (to == null) {
-            to = findStopByName(toQuery);
-        }
+        StationStop from = findStop(fromQuery);
+        StationStop to = findStop(toQuery);
         if (from == null || to == null || to.getStopNumber() < from.getStopNumber()) {
             return -1;
         }
@@ -119,10 +118,67 @@ public class TrainSchedule {
     }
 
     /**
+     * Returns the cumulative scheduled halt duration in minutes across all stops.
+     */
+    public synchronized int getTotalHaltMinutes() {
+        int total = 0;
+        for (StationStop stop : stops) {
+            total += stop.getHaltMinutes();
+        }
+        return total;
+    }
+
+    /**
+     * Returns the total number of calendar days spanned by this schedule (minimum 1).
+     */
+    public synchronized int getJourneyDays() {
+        int maxDay = 1;
+        for (StationStop stop : stops) {
+            if (stop.getDayNumber() > maxDay) {
+                maxDay = stop.getDayNumber();
+            }
+        }
+        return maxDay;
+    }
+
+    /**
+     * Returns an unmodifiable ordered slice of stops from {@code fromQuery} to {@code toQuery},
+     * or an empty list if either station is missing or in reverse itinerary order.
+     */
+    public synchronized List<StationStop> getStopsBetween(String fromQuery, String toQuery) {
+        StationStop from = findStop(fromQuery);
+        StationStop to = findStop(toQuery);
+        if (from == null || to == null || to.getStopNumber() < from.getStopNumber()) {
+            return Collections.emptyList();
+        }
+        int startIdx = stops.indexOf(from);
+        int endIdx = stops.indexOf(to);
+        if (startIdx < 0 || endIdx < startIdx) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(stops.subList(startIdx, endIdx + 1)));
+    }
+
+    /**
      * Returns true if the schedule includes a stop matching the given station code or name.
      */
     public synchronized boolean hasStop(String query) {
         return findStopByCode(query) != null || findStopByName(query) != null;
+    }
+
+    private int resolveProgressIndex(int progressPercent) {
+        int clamped = Math.max(0, Math.min(100, progressPercent));
+        if (stops.size() <= 1 || clamped <= 0) {
+            return 0;
+        }
+        if (clamped >= 100) {
+            return stops.size() - 1;
+        }
+        int index = (int) Math.round((clamped / 100.0) * (stops.size() - 1));
+        if (index >= stops.size() - 1) {
+            index = stops.size() - 2;
+        }
+        return Math.max(0, index);
     }
 
     /**
@@ -133,18 +189,19 @@ public class TrainSchedule {
         if (stops.isEmpty()) {
             return null;
         }
-        int clamped = Math.max(0, Math.min(100, progressPercent));
-        if (stops.size() == 1 || clamped <= 0) {
-            return stops.get(0);
+        return stops.get(resolveProgressIndex(progressPercent));
+    }
+
+    /**
+     * Returns the upcoming {@link StationStop} after the simulated progress stop,
+     * or {@code null} when the train has arrived (100%) or has fewer than two stops.
+     */
+    public synchronized StationStop getNextStopAfter(int progressPercent) {
+        if (stops.size() <= 1 || progressPercent >= 100) {
+            return null;
         }
-        if (clamped >= 100) {
-            return stops.get(stops.size() - 1);
-        }
-        int index = (int) Math.round((clamped / 100.0) * (stops.size() - 1));
-        if (index >= stops.size() - 1) {
-            index = stops.size() - 2;
-        }
-        return stops.get(Math.max(0, index));
+        int idx = resolveProgressIndex(progressPercent);
+        return (idx + 1 < stops.size()) ? stops.get(idx + 1) : null;
     }
 
     /**
@@ -166,14 +223,7 @@ public class TrainSchedule {
             return "Arrived at Destination: " + last.getStationName() + " (Arrival: " + last.getArrivalTime() + ") - On Time";
         }
 
-        int index = (int) Math.round((simulatedProgressPercent / 100.0) * (stops.size() - 1));
-        if (index >= stops.size() - 1) {
-            index = stops.size() - 2;
-        }
-        if (index < 0) {
-            index = 0;
-        }
-
+        int index = resolveProgressIndex(simulatedProgressPercent);
         StationStop current = stops.get(index);
         StationStop next = stops.get(index + 1);
 

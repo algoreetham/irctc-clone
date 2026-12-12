@@ -118,6 +118,24 @@ public class StationStop {
         return "[" + stationCode + "] " + stationName;
     }
 
+    /**
+     * Returns true if the given query matches the exact station code or is contained in the station name (case-insensitive).
+     */
+    public boolean matchesCodeOrName(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            return false;
+        }
+        String q = query.trim();
+        return stationCode.equalsIgnoreCase(q) || stationName.toLowerCase().contains(q.toLowerCase());
+    }
+
+    /**
+     * Returns the primary scheduled time at this stop (departure time unless terminal, otherwise arrival time).
+     */
+    public String getEffectiveTime() {
+        return !"--".equals(departureTime) ? departureTime : arrivalTime;
+    }
+
     @Override
     public String toString() {
         return String.format("#%d [%s] %-22s Arr: %s | Dep: %s | Halt: %dm | %d km",
