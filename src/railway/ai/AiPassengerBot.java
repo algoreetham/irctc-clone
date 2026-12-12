@@ -89,11 +89,11 @@ public class AiPassengerBot {
 
     public AiPassengerBot(String name, int age, TicketClass preferredClass, int seatsToBook, String quota) {
         this.id = "BOT-" + (1000 + RNG.nextInt(9000));
-        this.name = name;
-        this.age = age;
-        this.preferredClass = preferredClass;
-        this.seatsToBook = seatsToBook;
-        this.quota = quota != null ? quota.toUpperCase() : "GENERAL";
+        this.name = (name != null && !name.trim().isEmpty()) ? name.trim() : "AI Traveler";
+        this.age = Math.max(1, Math.min(120, age));
+        this.preferredClass = (preferredClass != null) ? preferredClass : TicketClass.SLEEPER;
+        this.seatsToBook = Math.max(1, seatsToBook);
+        this.quota = (quota != null && !quota.trim().isEmpty()) ? quota.trim().toUpperCase() : "GENERAL";
     }
 
     public String getId() { return id; }
@@ -103,6 +103,14 @@ public class AiPassengerBot {
     public int getSeatsToBook() { return seatsToBook; }
     public String getQuota() { return quota; }
     public boolean isTatkal() { return "TATKAL".equalsIgnoreCase(quota); }
+
+    /**
+     * Returns the IRCTC short quota code for this bot ({@code "TQ"} for Tatkal, {@code "GN"} otherwise).
+     */
+    public String getQuotaCode() {
+        return isTatkal() ? "TQ" : "GN";
+    }
+
     public boolean isSenior() { return age >= 60 && !isTatkal(); } // No senior discount in Tatkal
 
     @Override

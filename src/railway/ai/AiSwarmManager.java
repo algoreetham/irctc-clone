@@ -81,17 +81,17 @@ public class AiSwarmManager {
     public synchronized void startContinuousSwarm(String speedMode) {
         stopContinuousSwarm();
 
-        if ("OFF".equalsIgnoreCase(speedMode)) {
+        if (speedMode == null || speedMode.trim().isEmpty() || "OFF".equalsIgnoreCase(speedMode.trim())) {
             this.swarmSpeedMode = "OFF";
             this.isSwarmActive.set(false);
             return;
         }
 
-        this.swarmSpeedMode = speedMode.toUpperCase();
+        this.swarmSpeedMode = speedMode.trim().toUpperCase();
         this.isSwarmActive.set(true);
         this.scheduler = Executors.newSingleThreadScheduledExecutor();
 
-        long periodMs = "RUSH".equalsIgnoreCase(speedMode) ? 1200 : 3500;
+        long periodMs = "RUSH".equalsIgnoreCase(this.swarmSpeedMode) ? 1200 : 3500;
 
         scheduler.scheduleAtFixedRate(() -> {
             try {
@@ -325,6 +325,45 @@ public class AiSwarmManager {
 
     public boolean isSwarmActive() { return isSwarmActive.get(); }
     public String getSwarmSpeedMode() { return swarmSpeedMode; }
+
+    /**
+     * Returns the number of recent AI events currently retained in the ring buffer.
+     */
+    public int getTotalEventCount() {
+        return eventLog.size();
+    }
+
+    /**
+     * Returns the number of active bot PNRs tracked for potential autonomous cancellation.
+     */
+    public int getTrackedBotPnrCount() {
+        return botPnrPool.size();
+    }
+
+    /**
+     * Counts retained events matching the specified {@code eventType} (case-insensitive).
+     */
+    public int getEventCountByType(String eventType) {
+        if (eventType == null || eventType.trim().isEmpty()) {
+            return 0;
+        }
+        String target = eventType.trim();
+        int count = 0;
+        for (AiEvent e : eventLog) {
+            if (target.equalsIgnoreCase(e.getEventType())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Clears retained swarm event history and bot PNR pool.
+     */
+    public void clearHistory() {
+        eventLog.clear();
+        botPnrPool.clear();
+    }
 
     public void shutdown() {
         stopContinuousSwarm();
