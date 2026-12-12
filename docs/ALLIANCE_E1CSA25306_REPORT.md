@@ -330,6 +330,8 @@ return trainList.stream()
 | **41** | **Repo Fidelity, PNR Counter & Service Metrics** | `PREMIUM_TATKAL` CSV reload (`PNR-1500`), `getTotalCollectedRevenue()`, `getRefundPercentage()` | Preserves `TatkalTicket`, advances PNR counter past `1500`, and computes network metrics | **PASS** |
 | **42** | **DISHA Network Stats, Cancel Guide & Live JSON** | `"show network stats"`, `"how to cancel PNR"`, `JsonUtil.toLiveStatusJson` | Reports live telemetry, cancellation guidance, and `currentStop`/`nextStop`/`refundPercent` JSON | **PASS** |
 
+> **Companion Edge-Case Suite (`EdgeCaseUnitTestRunner`):** Verifies 9 additional edge-case groups (9 passed, 0 failed) covering `Passenger`/`DivyangPassenger` UDID masking and quota eligibility, `AllocatedSeat.parse()`, `TrainSchedule.getStopsBetween()` / `getNextStopAfter()`, `Train` capacity labels, `VandeBharatTicket` surge tiers, `BookingRepository` `countByStatus()` / `findByTrainNumber()`, `AiSwarmManager` telemetry/null guards, `DemoPaymentService` metrics, and `JsonUtil` array/long helpers, alongside `/api/trains/{number}/segment`.
+
 ---
 
 ## 8. Student Work Diary & Weekly Action Plan

@@ -295,11 +295,12 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive 42-assertion automated test suite (40 test scenarios plus 2 waiting-list pre-checks) verifying every academic rubric and edge case:
+The repository includes a comprehensive 42-assertion automated test suite (40 test scenarios plus 2 waiting-list pre-checks) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 9-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, and JSON edge cases:
 
 ```bash
 ./compile.sh
 ./test.sh
+java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 ```
 
 ```text
@@ -369,6 +370,7 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/trains/{number}` | Retrieves details for a single train |
 | `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
 | `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress with `currentStop` and `nextStop` metadata |
+| `GET` | `/api/trains/{number}/segment?from=...&to=...` | Retrieves ordered intermediate stops and segment distance (`distanceKm`) between two stations |
 | `GET` | `/api/trains/{number}/waiting-list` | Retrieves FIFO waiting list queue for the train |
 | `POST` | `/api/bookings` | Reserves a ticket (supports General, Senior Citizen, Divyangjan UDID, Tatkal, and short-code quotas) |
 | `GET` | `/api/bookings?status=...&trainNumber=...` | Retrieves booking audit history (optionally filtered by `CONFIRMED`, `WAITING_LIST`/`WL`, `CANCELLED`, or train number) |
