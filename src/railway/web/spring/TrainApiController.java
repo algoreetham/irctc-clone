@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import railway.exception.RailwayException;
 import railway.model.Booking;
 import railway.model.Quota;
+import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
@@ -120,12 +121,24 @@ public class TrainApiController {
             return ResponseEntity.status(404).body(ApiResponse.error("No schedule found for " + number));
         }
         int clamped = Math.max(0, Math.min(100, progress));
+        List<StationStop> stops = schedule.getStops();
+        StationStop currentStop = schedule.getStopAtProgress(clamped);
+        StationStop nextStop = null;
+        if (currentStop != null && !stops.isEmpty()) {
+            int idx = stops.indexOf(currentStop);
+            if (idx >= 0 && idx + 1 < stops.size() && clamped < 100) {
+                nextStop = stops.get(idx + 1);
+            }
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("trainNumber", schedule.getTrainNumber());
         payload.put("trainName", schedule.getTrainName());
         payload.put("totalDistanceKm", schedule.getTotalDistanceKm());
+        payload.put("stopCount", stops.size());
         payload.put("status", schedule.getLiveRunningStatus(clamped));
         payload.put("progress", clamped);
+        payload.put("currentStop", currentStop);
+        payload.put("nextStop", nextStop);
         return ResponseEntity.ok(ApiResponse.ok("Live status", payload));
     }
 

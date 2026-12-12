@@ -103,12 +103,11 @@ public class BookingApiController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String trainNumber) {
         if (status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status.trim())) {
-            try {
-                BookingStatus filter = BookingStatus.valueOf(status.trim().toUpperCase());
-                return ResponseEntity.ok(ApiResponse.ok("Filtered bookings", bookingService.getBookingsByStatus(filter)));
-            } catch (IllegalArgumentException ex) {
+            BookingStatus filter = BookingStatus.fromString(status);
+            if (filter == null) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Invalid booking status: " + status));
             }
+            return ResponseEntity.ok(ApiResponse.ok("Filtered bookings", bookingService.getBookingsByStatus(filter)));
         }
         if (trainNumber != null && !trainNumber.trim().isEmpty()) {
             return ResponseEntity.ok(ApiResponse.ok("Train bookings", bookingService.getBookingsByTrain(trainNumber)));

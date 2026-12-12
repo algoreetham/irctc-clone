@@ -1,6 +1,7 @@
 package railway.web.util;
 
 import java.util.List;
+import java.util.Locale;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.DivyangPassenger;
@@ -26,7 +27,7 @@ public class JsonUtil {
         String typeBadge = t.getTrainType() != null ? t.getTrainType().getBadge() : "🚆";
         String typeDisplay = t.getTrainType() != null ? t.getTrainType().getDisplayName() : "Mail / Express";
 
-        return String.format(
+        return String.format(Locale.ROOT,
                 "{\"number\":\"%s\",\"name\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
                 "\"departureTime\":\"%s\",\"arrivalTime\":\"%s\",\"totalSeats\":%d,\"availableSeats\":%d,\"occupancyPercent\":%d,\"baseFare\":%.2f," +
                 "\"trainType\":\"%s\",\"trainTypeBadge\":\"%s\",\"trainTypeDisplay\":\"%s\"}",
@@ -91,12 +92,41 @@ public class JsonUtil {
         }
         stopsJson.append("]");
 
-        return String.format(
+        return String.format(Locale.ROOT,
                 "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stops\":%s}",
                 escape(s.getTrainNumber()),
                 escape(s.getTrainName()),
                 s.getTotalDistanceKm(),
                 stopsJson
+        );
+    }
+
+    /**
+     * Serializes a train's live running status including resolved {@code currentStop} and {@code nextStop}.
+     */
+    public static String toLiveStatusJson(TrainSchedule s, int progress) {
+        if (s == null) return "null";
+        int clamped = Math.max(0, Math.min(100, progress));
+        List<StationStop> stops = s.getStops();
+        StationStop currentStop = s.getStopAtProgress(clamped);
+        StationStop nextStop = null;
+        if (currentStop != null && !stops.isEmpty()) {
+            int idx = stops.indexOf(currentStop);
+            if (idx >= 0 && idx + 1 < stops.size() && clamped < 100) {
+                nextStop = stops.get(idx + 1);
+            }
+        }
+        return String.format(Locale.ROOT,
+                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stopCount\":%d," +
+                "\"status\":\"%s\",\"progress\":%d,\"currentStop\":%s,\"nextStop\":%s}",
+                escape(s.getTrainNumber()),
+                escape(s.getTrainName()),
+                s.getTotalDistanceKm(),
+                stops.size(),
+                escape(s.getLiveRunningStatus(clamped)),
+                clamped,
+                toJson(currentStop),
+                toJson(nextStop)
         );
     }
 
@@ -109,7 +139,7 @@ public class JsonUtil {
         String seatsAllocated = b.getAllocatedSeatsSummary();
         String trainType = b.getTrain().getTrainType() != null ? b.getTrain().getTrainType().name() : "MAIL_EXPRESS";
 
-        return String.format(
+        return String.format(Locale.ROOT,
                 "{\"pnr\":\"%s\",\"status\":\"%s\",\"statusLabel\":\"%s\",\"isActive\":%b,\"waitingListNumber\":%d,\"quota\":\"%s\",\"isTatkal\":%b," +
                 "\"fare\":%.2f,\"refundAmount\":%.2f,\"cancellationFee\":%.2f,\"allocatedSeats\":\"%s\",\"seatCount\":%d," +
                 "\"ticketClass\":\"%s\",\"classDisplayName\":\"%s\",\"concessionSummary\":\"%s\",\"bookingTime\":\"%s\"," +
@@ -170,7 +200,7 @@ public class JsonUtil {
 
     public static String toJson(FareCalculatorService.FareBreakdown fb) {
         if (fb == null) return "null";
-        return String.format(
+        return String.format(Locale.ROOT,
                 "{\"baseFare\":%.2f,\"classMultiplier\":%.2f,\"quotaSurcharge\":%.2f," +
                 "\"concessionDiscount\":%.2f,\"cateringCharge\":%.2f,\"gstAmount\":%.2f,\"totalFare\":%.2f}",
                 fb.getBaseFare(),
@@ -185,11 +215,12 @@ public class JsonUtil {
 
     public static String toJson(CancellationPolicy.RefundResult rr) {
         if (rr == null) return "null";
-        return String.format(
-                "{\"originalFare\":%.2f,\"cancellationFee\":%.2f,\"refundAmount\":%.2f,\"refundable\":%b,\"ruleApplied\":\"%s\"}",
+        return String.format(Locale.ROOT,
+                "{\"originalFare\":%.2f,\"cancellationFee\":%.2f,\"refundAmount\":%.2f,\"refundPercent\":%.2f,\"refundable\":%b,\"ruleApplied\":\"%s\"}",
                 rr.getOriginalFare(),
                 rr.getCancellationFee(),
                 rr.getRefundAmount(),
+                rr.getRefundPercentage(),
                 rr.isRefundable(),
                 escape(rr.getRuleApplied())
         );

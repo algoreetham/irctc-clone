@@ -291,14 +291,7 @@ public class WebServer {
                         }
                     }
                     progress = Math.max(0, Math.min(100, progress));
-                    String status = schedule.getLiveRunningStatus(progress);
-                    String dataJson = String.format(
-                            "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"status\":\"%s\",\"progress\":%d}",
-                            JsonUtil.escape(schedule.getTrainNumber()),
-                            JsonUtil.escape(schedule.getTrainName()),
-                            schedule.getTotalDistanceKm(),
-                            JsonUtil.escape(status),
-                            progress);
+                    String dataJson = JsonUtil.toLiveStatusJson(schedule, progress);
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Live status", dataJson));
                 } else {
                     sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "No schedule found for " + trainNum, null));
@@ -436,13 +429,12 @@ public class WebServer {
                     String trainParam = query.get("trainNumber");
                     List<Booking> results;
                     if (statusParam != null && !statusParam.trim().isEmpty() && !"ALL".equalsIgnoreCase(statusParam.trim())) {
-                        try {
-                            BookingStatus statusFilter = BookingStatus.valueOf(statusParam.trim().toUpperCase());
-                            results = bookingService.getBookingsByStatus(statusFilter);
-                        } catch (IllegalArgumentException ex) {
+                        BookingStatus statusFilter = BookingStatus.fromString(statusParam);
+                        if (statusFilter == null) {
                             sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid booking status: " + statusParam, null));
                             return;
                         }
+                        results = bookingService.getBookingsByStatus(statusFilter);
                     } else if (trainParam != null && !trainParam.trim().isEmpty()) {
                         results = bookingService.getBookingsByTrain(trainParam);
                     } else {
