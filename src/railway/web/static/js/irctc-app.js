@@ -33,8 +33,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape') {
             document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(m => m.classList.add('hidden'));
             const dishaDialog = document.getElementById('disha-dialog');
+            const dishaTrigger = document.getElementById('disha-trigger');
             if (dishaDialog && !dishaDialog.classList.contains('hidden')) {
                 dishaDialog.classList.add('hidden');
+                if (dishaTrigger) dishaTrigger.setAttribute('aria-expanded', 'false');
             }
         }
     });
@@ -914,7 +916,18 @@ async function refreshLiveStatus(trainNumber, progress) {
         const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live?progress=${encodeURIComponent(progress)}`);
         const json = await res.json();
         if (json.success && json.data) {
-            liveBanner.innerHTML = `📡 <strong>LIVE STATUS (${json.data.progress}%):</strong> ${json.data.status}`;
+            const d = json.data;
+            const curBadge = d.currentStop
+                ? `<span class="schedule-live-stop-pill">Current: ${d.currentStop.stationCode} (${d.currentStop.stationName})</span>`
+                : '';
+            const nextBadge = d.nextStop
+                ? `<span class="schedule-live-stop-pill next">Next: ${d.nextStop.stationCode} (${d.nextStop.stationName})</span>`
+                : '';
+            liveBanner.innerHTML = `<div>📡 <strong>LIVE STATUS (${d.progress}%):</strong> ${d.status}</div>`
+                + ((curBadge || nextBadge) ? `<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">${curBadge}${nextBadge}</div>` : '');
+            if (d.currentStop && d.currentStop.stopNumber) {
+                highlightScheduleStopAtProgress(d.progress, d.currentStop.stopNumber);
+            }
         } else {
             liveBanner.textContent = json.message || 'Live status unavailable.';
         }
@@ -923,9 +936,16 @@ async function refreshLiveStatus(trainNumber, progress) {
     }
 }
 
-function highlightScheduleStopAtProgress(progress) {
+function highlightScheduleStopAtProgress(progress, stopNumber = null) {
     const rows = document.querySelectorAll('#schedule-stops-tbody tr[data-stop-idx]');
     if (!rows.length) return;
+    if (stopNumber !== null) {
+        const targetIdx = Number(stopNumber) - 1;
+        rows.forEach((row, idx) => {
+            row.classList.toggle('schedule-row-active', idx === targetIdx);
+        });
+        return;
+    }
     const pct = Math.max(0, Math.min(100, Number(progress) || 0));
     const activeIdx = Math.min(rows.length - 1, Math.round((pct / 100) * (rows.length - 1)));
     rows.forEach((row, idx) => {
@@ -1054,6 +1074,7 @@ async function lookupPnr(pnr) {
                         <div><strong>Train:</strong> ${b.train.number} - ${b.train.name}</div>
                         <div><strong>Route:</strong> ${b.train.source} ➔ ${b.train.destination}</div>
                         <div><strong>Class / Seats:</strong> ${b.classDisplayName} (${b.seatCount} seat(s))</div>
+                        <div><strong>Quota / Concession:</strong> ${b.quota || 'GENERAL'} (${b.concessionSummary || 'Standard Fare'})</div>
                         <div><strong>Berth / Coach:</strong> ${b.allocatedSeats || b.statusLabel || b.status}</div>
                         <div><strong>Total Fare:</strong> ₹${b.fare.toFixed(2)}</div>
                         <div><strong>Booked At:</strong> ${b.bookingTime}</div>
@@ -1075,9 +1096,10 @@ async function lookupPnr(pnr) {
                         </div>
                     ` : ''}
 
-                    <div style="display:flex; gap:10px; margin-top:12px;">
-                        <button class="btn-search-irctc" style="padding:8px 16px; font-size:12px;" onclick="displayErsTicket(allBookingsCache.find(x => x.pnr === '${b.pnr}') || ${JSON.stringify(b).replace(/"/g, '&quot;')})">View E-Ticket Slip</button>
-                        ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:8px 16px;" onclick="cancelBookingAction('${b.pnr}')">Cancel This Ticket</button>` : '<span style="color:#d32f2f; font-weight:700; align-self:center;">This ticket is CANCELLED</span>'}
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
+                        <button type="button" class="btn-search-irctc" style="padding:8px 16px; font-size:12px;" onclick="displayErsTicket(allBookingsCache.find(x => x.pnr === '${b.pnr}') || ${JSON.stringify(b).replace(/"/g, '&quot;')})">View E-Ticket Slip</button>
+                        <button type="button" class="btn-card-schedule" style="padding:8px 14px; font-size:12px;" onclick="copyPnrToClipboard('${b.pnr}')">📋 Copy PNR</button>
+                        ${b.status !== 'CANCELLED' ? `<button type="button" class="btn-card-rush" style="padding:8px 16px;" onclick="cancelBookingAction('${b.pnr}')">Cancel This Ticket</button>` : '<span style="color:#d32f2f; font-weight:700; align-self:center;">This ticket is CANCELLED</span>'}
                     </div>
                 </div>
             `;

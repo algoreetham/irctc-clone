@@ -2220,6 +2220,23 @@ body {
     border-color: #ffcdd2;
 }
 
+.schedule-live-stop-pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #e8f5e9;
+    color: #1b5e20;
+    border: 1px solid #a5d6a7;
+}
+
+.schedule-live-stop-pill.next {
+    background: #eef2f8;
+    color: #213d77;
+    border-color: #c5d2eb;
+}
+
 
 
 
