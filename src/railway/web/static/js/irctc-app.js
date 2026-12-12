@@ -1328,61 +1328,93 @@ async function loadBookingHistory(statusFilter = 'ALL', btn = null) {
                     rows = filteredJson.data;
                 }
             }
-
-            if (rows.length === 0) {
-                container.innerHTML = `<div style="background:#fff; padding:24px; text-align:center; color:#666; border-radius:6px;">No ${activeHistoryFilter === 'ALL' ? '' : activeHistoryFilter.replace('_', ' ').toLowerCase() + ' '}reservations found.</div>`;
-                return;
-            }
-
-            let html = `
-                <table class="ers-table" style="background:#fff;">
-                    <thead>
-                        <tr>
-                            <th>PNR</th>
-                            <th>Status</th>
-                            <th>Passenger</th>
-                            <th>Train</th>
-                            <th>Route</th>
-                            <th>Class / Seats</th>
-                            <th>Fare</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-            `;
-
-            rows.forEach(b => {
-                const isConfirmed = b.status === 'CONFIRMED';
-                const isWl = b.status === 'WAITING_LIST';
-                const statusClass = isConfirmed ? 'available' : (isWl ? 'waiting' : '');
-                const badges = `${b.passenger.isSenior ? ' 👵' : ''}${b.passenger.isDivyang ? ' ♿' : ''}`;
-                const refundNote = b.status === 'CANCELLED' && b.refundAmount > 0
-                    ? `<br><span class="history-meta-tag" style="color:#0f8a3c;">Refund: ₹${b.refundAmount.toFixed(2)}</span>`
-                    : '';
-
-                html += `
-                    <tr>
-                        <td><code>${b.pnr}</code></td>
-                        <td><span class="avail-status-pill ${statusClass}">${b.statusLabel || b.status}</span></td>
-                        <td>${b.passenger.name} (${b.passenger.age}y${badges})</td>
-                        <td>${b.train.number} - ${b.train.name}</td>
-                        <td>${b.train.source} ➔ ${b.train.destination}</td>
-                        <td>${b.classDisplayName} (${b.seatCount})<br><span class="history-meta-tag">${b.quota || 'GENERAL'} • ${b.allocatedSeats || b.statusLabel || b.status}</span></td>
-                        <td>₹${b.fare.toFixed(2)}${refundNote}</td>
-                        <td>
-                            <button class="btn-book-class" style="padding:4px 8px; font-size:11px; background:#213d77;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>
-                            ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:4px 8px; font-size:11px;" onclick="cancelBookingAction('${b.pnr}')">Cancel</button>` : ''}
-                        </td>
-                    </tr>
-                `;
-            });
-
-            html += '</tbody></table>';
-            container.innerHTML = html;
+            allBookingsFilteredCache = rows;
+            filterBookingHistoryByQuery();
         }
     } catch (err) {
         container.innerHTML = `<div style="color:#d32f2f;">Failed to load history: ${err.message}</div>`;
     }
+}
+
+let allBookingsFilteredCache = [];
+
+function filterBookingHistoryByQuery() {
+    const queryEl = document.getElementById('history-search-input');
+    const q = queryEl ? queryEl.value.trim().toLowerCase() : '';
+    const source = allBookingsFilteredCache.length || activeHistoryFilter !== 'ALL'
+        ? allBookingsFilteredCache
+        : allBookingsCache;
+    if (!q) {
+        renderBookingHistoryRows(source);
+        return;
+    }
+    const matched = source.filter(b => {
+        const pnr = (b.pnr || '').toLowerCase();
+        const name = (b.passenger?.name || '').toLowerCase();
+        const trainNum = (b.train?.number || '').toLowerCase();
+        const trainName = (b.train?.name || '').toLowerCase();
+        const quota = (b.quota || '').toLowerCase();
+        return pnr.includes(q) || name.includes(q) || trainNum.includes(q) || trainName.includes(q) || quota.includes(q);
+    });
+    renderBookingHistoryRows(matched, q);
+}
+
+function renderBookingHistoryRows(rows, queryText = '') {
+    const container = document.getElementById('history-content-area');
+    if (!container) return;
+
+    if (!rows || rows.length === 0) {
+        const filterLabel = activeHistoryFilter === 'ALL' ? '' : activeHistoryFilter.replace('_', ' ').toLowerCase() + ' ';
+        const querySuffix = queryText ? ` matching "${queryText}"` : '';
+        container.innerHTML = `<div style="background:#fff; padding:24px; text-align:center; color:#666; border-radius:6px;">No ${filterLabel}reservations found${querySuffix}.</div>`;
+        return;
+    }
+
+    let html = `
+        <table class="ers-table" style="background:#fff;">
+            <thead>
+                <tr>
+                    <th>PNR</th>
+                    <th>Status</th>
+                    <th>Passenger</th>
+                    <th>Train</th>
+                    <th>Route</th>
+                    <th>Class / Seats</th>
+                    <th>Fare</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    rows.forEach(b => {
+        const isConfirmed = b.status === 'CONFIRMED';
+        const isWl = b.status === 'WAITING_LIST';
+        const statusClass = isConfirmed ? 'available' : (isWl ? 'waiting' : '');
+        const badges = `${b.passenger.isSenior ? ' 👵' : ''}${b.passenger.isDivyang ? ' ♿' : ''}`;
+        const refundNote = b.status === 'CANCELLED' && b.refundAmount > 0
+            ? `<br><span class="history-meta-tag" style="color:#0f8a3c;">Refund: ₹${b.refundAmount.toFixed(2)}</span>`
+            : '';
+
+        html += `
+            <tr>
+                <td><code>${b.pnr}</code></td>
+                <td><span class="avail-status-pill ${statusClass}">${b.statusLabel || b.status}</span></td>
+                <td>${b.passenger.name} (${b.passenger.age}y${badges})</td>
+                <td>${b.train.number} - ${b.train.name}</td>
+                <td>${b.train.source} ➔ ${b.train.destination}</td>
+                <td>${b.classDisplayName} (${b.seatCount})<br><span class="history-meta-tag">${b.quota || 'GENERAL'} • ${b.allocatedSeats || b.statusLabel || b.status}</span></td>
+                <td>₹${b.fare.toFixed(2)}${refundNote}</td>
+                <td>
+                    <button class="btn-book-class" style="padding:4px 8px; font-size:11px; background:#213d77;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>
+                    ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:4px 8px; font-size:11px;" onclick="cancelBookingAction('${b.pnr}')">Cancel</button>` : ''}
+                </td>
+            </tr>
+        `;
+    });
+
+    html += '</tbody></table>';
+    container.innerHTML = html;
 }
 
 // -------------------------------------------------------------

@@ -2237,6 +2237,22 @@ body {
     border-color: #c5d2eb;
 }
 
+.history-search-input {
+    flex: 1 1 200px;
+    max-width: 260px;
+    padding: 6px 10px;
+    font-size: 12px;
+    border: 1px solid #c0c4cc;
+    border-radius: 4px;
+    color: #213d77;
+    background: #fff;
+}
+
+.history-search-input:focus {
+    outline: 2px solid rgba(33, 61, 119, 0.25);
+    border-color: var(--irctc-navy);
+}
+
 
 
 

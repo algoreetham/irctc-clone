@@ -128,8 +128,12 @@ function appendDishaMessage(text, sender) {
     const msgElem = document.createElement('div');
     msgElem.className = `disha-msg ${sender}`;
 
-    // Convert simple markdown (**bold**, - bullets, `code`) to HTML
-    let formatted = text
+    // Escape raw HTML first, then convert simple markdown (**bold**, - bullets, `code`) to HTML
+    const escaped = String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    let formatted = escaped
         .replace(/### (.*?)\n/g, '<h4 style="margin:4px 0; color:#213d77;">$1</h4>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
         .replace(/`(.*?)`/g, '<code style="background:#eef2f8; padding:1px 4px; border-radius:3px; color:#c7254e;">$1</code>')

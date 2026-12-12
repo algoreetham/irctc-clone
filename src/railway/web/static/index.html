@@ -356,6 +356,7 @@
                             <button type="button" class="chip-btn" onclick="loadBookingHistory('WAITING_LIST', this)">⏳ Waitlisted</button>
                             <button type="button" class="chip-btn" onclick="loadBookingHistory('CANCELLED', this)">❌ Cancelled</button>
                         </div>
+                        <input type="search" id="history-search-input" class="history-search-input" placeholder="Search PNR, passenger, train..." aria-label="Search bookings by PNR, passenger, or train" oninput="filterBookingHistoryByQuery()">
                         <div id="history-summary-bar" class="history-summary-chips" aria-live="polite"></div>
                     </div>
                     <div id="history-content-area">
