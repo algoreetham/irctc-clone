@@ -43,6 +43,16 @@ public class CancellationPolicy {
             return refundAmount > 0.0;
         }
 
+        /**
+         * Returns the refundable portion as a percentage (0.0 to 100.0) of the original fare.
+         */
+        public double getRefundPercentage() {
+            if (originalFare <= 0.0) {
+                return 0.0;
+            }
+            return Math.round((refundAmount / originalFare) * 10000.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);

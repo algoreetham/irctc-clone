@@ -222,6 +222,33 @@ public class TrainService {
         return (train != null) ? train.getAvailableSeats() : -1;
     }
 
+    /**
+     * Returns the fastest train service based on {@link TrainType#getSpeedFactor()}, or null if none registered.
+     */
+    public Train getFastestTrain() {
+        return trainList.stream()
+                .max(Comparator.comparingDouble((Train t) -> t.getTrainType().getSpeedFactor())
+                        .thenComparing(Train::getNumber))
+                .orElse(null);
+    }
+
+    /**
+     * Returns the most affordable train service by base fare, or null if none registered.
+     */
+    public Train getCheapestTrain() {
+        return trainList.stream()
+                .min(Comparator.comparingDouble(Train::getBaseFare)
+                        .thenComparing(Train::getNumber))
+                .orElse(null);
+    }
+
+    /**
+     * Returns total remaining seats summed across all registered trains.
+     */
+    public int getTotalAvailableSeatsAcrossNetwork() {
+        return trainList.stream().mapToInt(Train::getAvailableSeats).sum();
+    }
+
     private void validateRoute(String source, String destination) throws InvalidInputException {
         if (source == null || source.trim().isEmpty()) {
             throw new InvalidInputException("Source station cannot be empty or blank.");

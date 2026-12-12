@@ -417,6 +417,28 @@ public class BookingService {
     }
 
     /**
+     * Returns the count of bookings matching the given status (or total count if status is null).
+     */
+    public int getBookingCountByStatus(BookingStatus status) {
+        if (status == null) {
+            return bookingRepository.findAll().size();
+        }
+        return (int) bookingRepository.findAll().stream()
+                .filter(b -> b.getStatus() == status)
+                .count();
+    }
+
+    /**
+     * Returns total net fare collected across all bookings (gross fares minus processed refunds).
+     */
+    public double getTotalCollectedRevenue() {
+        double net = bookingRepository.findAll().stream()
+                .mapToDouble(b -> Math.max(0.0, b.getFare() - b.getRefundAmount()))
+                .sum();
+        return Math.round(net * 100.0) / 100.0;
+    }
+
+    /**
      * Estimates a transparent fare breakdown for a prospective reservation.
      */
     public FareCalculatorService.FareBreakdown estimateFare(String trainNumber, int passengerAge,
