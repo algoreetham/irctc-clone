@@ -144,6 +144,9 @@ public class FileBookingRepository implements BookingRepository {
 
     @Override
     public synchronized void save(Booking booking) {
+        if (booking == null) {
+            return;
+        }
         bookingMap.put(booking.getPnr(), booking);
         appendToFile(booking);
     }
@@ -163,8 +166,25 @@ public class FileBookingRepository implements BookingRepository {
 
     @Override
     public synchronized void update(Booking booking) {
+        if (booking == null) {
+            return;
+        }
         bookingMap.put(booking.getPnr(), booking);
         rewriteAllToFile();
+    }
+
+    /**
+     * Returns the CSV backing file path used by this repository.
+     */
+    public String getFilePath() {
+        return filePath;
+    }
+
+    /**
+     * Returns the current number of bookings tracked in memory.
+     */
+    public synchronized int getRecordCount() {
+        return bookingMap.size();
     }
 
     private void appendToFile(Booking b) {
@@ -191,12 +211,23 @@ public class FileBookingRepository implements BookingRepository {
         }
     }
 
+    private static String sanitizeCsvField(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace(",", " ")
+                .replace("\n", " ")
+                .replace("\r", " ")
+                .replace("\t", " ")
+                .trim();
+    }
+
     private String formatToCsv(Booking b) {
         boolean isSenior = b.getPassenger() instanceof SeniorPassenger;
         boolean isDivyang = b.getPassenger() instanceof DivyangPassenger;
-        String safeName = b.getPassenger().getName().replace(",", " ").replace("\n", " ").replace("\r", " ").trim();
+        String safeName = sanitizeCsvField(b.getPassenger().getName());
         String safeCard = isDivyang
-                ? ((DivyangPassenger) b.getPassenger()).getDisabilityCardNumber().replace(",", " ").replace("\n", " ").replace("\r", " ").trim()
+                ? sanitizeCsvField(((DivyangPassenger) b.getPassenger()).getDisabilityCardNumber())
                 : "";
         return String.join(",",
                 b.getPnr(),

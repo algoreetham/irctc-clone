@@ -1,7 +1,10 @@
 package railway.repository;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 import railway.model.Booking;
+import railway.model.BookingStatus;
 
 /**
  * Interface contract for persisting and retrieving bookings.
@@ -30,4 +33,31 @@ public interface BookingRepository {
      * Updates an existing booking record (e.g. on cancellation).
      */
     void update(Booking booking);
+
+    /**
+     * Counts persisted bookings matching {@code status}, or all bookings when {@code status} is null.
+     */
+    default long countByStatus(BookingStatus status) {
+        List<Booking> all = findAll();
+        if (all == null) {
+            return 0L;
+        }
+        if (status == null) {
+            return all.size();
+        }
+        return all.stream().filter(b -> b != null && b.getStatus() == status).count();
+    }
+
+    /**
+     * Returns bookings associated with the given train number (case-insensitive).
+     */
+    default List<Booking> findByTrainNumber(String trainNumber) {
+        if (trainNumber == null || trainNumber.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        String needle = trainNumber.trim();
+        return findAll().stream()
+                .filter(b -> b != null && b.getTrain() != null && needle.equalsIgnoreCase(b.getTrain().getNumber()))
+                .collect(Collectors.toList());
+    }
 }
