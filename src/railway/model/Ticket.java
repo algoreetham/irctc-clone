@@ -56,6 +56,47 @@ public abstract class Ticket {
     }
 
     /**
+     * Factory method creating the appropriate polymorphic {@link Ticket} subclass
+     * based on quota, train type, and travel class.
+     */
+    public static Ticket createTicket(String pnr, Passenger passenger, Train train,
+                                      int seatCount, TicketClass ticketClass, String quota) {
+        return createTicket(pnr, passenger, train, seatCount, ticketClass, Quota.fromString(quota));
+    }
+
+    /**
+     * Factory method creating the appropriate polymorphic {@link Ticket} subclass
+     * based on {@link Quota}, {@link TrainType}, and {@link TicketClass}.
+     */
+    public static Ticket createTicket(String pnr, Passenger passenger, Train train,
+                                      int seatCount, TicketClass ticketClass, Quota quota) {
+        if (train == null) {
+            throw new IllegalArgumentException("Train cannot be null.");
+        }
+        if (ticketClass == null) {
+            throw new IllegalArgumentException("Ticket class cannot be null.");
+        }
+        Quota effectiveQuota = (quota != null) ? quota : Quota.GENERAL;
+        if (effectiveQuota.isTatkalFamily()) {
+            return new TatkalTicket(pnr, passenger, train, seatCount, ticketClass);
+        }
+        if (train.getTrainType() == TrainType.VANDE_BHARAT) {
+            return new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
+        }
+        switch (ticketClass) {
+            case SLEEPER:
+                return new SleeperTicket(pnr, passenger, train, seatCount);
+            case AC:
+            case CHAIR_CAR:
+            case EXECUTIVE_CHAIR_CAR:
+                return new ACTicket(pnr, passenger, train, seatCount, ticketClass);
+            case GENERAL:
+            default:
+                return new GeneralTicket(pnr, passenger, train, seatCount);
+        }
+    }
+
+    /**
      * Abstract method implemented by concrete ticket subclasses to calculate total fare.
      * Demonstrates Polymorphism and Abstraction.
      */

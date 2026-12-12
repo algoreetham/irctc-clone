@@ -40,11 +40,24 @@ public enum Quota {
         return concessionAllowed;
     }
 
+    /**
+     * Returns true if this quota belongs to the Tatkal surge pricing family ({@code TATKAL} or {@code PREMIUM_TATKAL}).
+     */
+    public boolean isTatkalFamily() {
+        return this == TATKAL || this == PREMIUM_TATKAL;
+    }
+
+    /**
+     * Parses a quota from its enum name, IRCTC short code (e.g., "GN", "TQ", "SS", "HP"), or UI alias ("SR_CITIZEN").
+     */
     public static Quota fromString(String text) {
         if (text == null || text.trim().isEmpty()) {
             return GENERAL;
         }
-        String clean = text.trim().toUpperCase();
+        String clean = text.trim().toUpperCase().replace(' ', '_').replace('-', '_');
+        if ("SR_CITIZEN".equals(clean) || "SENIOR".equals(clean)) {
+            return SENIOR_CITIZEN;
+        }
         for (Quota q : values()) {
             if (q.name().equalsIgnoreCase(clean) || q.code.equalsIgnoreCase(clean)) {
                 return q;
