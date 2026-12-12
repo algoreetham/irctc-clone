@@ -23,6 +23,24 @@ public class DivyangPassenger extends Passenger {
         return disabilityCardNumber;
     }
 
+    /**
+     * Returns a privacy-masked UDID / certificate number keeping only the trailing 4 characters visible.
+     */
+    public String getMaskedDisabilityCardNumber() {
+        if (disabilityCardNumber.length() <= 4) {
+            return disabilityCardNumber;
+        }
+        int maskedLen = disabilityCardNumber.length() - 4;
+        return "*".repeat(maskedLen) + disabilityCardNumber.substring(maskedLen);
+    }
+
+    /**
+     * Returns true if the given reservation quota permits the Divyangjan statutory concession.
+     */
+    public boolean isConcessionEligibleForQuota(Quota quota) {
+        return quota == null || quota.isConcessionAllowed();
+    }
+
     @Override
     public double getFareDiscountFactor() {
         return DIVYANG_DISCOUNT_FACTOR;

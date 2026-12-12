@@ -42,7 +42,41 @@ public class Passenger {
         return 1.0;
     }
 
+    /**
+     * Returns the concession discount percentage (0.0 to 100.0) applied to this passenger's fare.
+     */
+    public double getDiscountPercent() {
+        return Math.round((1.0 - getFareDiscountFactor()) * 10000.0) / 100.0;
+    }
+
+    /**
+     * Returns true if this passenger receives a concession below full fare.
+     */
+    public boolean hasConcession() {
+        return getFareDiscountFactor() < 1.0;
+    }
+
+    /**
+     * Returns true if the passenger is under 12 years old (child age bracket).
+     */
+    public boolean isChild() {
+        return age < 12;
+    }
+
     public String getCategory() {
+        return "Adult";
+    }
+
+    /**
+     * Returns a concise age-group classification label ("Child", "Senior Citizen", or "Adult").
+     */
+    public String getAgeGroupLabel() {
+        if (isChild()) {
+            return "Child";
+        }
+        if (isSeniorEligible()) {
+            return "Senior Citizen";
+        }
         return "Adult";
     }
 
