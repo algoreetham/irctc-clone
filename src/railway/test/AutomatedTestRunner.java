@@ -99,6 +99,7 @@ public class AutomatedTestRunner {
         testCase36_ServiceQuotaGuardsStatusFilterAndTrainHelpers();
         testCase37_DishaRecommendationsSummaryAndJsonBookingFields();
         testCase38_TicketFactoryBookingStatusAndScheduleProgress();
+        testCase39_RepoFidelityPnrCounterAndServiceMetrics();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1396,6 +1397,61 @@ public class AutomatedTestRunner {
                     "Verified Ticket.createTicket, BookingStatus/Quota parsing, StationStop/Schedule progress, and Train helpers");
         } catch (Exception e) {
             assertTrue("Test 38: Ticket Factory, Status & Progress", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase39_RepoFidelityPnrCounterAndServiceMetrics() {
+        String testDb = "data/test_repo_tc39.csv";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts1 = new TrainService();
+            FileBookingRepository repo1 = new FileBookingRepository(testDb, ts1);
+            Train demo101 = ts1.getTrainByNumber("DEMO101");
+            Passenger rider = new Passenger("Nikhil", 32);
+            Ticket ptTicket = Ticket.createTicket("PNR-1500", rider, demo101, 1, TicketClass.AC, "PREMIUM_TATKAL");
+            Booking ptBooking = new Booking("PNR-1500", rider, demo101, 1, TicketClass.AC, ptTicket,
+                    ptTicket.calculateFare(), null, BookingStatus.CONFIRMED, 0, "PREMIUM_TATKAL");
+            repo1.save(ptBooking);
+
+            TrainService ts2 = new TrainService();
+            FileBookingRepository repo2 = new FileBookingRepository(testDb, ts2);
+            BookingService bs2 = new BookingService(ts2, new DemoPaymentService(), repo2);
+
+            Booking reloadedPt = repo2.findByPnr("PNR-1500");
+            boolean ptRoundTripValid = reloadedPt != null
+                    && (reloadedPt.getTicket() instanceof TatkalTicket)
+                    && "PREMIUM_TATKAL".equals(reloadedPt.getQuota());
+
+            Booking nextBooking = bs2.bookTicket("DEMO202", "Meera", 28, 1, TicketClass.GENERAL);
+            int nextPnrNum = Integer.parseInt(nextBooking.getPnr().substring(4));
+            boolean pnrCounterAdvanced = nextPnrNum > 1500;
+
+            Booking cancelled = bs2.bookTicket("DEMO202", "Karan", 30, 1, TicketClass.SLEEPER);
+            bs2.cancelBooking(cancelled.getPnr(), 72.0);
+            CancellationPolicy.RefundResult preview = CancellationPolicy.calculateRefund(nextBooking, 72.0);
+
+            double expectedNet = Math.round((ptBooking.getFare() + nextBooking.getFare()
+                    + (cancelled.getFare() - cancelled.getRefundAmount())) * 100.0) / 100.0;
+
+            boolean serviceMetricsValid = ts2.getFastestTrain() != null
+                    && "VB20607".equals(ts2.getFastestTrain().getNumber())
+                    && ts2.getCheapestTrain() != null
+                    && ts2.getCheapestTrain().getBaseFare() == 150.0
+                    && ts2.getTotalAvailableSeatsAcrossNetwork() > 0
+                    && bs2.getBookingCountByStatus(BookingStatus.CONFIRMED) == 2
+                    && bs2.getBookingCountByStatus(BookingStatus.CANCELLED) == 1
+                    && bs2.getBookingCountByStatus(null) == 3
+                    && Math.abs(bs2.getTotalCollectedRevenue() - expectedNet) < 0.01
+                    && preview.getRefundPercentage() > 0.0;
+
+            assertTrue("Test 39: Repo Fidelity, PNR & Metrics",
+                    ptRoundTripValid && pnrCounterAdvanced && serviceMetricsValid,
+                    "Verified PREMIUM_TATKAL CSV round-trip, PNR counter advance, and Train/Booking metrics");
+        } catch (Exception e) {
+            assertTrue("Test 39: Repo Fidelity, PNR & Metrics", false, "Exception: " + e.getMessage());
+        } finally {
+            new File(testDb).delete();
         }
     }
 }
