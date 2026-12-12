@@ -1,5 +1,6 @@
 package railway.service;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import railway.model.Booking;
 import railway.model.Train;
 import railway.repository.BookingRepository;
@@ -14,6 +15,7 @@ public class WaitingListWorker extends Thread {
     private final BookingService bookingService;
     private final BookingRepository bookingRepository;
     private volatile boolean running = true;
+    private final AtomicInteger promotedCount = new AtomicInteger(0);
 
     public WaitingListWorker(Object monitorLock, BookingService bookingService, BookingRepository bookingRepository) {
         super("WaitingList-AllocationWorker");
@@ -65,6 +67,7 @@ public class WaitingListWorker extends Thread {
                             train.reserveSeats(promoted.getSeatCount());
                             promoted.promoteToConfirmed();
                             bookingRepository.update(promoted);
+                            promotedCount.incrementAndGet();
                             System.out.printf("[Worker Thread Promotion] Auto-promoted PNR %s (%s) to CONFIRMED! Seats remaining on %s: %d%n",
                                     promoted.getPnr(), promoted.getPassenger().getName(),
                                     train.getNumber(), train.getAvailableSeats());
@@ -75,6 +78,20 @@ public class WaitingListWorker extends Thread {
                 }
             }
         }
+    }
+
+    /**
+     * Returns true while this background worker loop remains active.
+     */
+    public boolean isRunning() {
+        return running;
+    }
+
+    /**
+     * Returns the total number of waiting-list bookings auto-promoted by this worker.
+     */
+    public int getPromotedCount() {
+        return promotedCount.get();
     }
 
     public void shutdown() {

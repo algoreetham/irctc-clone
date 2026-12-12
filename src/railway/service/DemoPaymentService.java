@@ -6,7 +6,10 @@ package railway.service;
  * Demonstrates interface implementation and polymorphism.
  */
 public class DemoPaymentService implements PaymentService {
-    private boolean simulateFailure = false;
+    private volatile boolean simulateFailure = false;
+    private int successfulTransactions = 0;
+    private int failedTransactions = 0;
+    private double totalProcessedAmount = 0.0;
 
     public DemoPaymentService() {
     }
@@ -19,19 +22,60 @@ public class DemoPaymentService implements PaymentService {
         this.simulateFailure = simulateFailure;
     }
 
+    /**
+     * Returns true when failure simulation mode is active.
+     */
+    public boolean isSimulateFailure() {
+        return simulateFailure;
+    }
+
     @Override
-    public boolean pay(double amount) {
-        if (amount <= 0) {
+    public synchronized boolean pay(double amount) {
+        if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0) {
+            failedTransactions++;
             System.out.println("[Payment Gate] Rejected: Amount must be greater than zero.");
             return false;
         }
 
         if (simulateFailure) {
+            failedTransactions++;
             System.out.println("[Payment Gate] Simulated failure: Transaction declined by bank.");
             return false;
         }
 
+        successfulTransactions++;
+        totalProcessedAmount = Math.round((totalProcessedAmount + amount) * 100.0) / 100.0;
         System.out.printf("[Payment Gate] SUCCESS: Demo payment of ₹%.2f processed successfully.%n", amount);
         return true;
+    }
+
+    /**
+     * Returns the count of successful simulated payments processed by this instance.
+     */
+    public synchronized int getSuccessfulTransactionCount() {
+        return successfulTransactions;
+    }
+
+    /**
+     * Returns the count of rejected or failed payment attempts processed by this instance.
+     */
+    public synchronized int getFailedTransactionCount() {
+        return failedTransactions;
+    }
+
+    /**
+     * Returns the cumulative amount collected across successful demo payments.
+     */
+    public synchronized double getTotalProcessedAmount() {
+        return totalProcessedAmount;
+    }
+
+    /**
+     * Resets all payment telemetry counters back to zero.
+     */
+    public synchronized void resetMetrics() {
+        successfulTransactions = 0;
+        failedTransactions = 0;
+        totalProcessedAmount = 0.0;
     }
 }

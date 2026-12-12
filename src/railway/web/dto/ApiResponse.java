@@ -21,8 +21,22 @@ public class ApiResponse<T> {
         return new ApiResponse<>(true, message, data);
     }
 
+    /**
+     * Convenience factory for a successful response with a default {@code "OK"} message.
+     */
+    public static <T> ApiResponse<T> ok(T data) {
+        return new ApiResponse<>(true, "OK", data);
+    }
+
     public static <T> ApiResponse<T> error(String message) {
         return new ApiResponse<>(false, message, null);
+    }
+
+    /**
+     * Returns true when this response carries a non-null payload.
+     */
+    public boolean hasData() {
+        return data != null;
     }
 
     public boolean isSuccess() {
