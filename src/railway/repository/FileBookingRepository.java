@@ -12,21 +12,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import railway.model.ACTicket;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.DivyangPassenger;
-import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.SeniorPassenger;
-import railway.model.SleeperTicket;
-import railway.model.TatkalTicket;
 import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
-import railway.model.TrainType;
-import railway.model.VandeBharatTicket;
 import railway.service.TrainService;
 
 /**
@@ -136,27 +131,7 @@ public class FileBookingRepository implements BookingRepository {
                 train = new Train(trainNumber, "Historical Train", "Source", "Destination", "00:00", "00:00", 100, 200.0);
             }
 
-            Ticket ticket;
-            if ("TATKAL".equalsIgnoreCase(quota)) {
-                ticket = new TatkalTicket(pnr, passenger, train, seatCount, ticketClass);
-            } else if (train.getTrainType() == TrainType.VANDE_BHARAT) {
-                ticket = new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
-            } else {
-                switch (ticketClass) {
-                    case SLEEPER:
-                        ticket = new SleeperTicket(pnr, passenger, train, seatCount);
-                        break;
-                    case AC:
-                    case CHAIR_CAR:
-                    case EXECUTIVE_CHAIR_CAR:
-                        ticket = new ACTicket(pnr, passenger, train, seatCount, ticketClass);
-                        break;
-                    case GENERAL:
-                    default:
-                        ticket = new GeneralTicket(pnr, passenger, train, seatCount);
-                        break;
-                }
-            }
+            Ticket ticket = Ticket.createTicket(pnr, passenger, train, seatCount, ticketClass, quota);
 
             Booking booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, fare, bookingTime, status, wlNumber, quota);
             booking.setRefund(refundAmount, cancellationFee);
@@ -231,15 +206,15 @@ public class FileBookingRepository implements BookingRepository {
                 b.getTrain().getNumber(),
                 String.valueOf(b.getSeatCount()),
                 b.getTicketClass().name(),
-                String.format("%.2f", b.getFare()),
+                String.format(Locale.ROOT, "%.2f", b.getFare()),
                 b.getBookingTime().format(ISO_FORMATTER),
                 b.getStatus().name(),
                 String.valueOf(b.getWaitingListNumber()),
                 b.getQuota(),
                 String.valueOf(isDivyang),
                 safeCard,
-                String.format("%.2f", b.getRefundAmount()),
-                String.format("%.2f", b.getCancellationFee())
+                String.format(Locale.ROOT, "%.2f", b.getRefundAmount()),
+                String.format(Locale.ROOT, "%.2f", b.getCancellationFee())
         );
     }
 }

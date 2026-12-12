@@ -15,23 +15,17 @@ import railway.exception.BookingNotFoundException;
 import railway.exception.InvalidInputException;
 import railway.exception.RailwayException;
 import railway.exception.SeatUnavailableException;
-import railway.model.ACTicket;
 import railway.model.AllocatedSeat;
 import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.DivyangPassenger;
-import railway.model.GeneralTicket;
 import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.SeniorPassenger;
-import railway.model.SleeperTicket;
-import railway.model.TatkalTicket;
 import railway.model.Ticket;
 import railway.model.TicketClass;
 import railway.model.Train;
-import railway.model.TrainType;
-import railway.model.VandeBharatTicket;
 import railway.repository.BookingRepository;
 
 /**
@@ -79,6 +73,14 @@ public class BookingService {
 
     private synchronized void syncWaitingListsFromRepository() {
         for (Booking b : bookingRepository.findAll()) {
+            String pnr = b.getPnr();
+            if (pnr != null && pnr.startsWith("PNR-")) {
+                try {
+                    int num = Integer.parseInt(pnr.substring(4).trim());
+                    PNR_COUNTER.updateAndGet(cur -> Math.max(cur, num));
+                } catch (NumberFormatException ignored) {
+                }
+            }
             if (b.isWaitingList() && b.getTrain() != null) {
                 Queue<Booking> queue = trainWaitingQueues.computeIfAbsent(
                         normalizeTrainNumber(b.getTrain().getNumber()), k -> new LinkedList<>()
@@ -184,27 +186,7 @@ public class BookingService {
         String pnr = generatePnr();
 
         // Polymorphic ticket creation (CO-1 / CO-2)
-        Ticket ticket;
-        if (isTatkal) {
-            ticket = new TatkalTicket(pnr, passenger, train, seatCount, ticketClass);
-        } else if (train.getTrainType() == TrainType.VANDE_BHARAT) {
-            ticket = new VandeBharatTicket(pnr, passenger, train, seatCount, ticketClass);
-        } else {
-            switch (ticketClass) {
-                case SLEEPER:
-                    ticket = new SleeperTicket(pnr, passenger, train, seatCount);
-                    break;
-                case AC:
-                case CHAIR_CAR:
-                case EXECUTIVE_CHAIR_CAR:
-                    ticket = new ACTicket(pnr, passenger, train, seatCount, ticketClass);
-                    break;
-                case GENERAL:
-                default:
-                    ticket = new GeneralTicket(pnr, passenger, train, seatCount);
-                    break;
-            }
-        }
+        Ticket ticket = Ticket.createTicket(pnr, passenger, train, seatCount, ticketClass, parsedQuota);
 
         double totalFare = ticket.calculateFare();
 
