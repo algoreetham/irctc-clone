@@ -48,6 +48,40 @@ public enum Quota {
     }
 
     /**
+     * Returns the fare multiplier applied under this quota (e.g. 1.0 for General, 1.30 for Tatkal).
+     */
+    public double getSurgeMultiplier() {
+        return 1.0 + surgeFactor;
+    }
+
+    /**
+     * Checks whether the given passenger satisfies the eligibility criteria for this quota.
+     */
+    public boolean isPassengerEligible(Passenger passenger) {
+        if (passenger == null) {
+            return false;
+        }
+        if (this == SENIOR_CITIZEN) {
+            return passenger.isSeniorEligible();
+        }
+        if (this == DIVYANGJAN) {
+            return passenger instanceof DivyangPassenger;
+        }
+        return true;
+    }
+
+    /**
+     * Returns a compact badge label summarizing the quota short code and pricing or berth rule.
+     */
+    public String getBadgeLabel() {
+        if (surgeFactor > 0.0) {
+            int surgePct = (int) Math.round(surgeFactor * 100.0);
+            return code + " · +" + surgePct + "% Surge";
+        }
+        return code + " · " + displayName;
+    }
+
+    /**
      * Parses a quota from its enum name, IRCTC short code (e.g., "GN", "TQ", "SS", "HP"), or UI alias ("SR_CITIZEN").
      */
     public static Quota fromString(String text) {

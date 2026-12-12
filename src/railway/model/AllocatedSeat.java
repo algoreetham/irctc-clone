@@ -45,6 +45,61 @@ public class AllocatedSeat {
                 || berthType == BerthType.WINDOW;
     }
 
+    /**
+     * Returns true if this allocation is a side berth ({@code SL} or {@code SU}).
+     */
+    public boolean isSideBerth() {
+        return berthType == BerthType.SIDE_LOWER || berthType == BerthType.SIDE_UPPER;
+    }
+
+    /**
+     * Returns true if this allocation is an upper-level berth ({@code UB} or {@code SU}).
+     */
+    public boolean isUpperBerth() {
+        return berthType == BerthType.UPPER || berthType == BerthType.SIDE_UPPER;
+    }
+
+    /**
+     * Parses a formatted allocation string such as {@code "B1-12 (LB)"} or {@code "B1-12"}
+     * into an {@link AllocatedSeat}, returning {@code null} for blank or malformed inputs.
+     */
+    public static AllocatedSeat parse(String formatted) {
+        if (formatted == null || formatted.trim().isEmpty()) {
+            return null;
+        }
+        String clean = formatted.trim();
+        BerthType parsedBerth = BerthType.LOWER;
+        int parenIdx = clean.indexOf('(');
+        if (parenIdx >= 0) {
+            int closeIdx = clean.indexOf(')', parenIdx + 1);
+            if (closeIdx > parenIdx + 1) {
+                BerthType bt = BerthType.fromString(clean.substring(parenIdx + 1, closeIdx));
+                if (bt != null) {
+                    parsedBerth = bt;
+                }
+            }
+            clean = clean.substring(0, parenIdx).trim();
+        }
+        int dashIdx = clean.lastIndexOf('-');
+        if (dashIdx <= 0 || dashIdx >= clean.length() - 1) {
+            return null;
+        }
+        String coachPart = clean.substring(0, dashIdx).trim();
+        String seatPart = clean.substring(dashIdx + 1).trim();
+        if (coachPart.isEmpty()) {
+            return null;
+        }
+        try {
+            int seatNo = Integer.parseInt(seatPart);
+            if (seatNo <= 0) {
+                return null;
+            }
+            return new AllocatedSeat(coachPart, seatNo, parsedBerth);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
