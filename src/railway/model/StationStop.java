@@ -98,6 +98,20 @@ public class StationStop {
     }
 
     /**
+     * Returns true if the train has a scheduled halt duration (&gt; 0 minutes) at this stop.
+     */
+    public boolean hasHalt() {
+        return haltMinutes > 0;
+    }
+
+    /**
+     * Returns true if this stop occurs on Day 2 or later of the journey.
+     */
+    public boolean isOvernightStop() {
+        return dayNumber > 1;
+    }
+
+    /**
      * Returns a compact station label formatted as {@code [CODE] Station Name}.
      */
     public String getFormattedLabel() {

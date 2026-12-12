@@ -119,6 +119,35 @@ public class TrainSchedule {
     }
 
     /**
+     * Returns true if the schedule includes a stop matching the given station code or name.
+     */
+    public synchronized boolean hasStop(String query) {
+        return findStopByCode(query) != null || findStopByName(query) != null;
+    }
+
+    /**
+     * Returns the {@link StationStop} corresponding to the given simulated journey progress percentage (0-100),
+     * or null if the schedule has no stops.
+     */
+    public synchronized StationStop getStopAtProgress(int progressPercent) {
+        if (stops.isEmpty()) {
+            return null;
+        }
+        int clamped = Math.max(0, Math.min(100, progressPercent));
+        if (stops.size() == 1 || clamped <= 0) {
+            return stops.get(0);
+        }
+        if (clamped >= 100) {
+            return stops.get(stops.size() - 1);
+        }
+        int index = (int) Math.round((clamped / 100.0) * (stops.size() - 1));
+        if (index >= stops.size() - 1) {
+            index = stops.size() - 2;
+        }
+        return stops.get(Math.max(0, index));
+    }
+
+    /**
      * Simulates live running status based on simulated journey progression.
      */
     public synchronized String getLiveRunningStatus(int simulatedProgressPercent) {

@@ -125,6 +125,20 @@ public class Train {
     }
 
     /**
+     * Returns the number of currently reserved seats on this train.
+     */
+    public synchronized int getBookedSeats() {
+        return Math.max(0, totalSeats - availableSeats);
+    }
+
+    /**
+     * Returns a formatted origin-to-destination route summary string.
+     */
+    public String getRouteSummary() {
+        return source + " -> " + destination;
+    }
+
+    /**
      * Returns true when all seats on the train are currently reserved.
      */
     public synchronized boolean isFull() {
