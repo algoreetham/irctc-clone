@@ -68,7 +68,7 @@ public class JsonUtil {
 
     public static String toJson(StationStop stop) {
         if (stop == null) return "null";
-        return String.format(
+        return String.format(Locale.ROOT,
                 "{\"stopNumber\":%d,\"stationCode\":\"%s\",\"stationName\":\"%s\",\"arrivalTime\":\"%s\"," +
                 "\"departureTime\":\"%s\",\"haltMinutes\":%d,\"distanceKm\":%d,\"dayNumber\":%d}",
                 stop.getStopNumber(),
@@ -82,22 +82,52 @@ public class JsonUtil {
         );
     }
 
+    /**
+     * Serializes a list of station stops into a JSON array, skipping null entries.
+     */
+    public static String toStationStopsJson(List<StationStop> stops) {
+        if (stops == null || stops.isEmpty()) {
+            return "[]";
+        }
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (StationStop stop : stops) {
+            if (stop == null) continue;
+            if (!first) sb.append(",");
+            sb.append(toJson(stop));
+            first = false;
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
+    /**
+     * Serializes a list of plain strings into a JSON array, escaping each element safely.
+     */
+    public static String stringsToJson(List<String> items) {
+        if (items == null || items.isEmpty()) {
+            return "[]";
+        }
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (String item : items) {
+            if (item == null) continue;
+            if (!first) sb.append(",");
+            sb.append("\"").append(escape(item)).append("\"");
+            first = false;
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
     public static String toJson(TrainSchedule s) {
         if (s == null) return "null";
-        StringBuilder stopsJson = new StringBuilder("[");
-        List<StationStop> stops = s.getStops();
-        for (int i = 0; i < stops.size(); i++) {
-            stopsJson.append(toJson(stops.get(i)));
-            if (i < stops.size() - 1) stopsJson.append(",");
-        }
-        stopsJson.append("]");
-
         return String.format(Locale.ROOT,
                 "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stops\":%s}",
                 escape(s.getTrainNumber()),
                 escape(s.getTrainName()),
                 s.getTotalDistanceKm(),
-                stopsJson
+                toStationStopsJson(s.getStops())
         );
     }
 
@@ -107,22 +137,15 @@ public class JsonUtil {
     public static String toLiveStatusJson(TrainSchedule s, int progress) {
         if (s == null) return "null";
         int clamped = Math.max(0, Math.min(100, progress));
-        List<StationStop> stops = s.getStops();
         StationStop currentStop = s.getStopAtProgress(clamped);
-        StationStop nextStop = null;
-        if (currentStop != null && !stops.isEmpty()) {
-            int idx = stops.indexOf(currentStop);
-            if (idx >= 0 && idx + 1 < stops.size() && clamped < 100) {
-                nextStop = stops.get(idx + 1);
-            }
-        }
+        StationStop nextStop = s.getNextStopAfter(clamped);
         return String.format(Locale.ROOT,
                 "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stopCount\":%d," +
                 "\"status\":\"%s\",\"progress\":%d,\"currentStop\":%s,\"nextStop\":%s}",
                 escape(s.getTrainNumber()),
                 escape(s.getTrainName()),
                 s.getTotalDistanceKm(),
-                stops.size(),
+                s.getStopCount(),
                 escape(s.getLiveRunningStatus(clamped)),
                 clamped,
                 toJson(currentStop),
@@ -239,6 +262,21 @@ public class JsonUtil {
             return m.group(1).trim();
         }
         return null;
+    }
+
+    /**
+     * Extracts a 64-bit integer field from a flat or nested JSON payload, returning {@code defaultValue} if absent or invalid.
+     */
+    public static long extractJsonLong(String json, String key, long defaultValue) {
+        if (json == null || key == null) return defaultValue;
+        String pattern = "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*(-?[0-9]+)";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(json);
+        if (m.find()) {
+            try {
+                return Long.parseLong(m.group(1).trim());
+            } catch (NumberFormatException ignored) {}
+        }
+        return defaultValue;
     }
 
     public static int extractJsonInt(String json, String key, int defaultValue) {

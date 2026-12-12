@@ -121,25 +121,42 @@ public class TrainApiController {
             return ResponseEntity.status(404).body(ApiResponse.error("No schedule found for " + number));
         }
         int clamped = Math.max(0, Math.min(100, progress));
-        List<StationStop> stops = schedule.getStops();
         StationStop currentStop = schedule.getStopAtProgress(clamped);
-        StationStop nextStop = null;
-        if (currentStop != null && !stops.isEmpty()) {
-            int idx = stops.indexOf(currentStop);
-            if (idx >= 0 && idx + 1 < stops.size() && clamped < 100) {
-                nextStop = stops.get(idx + 1);
-            }
-        }
+        StationStop nextStop = schedule.getNextStopAfter(clamped);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("trainNumber", schedule.getTrainNumber());
         payload.put("trainName", schedule.getTrainName());
         payload.put("totalDistanceKm", schedule.getTotalDistanceKm());
-        payload.put("stopCount", stops.size());
+        payload.put("stopCount", schedule.getStopCount());
         payload.put("status", schedule.getLiveRunningStatus(clamped));
         payload.put("progress", clamped);
         payload.put("currentStop", currentStop);
         payload.put("nextStop", nextStop);
         return ResponseEntity.ok(ApiResponse.ok("Live status", payload));
+    }
+
+    @GetMapping("/{number}/segment")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getScheduleSegment(
+            @PathVariable String number,
+            @RequestParam String from,
+            @RequestParam String to) {
+        TrainSchedule schedule = trainService.getTrainSchedule(number);
+        if (schedule == null) {
+            return ResponseEntity.status(404).body(ApiResponse.error("No schedule found for " + number));
+        }
+        int distanceKm = schedule.getDistanceBetween(from, to);
+        List<StationStop> segmentStops = schedule.getStopsBetween(from, to);
+        if (distanceKm < 0 || segmentStops.isEmpty()) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Invalid or reversed station segment: " + from + " -> " + to));
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("trainNumber", schedule.getTrainNumber());
+        payload.put("from", segmentStops.get(0).getStationCode());
+        payload.put("to", segmentStops.get(segmentStops.size() - 1).getStationCode());
+        payload.put("distanceKm", distanceKm);
+        payload.put("stopCount", segmentStops.size());
+        payload.put("stops", segmentStops);
+        return ResponseEntity.ok(ApiResponse.ok("Schedule segment", payload));
     }
 
     @GetMapping("/{number}/waiting-list")
