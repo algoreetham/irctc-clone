@@ -234,21 +234,27 @@ def search_stations(conn: sqlite3.Connection, query: str, limit: int = 15):
     else:
         q = query.strip().lower()
         qu = q.upper()
-        rows = conn.execute(
-            """
-            SELECT *,
-              CASE
-                WHEN UPPER(code) = ? OR LOWER(city) = ? OR LOWER(name) = ? THEN 0
-                WHEN LOWER(code) LIKE ? OR LOWER(city) LIKE ? OR LOWER(name) LIKE ? THEN 1
-                ELSE 2
-              END AS rank_tier
-            FROM stations
-            WHERE LOWER(code) LIKE ? OR LOWER(city) LIKE ? OR LOWER(name) LIKE ? OR LOWER(state) LIKE ?
-            ORDER BY rank_tier ASC, is_major DESC, halt_count DESC
-            LIMIT ?
-            """,
-            (qu, q, q, f"{q}%", f"{q}%", f"{q}%", f"%{q}%", f"%{q}%", f"%{q}%", f"%{q}%", max_lim),
-        ).fetchall()
+        if q in ("goa", "panaji", "panjim"):
+            rows = conn.execute(
+                "SELECT * FROM stations WHERE code IN ('MAO','VSG','KRMI','THVM') ORDER BY halt_count DESC LIMIT ?",
+                (max_lim,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT *,
+                  CASE
+                    WHEN UPPER(code) = ? OR LOWER(city) = ? OR LOWER(name) = ? THEN 0
+                    WHEN LOWER(code) LIKE ? OR LOWER(city) LIKE ? OR LOWER(name) LIKE ? THEN 1
+                    ELSE 2
+                  END AS rank_tier
+                FROM stations
+                WHERE LOWER(code) LIKE ? OR LOWER(city) LIKE ? OR LOWER(name) LIKE ? OR LOWER(state) LIKE ?
+                ORDER BY rank_tier ASC, is_major DESC, halt_count DESC
+                LIMIT ?
+                """,
+                (qu, q, q, f"{q}%", f"{q}%", f"{q}%", f"%{q}%", f"%{q}%", f"%{q}%", f"%{q}%", max_lim),
+            ).fetchall()
     return [
         {
             "code": r["code"],
@@ -774,12 +780,16 @@ def build_vacation_plan(conn: sqlite3.Connection, src_q: str, dst_q: str, days=3
     tier = (budget or "COMFORT").strip().upper()
     s_st = search_stations(conn, src_q, 1)
     d_st = search_stations(conn, dst_q, 1)
+    dst_q_lower = (dst_q or "").strip().lower()
+    if dst_q_lower in ("goa", "panaji", "panjim"):
+        dst_city, dst_state, dst_lat, dst_lng, dst_code = "Goa", "Goa", 15.2729, 73.9571, "MAO"
+    else:
+        dst_city = d_st[0]["city"] or d_st[0]["name"] if d_st else normalize_city(dst_q)
+        dst_state = d_st[0]["state"] if d_st else "India"
+        dst_lat = d_st[0]["lat"] if d_st else 12.9716
+        dst_lng = d_st[0]["lng"] if d_st else 77.5946
+        dst_code = d_st[0]["code"] if d_st else ""
     src_city = s_st[0]["city"] or s_st[0]["name"] if s_st else normalize_city(src_q)
-    dst_city = d_st[0]["city"] or d_st[0]["name"] if d_st else normalize_city(dst_q)
-    dst_state = d_st[0]["state"] if d_st else "India"
-    dst_lat = d_st[0]["lat"] if d_st else 12.9716
-    dst_lng = d_st[0]["lng"] if d_st else 77.5946
-    dst_code = d_st[0]["code"] if d_st else ""
 
     direct = search_direct_trains(conn, src_q, dst_q, date_str, False)
     interchanges = search_interchange_trains(conn, src_q, dst_q, date_str, False, 45, 480, 3) if not direct else []
