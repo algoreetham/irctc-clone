@@ -121,6 +121,16 @@ public class BookingService {
     public Booking bookTicket(String trainNumber, String passengerName, int passengerAge,
                               int seatCount, TicketClass ticketClass, String quota,
                               String disabilityCardNumber) throws RailwayException {
+        return bookTicket(trainNumber, passengerName, passengerAge, seatCount, ticketClass, quota, disabilityCardNumber, null);
+    }
+
+    /**
+     * Books a ticket with specific Quota, optional UDID card, and optional preferred seat map selections
+     * (e.g. "B1-3 (UB),B1-4 (LB)" chosen from the interactive seat picker).
+     */
+    public Booking bookTicket(String trainNumber, String passengerName, int passengerAge,
+                              int seatCount, TicketClass ticketClass, String quota,
+                              String disabilityCardNumber, String preferredSeatsCsv) throws RailwayException {
         if (trainNumber == null || trainNumber.trim().isEmpty()) {
             throw new InvalidInputException("Train number cannot be blank.");
         }
@@ -202,7 +212,7 @@ public class BookingService {
             train.reserveSeats(seatCount);
             booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, totalFare,
                     LocalDateTime.now(), BookingStatus.CONFIRMED, 0, effectiveQuota);
-            booking.setAllocatedSeats(allocateSeats(train, passenger, ticketClass, seatCount));
+            booking.setAllocatedSeats(resolveOrAllocateSeats(train, passenger, ticketClass, seatCount, preferredSeatsCsv));
         } else {
             // Enqueue onto Waiting List Queue (CO-4, FIFO Queue)
             booking = new Booking(pnr, passenger, train, seatCount, ticketClass, ticket, totalFare,
@@ -487,7 +497,10 @@ public class BookingService {
         List<AllocatedSeat> list = new ArrayList<>();
         String coachPrefix;
         switch (ticketClass) {
+            case FIRST_AC: coachPrefix = "H"; break;
+            case SECOND_AC: coachPrefix = "A"; break;
             case AC: coachPrefix = "B"; break;
+            case THIRD_ECONOMY: coachPrefix = "M"; break;
             case CHAIR_CAR: coachPrefix = "C"; break;
             case EXECUTIVE_CHAIR_CAR: coachPrefix = "E"; break;
             case SLEEPER: coachPrefix = "S"; break;
@@ -526,5 +539,46 @@ public class BookingService {
             list.add(new AllocatedSeat(coach, seatNum, berth));
         }
         return list;
+    }
+
+    /**
+     * Resolves caller-picked movie-style seats (e.g. "B1-3 (UB), B1-4 (LB)") first, falling back to
+     * automatic berth allocation if empty or partial.
+     */
+    private List<AllocatedSeat> resolveOrAllocateSeats(Train train, Passenger passenger, TicketClass ticketClass,
+                                                       int seatCount, String preferredSeatsCsv) {
+        List<AllocatedSeat> chosen = new ArrayList<>();
+        if (preferredSeatsCsv != null && !preferredSeatsCsv.trim().isEmpty()) {
+            for (String rawToken : preferredSeatsCsv.split(",")) {
+                if (chosen.size() >= seatCount) break;
+                String token = rawToken.trim();
+                if (token.isEmpty()) continue;
+                try {
+                    String mainPart = token;
+                    BerthType berth = BerthType.WINDOW;
+                    int parenIdx = token.indexOf('(');
+                    if (parenIdx > 0 && token.endsWith(")")) {
+                        String code = token.substring(parenIdx + 1, token.length() - 1).trim();
+                        BerthType parsedBerth = BerthType.fromString(code);
+                        if (parsedBerth != null) berth = parsedBerth;
+                        mainPart = token.substring(0, parenIdx).trim();
+                    }
+                    int dashIdx = mainPart.indexOf('-');
+                    if (dashIdx > 0 && dashIdx < mainPart.length() - 1) {
+                        String coach = mainPart.substring(0, dashIdx).trim().toUpperCase();
+                        int seatNum = Integer.parseInt(mainPart.substring(dashIdx + 1).replaceAll("[^0-9]", ""));
+                        if (!coach.isEmpty() && seatNum > 0) {
+                            chosen.add(new AllocatedSeat(coach, seatNum, berth));
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        if (chosen.size() < seatCount) {
+            List<AllocatedSeat> auto = allocateSeats(train, passenger, ticketClass, seatCount - chosen.size());
+            chosen.addAll(auto);
+        }
+        return chosen;
     }
 }

@@ -1,0 +1,87 @@
+package railway.model;
+
+/**
+ * Metadata for an Indian Railways station or transport hub loaded from open-source DataMeet datasets.
+ */
+public class StationInfo {
+    private final String code;
+    private final String name;
+    private final String city;
+    private final String state;
+    private final String zone;
+    private final String address;
+    private final double lat;
+    private final double lng;
+    private final int haltCount;
+    private final boolean major;
+
+    public StationInfo(String code, String name, String city, String state, String zone,
+                       String address, double lat, double lng, int haltCount, boolean major) {
+        this.code = code != null ? code.trim().toUpperCase() : "";
+        this.name = name != null ? name.trim() : "";
+        this.city = city != null ? city.trim() : "";
+        this.state = state != null ? state.trim() : "";
+        this.zone = zone != null ? zone.trim() : "";
+        this.address = address != null ? address.trim() : "";
+        this.lat = lat;
+        this.lng = lng;
+        this.haltCount = haltCount;
+        this.major = major;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public String getZone() {
+        return zone;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public double getLat() {
+        return lat;
+    }
+
+    public double getLng() {
+        return lng;
+    }
+
+    public int getHaltCount() {
+        return haltCount;
+    }
+
+    public boolean isMajor() {
+        return major;
+    }
+
+    /**
+     * Computes great-circle Haversine distance in km to another station.
+     */
+    public double distanceKmTo(StationInfo other) {
+        if (other == null || this.lat == 0.0 || this.lng == 0.0 || other.lat == 0.0 || other.lng == 0.0) {
+            return -1.0;
+        }
+        double r = 6371.0;
+        double dLat = Math.toRadians(other.lat - this.lat);
+        double dLng = Math.toRadians(other.lng - this.lng);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(this.lat)) * Math.cos(Math.toRadians(other.lat))
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 2 * r * Math.asin(Math.min(1.0, Math.sqrt(a)));
+    }
+}

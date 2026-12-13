@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IRCTC LHB 3D Coach Studio — GLB Model Preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-night: #0b111c;
+            --cream: #E9D9CA;
+            --slate: #4D6080;
+            --orange: #F4721E;
+            --glass: rgba(18, 25, 39, 0.72);
+            --border: rgba(233, 217, 202, 0.16);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-night); color: var(--cream); font-family: 'Inter', sans-serif; }
+        #studio-canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+        #studio-canvas:active { cursor: grabbing; }
+
+        .hud-top {
+            position: fixed; top: 16px; left: 20px; right: 20px; z-index: 20;
+            display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+            padding: 12px 18px; border-radius: 16px;
+            background: var(--glass); backdrop-filter: blur(18px); border: 1px solid var(--border);
+        }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-badge {
+            width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+            background: linear-gradient(135deg, var(--orange), #d9570c); color: #fff; font-weight: 800;
+        }
+        .brand h1 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
+        .brand p { font-size: 0.72rem; color: #9fb0c7; font-family: 'JetBrains Mono', monospace; }
+
+        .class-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+        .pill-btn {
+            border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--cream);
+            padding: 7px 13px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .pill-btn:hover { background: rgba(244, 114, 30, 0.16); border-color: rgba(244, 114, 30, 0.5); }
+        .pill-btn.active { background: var(--orange); border-color: var(--orange); color: #fff; box-shadow: 0 4px 16px rgba(244,114,30,0.35); }
+
+        .hud-actions { display: flex; gap: 8px; align-items: center; }
+        .cam-btn {
+            border: 1px solid var(--border); background: rgba(77, 96, 128, 0.28); color: var(--cream);
+            padding: 6px 11px; border-radius: 9px; font-size: 0.74rem; font-weight: 600; cursor: pointer;
+            text-decoration: none;
+        }
+        .cam-btn.active { border-color: var(--cream); background: rgba(233, 217, 202, 0.16); }
+
+        .hud-bottom {
+            position: fixed; bottom: 16px; left: 20px; right: 20px; z-index: 20;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+            padding: 10px 18px; border-radius: 14px;
+            background: var(--glass); backdrop-filter: blur(18px); border: 1px solid var(--border);
+            font-size: 0.78rem;
+        }
+        .spec-mono { font-family: 'JetBrains Mono', monospace; color: #cbd5e1; font-size: 0.74rem; }
+        .loading-tag {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            padding: 14px 22px; border-radius: 12px; background: var(--glass); border: 1px solid var(--border);
+            font-weight: 600; z-index: 30;
+        }
+        .hidden { display: none !important; }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <header class="hud-top">
+        <div class="brand">
+            <div class="brand-badge">3D</div>
+            <div>
+                <h1>LHB Coach Interior • Sculpted GLB Studio</h1>
+                <p id="model-subtitle">Loading PBR .glb mesh...</p>
+            </div>
+        </div>
+        <div class="class-pills" id="class-switcher">
+            <button class="pill-btn active" data-cls="1A">1A First AC</button>
+            <button class="pill-btn" data-cls="2A">2A Second AC</button>
+            <button class="pill-btn" data-cls="3A">3A AC 3-Tier</button>
+            <button class="pill-btn" data-cls="SL">SL Sleeper</button>
+            <button class="pill-btn" data-cls="CC">CC Chair Car</button>
+            <button class="pill-btn" data-cls="GS">GS Unreserved</button>
+        </div>
+        <div class="hud-actions">
+            <button class="cam-btn active" data-cam="inside">Inside Bay</button>
+            <button class="cam-btn" data-cam="aisle">Corridor View</button>
+            <button class="cam-btn" data-cam="cutaway">3/4 Cutaway</button>
+            <a class="cam-btn" id="dl-glb-link" href="/assets/models/lhb_1a.glb" download>Download .GLB</a>
+            <a class="cam-btn" href="/">← Portal</a>
+        </div>
+    </header>
+
+    <div id="loading-overlay" class="loading-tag">Loading high-detail LHB .glb interior...</div>
+    <canvas id="studio-canvas"></canvas>
+
+    <footer class="hud-bottom">
+        <div id="feature-caption">1A Private Coupe • Teak sliding pocket door, vanity mirror, pleated silk curtains, terracotta diamond moquette & warm LED coves</div>
+        <div class="spec-mono" id="mesh-stats">Format: glTF 2.0 (.glb) • PBR MetalRoughness • ACES Filmic</div>
+    </footer>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+        const META = {
+            '1A': { file: '/assets/models/lhb_1a.glb?v=4', desc: '1A Private Coupe • Flush wall-backrest berths, teak pocket door, vanity mirror, pleated silk curtains, reading lamps, LED cove', camInside: [0.34, 1.34, 0.72], targetInside: [-0.82, 0.96, -0.45] },
+            '2A': { file: '/assets/models/lhb_2a.glb?v=4', desc: '2A Second AC • 2-tier sapphire berths + backrests, side-partition stub & split SL, pleated curtains, socket panel & AC glass', camInside: [0.54, 1.36, 0.76], targetInside: [-0.58, 0.96, -0.45] },
+            '3A': { file: '/assets/models/lhb_3a.glb?v=4', desc: '3A AC 3-Tier • True 2.24m bays, padded backrests against partitions, support straps, chrome ladder, socket panel, LED cove', camInside: [0.54, 1.38, 0.76], targetInside: [-0.58, 1.00, -0.45] },
+            'SL': { file: '/assets/models/lhb_sl.glb?v=4', desc: 'SL Sleeper • 3-tier navy berths flush with partition walls, open 4-bar windows, caged ceiling fans, socket box & bottle cages', camInside: [0.54, 1.38, 0.76], targetInside: [-0.58, 1.00, -0.45] },
+            'CC': { file: '/assets/models/lhb_cc.glb?v=4', desc: 'CC Executive Chair Car • Reclined Vande Bharat / Shatabdi seats, white headrest covers, seatback trays & overhead bins', camInside: [0.02, 1.40, 1.05], targetInside: [0.0, 0.94, -0.85] },
+            'GS': { file: '/assets/models/lhb_gs.glb?v=4', desc: 'GS General Unreserved • ZERO sleeper beds! Facing 3+2 upright benches, overhead tubular luggage racks, grab straps & 4-bar windows', camInside: [0.18, 1.42, 0.88], targetInside: [-0.12, 0.98, -0.65] }
+        };
+
+        const canvas = document.getElementById('studio-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b121e);
+        scene.fog = new THREE.Fog(0x0b121e, 9, 26);
+
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+        const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.08, 60);
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+
+        // Warm interior architectural lights + exterior daylight rim
+        const amb = new THREE.AmbientLight(0xfff1e0, 0.55);
+        scene.add(amb);
+
+        const interiorSpot = new THREE.PointLight(0xffe7c2, 2.4, 9.0, 1.4);
+        interiorSpot.position.set(0.0, 2.42, 0.15);
+        interiorSpot.castShadow = true;
+        scene.add(interiorSpot);
+
+        const sunFill = new THREE.DirectionalLight(0xdbeafe, 1.4);
+        sunFill.position.set(-4.5, 2.6, 1.2);
+        scene.add(sunFill);
+
+        // Moving exterior horizon backdrop outside windows
+        const skyGeo = new THREE.PlaneGeometry(36, 10);
+        const skyMat = new THREE.MeshBasicMaterial({ color: 0x6296c8, side: THREE.DoubleSide });
+        [-3.4, 3.4].forEach(sx => {
+            const p = new THREE.Mesh(skyGeo, skyMat);
+            p.rotation.y = Math.PI / 2;
+            p.position.set(sx, 1.8, -3.0);
+            scene.add(p);
+        });
+        const masts = [];
+        const mastGeo = new THREE.BoxGeometry(0.14, 4.2, 0.14);
+        const mastMat = new THREE.MeshStandardMaterial({ color: 0x3b4d66, roughness: 0.7 });
+        for (let i = 0; i < 8; i++) {
+            const m = new THREE.Mesh(mastGeo, mastMat);
+            m.position.set(-2.6, 1.8, 8 - i * 4.0);
+            scene.add(m);
+            masts.push(m);
+        }
+
+        const loader = new GLTFLoader();
+        const coachGroup = new THREE.Group();
+        scene.add(coachGroup);
+
+        let spinNodes = [];
+        let activeClass = '1A';
+        let activeCamMode = 'inside';
+
+        function applyCamPreset(mode) {
+            activeCamMode = mode;
+            const cfg = META[activeClass];
+            if (mode === 'inside') {
+                camera.position.set(...cfg.camInside);
+                controls.target.set(...cfg.targetInside);
+            } else if (mode === 'aisle') {
+                const corridorX = activeClass === 'CC' ? 0.0 : (activeClass === 'GS' ? 0.20 : 0.56);
+                camera.position.set(corridorX, 1.48, 1.02);
+                controls.target.set(corridorX * 0.3, 1.15, -5.2);
+            } else {
+                camera.position.set(2.9, 2.2, 2.7);
+                controls.target.set(-0.3, 1.15, -1.2);
+            }
+            controls.update();
+        }
+
+        function loadClassModel(cls) {
+            activeClass = cls;
+            const cfg = META[cls];
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            document.getElementById('feature-caption').textContent = cfg.desc;
+            document.getElementById('dl-glb-link').href = cfg.file;
+            document.getElementById('model-subtitle').textContent = `${cfg.file} (4 joined bays = 9.0m carriage)`;
+
+            loader.load(cfg.file, (gltf) => {
+                while (coachGroup.children.length) coachGroup.remove(coachGroup.children[0]);
+                spinNodes = [];
+
+                let meshCount = 0;
+                let vertCount = 0;
+                gltf.scene.traverse((obj) => {
+                    if (obj.isMesh) {
+                        obj.castShadow = true;
+                        obj.receiveShadow = true;
+                        meshCount++;
+                        if (obj.geometry && obj.geometry.attributes.position) {
+                            vertCount += obj.geometry.attributes.position.count;
+                        }
+                    }
+                });
+
+                // Tile 4 seamless bays (2.24m each) along Z for continuous train corridor perspective!
+                for (let b = 0; b < 4; b++) {
+                    const bayClone = gltf.scene.clone(true);
+                    bayClone.position.set(0, 0, -b * 2.24);
+                    bayClone.traverse((o) => {
+                        if (o.name === 'CeilingFan_Spin') spinNodes.push(o);
+                    });
+                    coachGroup.add(bayClone);
+                }
+
+                // Adjust exterior sky warmth by AC vs Open window
+                const isAc = (cls === '1A' || cls === '2A' || cls === '3A' || cls === 'CC');
+                skyMat.color.setHex(isAc ? 0x3b6896 : 0x7ab4e6);
+                amb.intensity = isAc ? 0.60 : 0.88;
+                interiorSpot.color.setHex(cls === '1A' ? 0xffdfb3 : 0xfff1dc);
+
+                document.getElementById('mesh-stats').textContent =
+                    `Format: glTF 2.0 (.glb) • ${meshCount} sculpted meshes/bay • ${(vertCount * 4).toLocaleString()} vertices (4 bays)`;
+                document.getElementById('loading-overlay').classList.add('hidden');
+                applyCamPreset(activeCamMode);
+            });
+        }
+
+        document.querySelectorAll('#class-switcher .pill-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#class-switcher .pill-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                loadClassModel(btn.dataset.cls);
+            });
+        });
+
+        document.querySelectorAll('.hud-actions .cam-btn[data-cam]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.hud-actions .cam-btn[data-cam]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                applyCamPreset(btn.dataset.cam);
+            });
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            spinNodes.forEach(n => { n.rotation.y += 0.14; });
+            masts.forEach(m => {
+                m.position.z += 0.18;
+                if (m.position.z > 10) m.position.z -= 32;
+            });
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        const urlCls = new URLSearchParams(window.location.search).get('class');
+        if (urlCls && META[urlCls.toUpperCase()]) {
+            activeClass = urlCls.toUpperCase();
+            document.querySelectorAll('#class-switcher .pill-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.cls === activeClass);
+            });
+        }
+        loadClassModel(activeClass);
+        animate();
+    </script>
+</body>
+</html>

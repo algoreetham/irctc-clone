@@ -34,8 +34,12 @@ import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.DemoPaymentService;
 import railway.service.FareCalculatorService;
+import railway.service.MultiModalService;
+import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
+import railway.service.VacationPlannerService;
 import railway.service.WaitingListWorker;
+import railway.web.handler.MultiModalHttpHandlers;
 import railway.web.util.JsonUtil;
 
 /**
@@ -56,17 +60,30 @@ public class WebServer {
     private final WaitingListWorker waitingListWorker;
     private final AiSwarmManager swarmManager;
     private final DishaChatbotService dishaService;
+    private final NetworkCatalogService catalogService;
+    private final MultiModalService multiModalService;
+    private final VacationPlannerService vacationService;
+    private final MultiModalHttpHandlers multiModalHandlers;
     private HttpServer server;
 
     public WebServer(TrainService trainService, BookingService bookingService, DemoPaymentService paymentService, BookingRepository repo) {
         this.trainService = trainService;
         this.bookingService = bookingService;
         this.paymentService = paymentService;
+        String dbUrl = "jdbc:sqlite:data/railway.db";
+        this.catalogService = (trainService.getCatalogService() != null)
+                ? trainService.getCatalogService()
+                : new NetworkCatalogService(dbUrl, trainService);
+        this.trainService.setCatalogService(this.catalogService);
+        this.multiModalService = new MultiModalService(dbUrl, this.catalogService);
+        this.vacationService = new VacationPlannerService(dbUrl, this.catalogService, this.multiModalService);
+        this.multiModalHandlers = new MultiModalHttpHandlers(this.catalogService, this.multiModalService, this.vacationService);
         // Multithreaded background worker (CO-3, PrO-8, PrO-9)
         this.waitingListWorker = new WaitingListWorker(bookingService.getAllocationLock(), bookingService, repo);
         // Local AI Swarm & Ask DISHA local chatbot
         this.swarmManager = new AiSwarmManager(trainService, bookingService);
         this.dishaService = new DishaChatbotService(trainService, bookingService, this.swarmManager);
+        this.dishaService.setMultiModalServices(this.catalogService, this.multiModalService, this.vacationService);
     }
 
     public static void main(String[] args) throws IOException {
@@ -75,6 +92,7 @@ public class WebServer {
 
         // Seed additional authentic IRCTC trains & schedules for the web portal
         seedWebPortalTrainsAndSchedules(trainService);
+        trainService.setCatalogService(new NetworkCatalogService("jdbc:sqlite:data/railway.db", trainService));
 
         // Demonstrates JDBC persistence (CO-5, PrO-13)
         BookingRepository repository;
@@ -106,6 +124,13 @@ public class WebServer {
         server.createContext("/api/trains", new TrainsHandler());
         server.createContext("/api/bookings", new BookingsHandler());
         server.createContext("/api/ai", new AiHandler());
+        server.createContext("/api/stations", multiModalHandlers.stationsHandler());
+        server.createContext("/api/flights", multiModalHandlers.flightsHandler());
+        server.createContext("/api/buses", multiModalHandlers.busesHandler());
+        server.createContext("/api/metro", multiModalHandlers.metroHandler());
+        server.createContext("/api/cab", multiModalHandlers.cabHandler());
+        server.createContext("/api/vacation", multiModalHandlers.vacationHandler());
+        server.createContext("/api/multimodal", multiModalHandlers.multiModalHandler());
 
         // Static Web UI Context
         server.createContext("/", new StaticFileHandler());
@@ -201,7 +226,11 @@ public class WebServer {
             String path = exchange.getRequestURI().getPath();
             Map<String, String> query = parseQueryParams(exchange.getRequestURI().getQuery());
 
-            if (path.equals("/api/trains/search")) {
+            if (path.equals("/api/trains/network-search")) {
+                multiModalHandlers.handleNetworkTrainSearch(exchange, query);
+            } else if (path.contains("/coaches")) {
+                multiModalHandlers.handleTrainCoaches(exchange, path, query);
+            } else if (path.equals("/api/trains/search")) {
                 String source = query.get("source");
                 String destination = query.get("destination");
                 try {
@@ -396,6 +425,7 @@ public class WebServer {
                     String ticketClassStr = JsonUtil.extractJsonString(body, "ticketClass");
                     String quota = JsonUtil.extractJsonString(body, "quota");
                     String disabilityCard = JsonUtil.extractJsonString(body, "disabilityCard");
+                    String preferredSeats = JsonUtil.extractJsonString(body, "preferredSeats");
                     boolean simulateFailure = JsonUtil.extractJsonBool(body, "simulateFailure", false);
 
                     TicketClass ticketClass = TicketClass.GENERAL;
@@ -412,7 +442,7 @@ public class WebServer {
 
                     try {
                         Booking booking = bookingService.bookTicket(
-                                trainNumber, passengerName, passengerAge, seatCount, ticketClass, quota, disabilityCard);
+                                trainNumber, passengerName, passengerAge, seatCount, ticketClass, quota, disabilityCard, preferredSeats);
                         String msg = booking.isWaitingList()
                                 ? ("Booking registered on WAITING LIST (Rank: " + booking.getStatusLabel() + ")")
                                 : (booking.isTatkal() ? "⚡ Tatkal booking confirmed!" : "Booking confirmed!");
@@ -598,10 +628,18 @@ public class WebServer {
             String contentType = "text/html; charset=UTF-8";
             if (path.endsWith(".css")) {
                 contentType = "text/css; charset=UTF-8";
-            } else if (path.endsWith(".js")) {
+            } else if (path.endsWith(".js") || path.endsWith(".mjs")) {
                 contentType = "application/javascript; charset=UTF-8";
+            } else if (path.endsWith(".glb")) {
+                contentType = "model/gltf-binary";
+            } else if (path.endsWith(".gltf")) {
+                contentType = "model/gltf+json; charset=UTF-8";
+            } else if (path.endsWith(".json")) {
+                contentType = "application/json; charset=UTF-8";
             } else if (path.endsWith(".png")) {
                 contentType = "image/png";
+            } else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) {
+                contentType = "image/jpeg";
             } else if (path.endsWith(".svg")) {
                 contentType = "image/svg+xml";
             }

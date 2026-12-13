@@ -21,8 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initPnrForm();
     initSwarmControls();
     initWebAudio();
-    init3dRailwayDiorama();
-    initTatkalWarpCanvas();
+    initScrollEffects();
 
     // Initial load
     loadInitialTrains();
@@ -84,12 +83,33 @@ function initTabs() {
     });
 }
 
+const AI_DEMO_TABS = new Set(['ai-swarm-tab', 'availability-tab', 'wl-tab', 'pnr-tab', 'history-tab', 'oop-tab']);
+
+function openAiLabSection(subTab = 'ai-swarm-tab') {
+    switchTab(subTab);
+}
+
 function switchTab(tabId) {
     document.querySelectorAll('.nav-item-btn').forEach(b => {
         b.classList.remove('active');
         if (b.hasAttribute('data-tab')) b.setAttribute('aria-selected', 'false');
     });
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+
+    const isAiTab = AI_DEMO_TABS.has(tabId);
+    const aiLabNav = document.getElementById('ai-lab-nav');
+    const aiPill = document.getElementById('ai-live-trigger-btn');
+    const dishaTrigger = document.getElementById('disha-trigger');
+    const dishaDialog = document.getElementById('disha-dialog');
+
+    if (aiLabNav) aiLabNav.classList.toggle('hidden', !isAiTab);
+    if (aiPill) aiPill.classList.toggle('active-ai', isAiTab);
+    if (dishaTrigger) dishaTrigger.classList.toggle('hidden', !isAiTab);
+    if (!isAiTab && dishaDialog) dishaDialog.classList.add('hidden');
+
+    document.querySelectorAll('.ai-lab-subtabs .chip-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-ai-tab') === tabId);
+    });
 
     const activeNav = document.querySelector(`.nav-item-btn[data-tab="${tabId}"]`);
     const activePanel = document.getElementById(tabId);
@@ -99,14 +119,24 @@ function switchTab(tabId) {
         activeNav.setAttribute('aria-selected', 'true');
     }
     if (activePanel) activePanel.classList.add('active');
+    if (tabId === 'search-tab') {
+        showSearchSlide();
+    } else if (typeof showModeSlide === 'function') {
+        if (tabId === 'buses-tab') showModeSlide('buses', 'search');
+        else if (tabId === 'flights-tab') showModeSlide('flights', 'search');
+        else if (tabId === 'metro-tab') showModeSlide('metro', 'search');
+        else if (tabId === 'cabs-tab') showModeSlide('cabs', 'search');
+        else if (tabId === 'vacation-tab') showModeSlide('vacation', 'search');
+    }
 
-    // Trigger tab-specific loaders
+    // Trigger tab-specific loaders (only AI Demo & ledger tabs auto-load)
     if (tabId === 'availability-tab') {
         loadAvailabilityGrid();
     } else if (tabId === 'wl-tab') {
         loadWaitingListTab();
     } else if (tabId === 'history-tab') {
         loadBookingHistory();
+        if (typeof loadMultiModalHistoryUi === 'function') loadMultiModalHistoryUi();
     }
 }
 
@@ -186,9 +216,9 @@ async function searchTrainsByStation(presetQuery) {
             countBadge.textContent = `${trains.length} Train(s) Found`;
             if (trains.length === 0) {
                 resultsContainer.innerHTML = `
-                    <div style="background:#fff; border:1px solid #dcdfe6; border-radius:6px; padding:28px; text-align:center;">
-                        <h4 style="color:#213d77; margin-bottom:6px;">No scheduled halts matched "${query}"</h4>
-                        <p style="color:#666; font-size:13px;">Try codes like <strong>KPD</strong>, <strong>MYA</strong>, <strong>BWT</strong>, or <strong>BZA</strong>.</p>
+                    <div class="glass-card" style="text-align:center;">
+                        <h4 style="color:#fff; margin-bottom:6px;">No scheduled halts matched "${query}"</h4>
+                        <p style="color:var(--text-muted); font-size:13px;">Try codes like <strong>KPD</strong>, <strong>MYA</strong>, <strong>BWT</strong>, or <strong>BZA</strong>.</p>
                     </div>`;
                 return;
             }
@@ -202,13 +232,31 @@ async function searchTrainsByStation(presetQuery) {
     }
 }
 
+function showSearchSlide() {
+    const searchSlide = document.getElementById('trains-search-slide');
+    const resultsSlide = document.getElementById('trains-results-slide');
+    if (searchSlide) searchSlide.classList.remove('hidden');
+    if (resultsSlide) resultsSlide.classList.add('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showResultsSlide() {
+    const searchSlide = document.getElementById('trains-search-slide');
+    const resultsSlide = document.getElementById('trains-results-slide');
+    if (searchSlide) searchSlide.classList.add('hidden');
+    if (resultsSlide) {
+        resultsSlide.classList.remove('hidden');
+        resultsSlide.querySelectorAll('.reveal-on-scroll').forEach(el => el.classList.add('is-visible'));
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 async function loadInitialTrains() {
     try {
         const res = await fetch('/api/trains');
         const json = await res.json();
         if (json.success && json.data) {
             allDemoTrains = json.data;
-            searchTrains('Bengaluru', 'Chennai', 'ALL');
         }
     } catch (err) {
         showToast('Error loading trains from server: ' + err.message, 'error');
@@ -216,6 +264,10 @@ async function loadInitialTrains() {
 }
 
 async function searchTrains(source, dest, preferredClass = 'ALL') {
+    showResultsSlide();
+    if (typeof searchNetworkTrains === 'function') {
+        return searchNetworkTrains(source, dest, preferredClass, 'ALL');
+    }
     const resultsContainer = document.getElementById('train-results');
     const countBadge = document.getElementById('results-count');
     const heading = document.getElementById('results-heading');
@@ -239,7 +291,7 @@ async function searchTrains(source, dest, preferredClass = 'ALL') {
             if (trains.length === 0) {
                 resultsContainer.innerHTML = `
                     <div style="background:#fff; border:1px solid #dcdfe6; border-radius:6px; padding:32px; text-align:center;">
-                        <h4 style="color:#213d77; margin-bottom:8px;">No direct trains found between ${source} and ${dest}</h4>
+                        <h4 style="color:#E9D9CA; margin-bottom:8px;">No direct trains found between ${source} and ${dest}</h4>
                         <p style="color:#666; font-size:13px;">Try popular routes: <strong>Bengaluru ➔ Chennai</strong>, <strong>Bengaluru ➔ Mysuru</strong>, or <strong>Chennai ➔ Hyderabad</strong>.</p>
                         <button class="btn-search-irctc" style="margin:16px auto 0 auto; padding:8px 16px; font-size:13px;" onclick="setStation('source','Bengaluru'); setStation('dest','Chennai'); searchTrains('Bengaluru','Chennai');">Load Bengaluru ➔ Chennai Trains</button>
                     </div>`;
@@ -262,10 +314,16 @@ async function filterTrainsByType(trainType, btn) {
     document.querySelectorAll('.train-type-filter-bar .chip-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
 
+    const src = document.getElementById('source-input')?.value.trim() || 'Bengaluru';
+    const dst = document.getElementById('dest-input')?.value.trim() || 'Chennai';
+    const prefClass = document.getElementById('class-filter')?.value || 'ALL';
+    if (typeof searchNetworkTrains === 'function') {
+        searchNetworkTrains(src, dst, prefClass, trainType || 'ALL');
+        return;
+    }
+
     if (trainType === 'ALL') {
-        const src = document.getElementById('source-input')?.value.trim() || 'Bengaluru';
-        const dst = document.getElementById('dest-input')?.value.trim() || 'Chennai';
-        searchTrains(src, dst, document.getElementById('class-filter')?.value || 'ALL');
+        searchTrains(src, dst, prefClass);
         return;
     }
 
@@ -422,9 +480,9 @@ function createIrctcTrainCard(train) {
             ${classCardsHtml}
 
             <div class="card-actions-row">
+                <button type="button" class="btn-book-class" onclick="openBookingModal('${train.number}', '${defaultClass}')">Book Now ↗</button>
+                <button type="button" class="btn-card-schedule" title="Select Specific Seats like Movie Booking" onclick="openCoachLayoutModal('${train.number}')">🎟️ Select Seats</button>
                 <button type="button" class="btn-card-schedule" title="View Train Route & Live Status" onclick="openScheduleModal('${train.number}')">🗺️ Route &amp; Live</button>
-                <button type="button" class="btn-book-class" onclick="openBookingModal('${train.number}', '${defaultClass}')">Book Now</button>
-                <button type="button" class="btn-card-rush" title="Simulate AI Passenger Tatkal Bookings" onclick="triggerTatkalRushOnTrain('${train.number}')">⚡ Tatkal Rush</button>
             </div>
         </div>
     `;
@@ -475,10 +533,8 @@ async function triggerTatkalRushOnTrain(trainNumber) {
     const halfSeats = Math.ceil(available / 2);
     const botCount = Math.max(16, halfSeats);
 
-    // Audio SFX & 3D Visual Effects
+    // Audio SFX
     playAudioTone('tatkalRush');
-    launch3dTatkalWarp(trainNumber, botCount);
-    boost3dTrainSpeed();
 
     showToast(`⚡ 10:00 AM Tatkal Rush: Dispatched ${botCount} AI passengers on Tatkal Quota (50% capacity, min >15)!`, 'info');
 
@@ -501,7 +557,6 @@ async function triggerTatkalRushOnTrain(trainNumber) {
             const rapidPoll = setInterval(() => {
                 pollAiFeedOnce();
                 refreshActiveTrainAvailability();
-                refresh3dCoachIfOpen(trainNumber);
                 rapidTicks++;
                 if (rapidTicks >= 6) clearInterval(rapidPoll);
             }, 500);
@@ -741,6 +796,8 @@ function initBookingForm() {
         const disabilityCard = document.getElementById('book-udid-card') ? document.getElementById('book-udid-card').value.trim() : '';
         const simulateFailure = document.getElementById('book-fail-payment').checked;
 
+        const preferredSeats = document.getElementById('book-preferred-seats') ? document.getElementById('book-preferred-seats').value.trim() : '';
+
         const payload = {
             trainNumber,
             passengerName,
@@ -749,6 +806,7 @@ function initBookingForm() {
             ticketClass,
             quota,
             disabilityCard: quota === 'DIVYANGJAN' ? disabilityCard : '',
+            preferredSeats,
             simulateFailure
         };
 
@@ -782,7 +840,20 @@ function initBookingForm() {
     });
 }
 
-function openBookingModal(trainNumber, ticketClass = 'GENERAL') {
+function openSeatPickerFromBookingModal() {
+    const trainNumber = document.getElementById('book-train-number')?.value;
+    const ticketClass = document.getElementById('book-ticket-class')?.value || 'GENERAL';
+    const classMap = {
+        FIRST_AC: '1A', SECOND_AC: '2A', AC: '3A', THIRD_ECONOMY: '3E',
+        SLEEPER: 'SL', CHAIR_CAR: 'CC', EXECUTIVE_CHAIR_CAR: 'EC', GENERAL: '2S'
+    };
+    closeModal('booking-modal');
+    if (trainNumber && typeof openCoachLayoutModal === 'function') {
+        openCoachLayoutModal(trainNumber, classMap[ticketClass] || '3A');
+    }
+}
+
+function openBookingModal(trainNumber, ticketClass = 'GENERAL', preselectedSeatsCsv = '') {
     const modal = document.getElementById('booking-modal');
     if (!modal) return;
 
@@ -793,13 +864,26 @@ function openBookingModal(trainNumber, ticketClass = 'GENERAL') {
     const titleEl = document.getElementById('modal-train-info');
     if (titleEl && train) {
         titleEl.textContent = `${train.number} - ${train.name} (${train.source} ➔ ${train.destination})`;
+    } else if (titleEl) {
+        titleEl.textContent = `Train ${trainNumber}`;
     }
 
     document.getElementById('book-train-number').value = trainNumber;
     document.getElementById('book-ticket-class').value = ticketClass;
     document.getElementById('book-passenger-name').value = '';
     document.getElementById('book-passenger-age').value = '';
-    document.getElementById('book-seat-count').value = '1';
+
+    const seatsList = (preselectedSeatsCsv || '').split(',').map(s => s.trim()).filter(Boolean);
+    document.getElementById('book-seat-count').value = seatsList.length > 0 ? String(seatsList.length) : '1';
+    const prefInput = document.getElementById('book-preferred-seats');
+    const prefLabel = document.getElementById('book-selected-seats-label');
+    if (prefInput) prefInput.value = seatsList.join(', ');
+    if (prefLabel) {
+        prefLabel.textContent = seatsList.length > 0
+            ? `${seatsList.length} Seat(s): ${seatsList.join(', ')}`
+            : 'Auto-assign best available berths (or tap Pick Seats)';
+    }
+
     const udidInput = document.getElementById('book-udid-card');
     if (udidInput) udidInput.value = '';
     document.getElementById('book-fail-payment').checked = false;
@@ -1056,11 +1140,11 @@ async function lookupPnr(pnr) {
             const isWl = b.status === 'WAITING_LIST';
 
             resultBox.innerHTML = `
-                <div style="background:#fff; border:1px solid #dcdfe6; border-radius:6px; padding:20px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding-bottom:12px; margin-bottom:12px;">
+                <div class="glass-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px; margin-bottom:12px;">
                         <div>
-                            <span style="font-size:12px; color:#888;">PNR NUMBER</span>
-                            <h3 style="color:#213d77; font-family:'JetBrains Mono',monospace;">${b.pnr}</h3>
+                            <span class="card-kicker">PNR NUMBER</span>
+                            <h3 style="color:#E9D9CA; font-family:'JetBrains Mono',monospace;">${b.pnr}</h3>
                         </div>
                         <div>
                             <span class="avail-status-pill ${isConfirmed ? 'available' : (isWl ? 'waiting' : '')}" style="font-size:13px;">
@@ -1078,28 +1162,28 @@ async function lookupPnr(pnr) {
                         <div><strong>Berth / Coach:</strong> ${b.allocatedSeats || b.statusLabel || b.status}</div>
                         <div><strong>Total Fare:</strong> ₹${b.fare.toFixed(2)}</div>
                         <div><strong>Booked At:</strong> ${b.bookingTime}</div>
-                        ${b.status === 'CANCELLED' ? `<div><strong>Refund Credited:</strong> <span style="color:#0f8a3c; font-weight:700;">₹${(b.refundAmount || 0).toFixed(2)}</span> (Fee: ₹${(b.cancellationFee || 0).toFixed(2)})</div>` : ''}
+                        ${b.status === 'CANCELLED' ? `<div><strong>Refund Credited:</strong> <span style="color:#34d399; font-weight:700;">₹${(b.refundAmount || 0).toFixed(2)}</span> (Fee: ₹${(b.cancellationFee || 0).toFixed(2)})</div>` : ''}
                     </div>
 
                     ${b.status !== 'CANCELLED' ? `
                         <div class="pnr-refund-box">
                             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                                <label for="pnr-cancel-hours" style="font-size:12px; font-weight:700; color:#213d77;">💸 Cancellation Window:</label>
-                                <select id="pnr-cancel-hours" onchange="loadPnrRefundPreview('${b.pnr}')" style="padding:4px 8px; border-radius:4px; border:1px solid #c0c4cc; font-size:12px;">
+                                <label for="pnr-cancel-hours" style="font-size:12px; font-weight:700; color:#E9D9CA;">💸 Cancellation Window:</label>
+                                <select id="pnr-cancel-hours" onchange="loadPnrRefundPreview('${b.pnr}')" style="width:auto; padding:5px 10px; font-size:12px;">
                                     <option value="72">&gt; 48 hrs before departure</option>
                                     <option value="24">12–48 hrs before departure (25%)</option>
                                     <option value="8">4–12 hrs before departure (50%)</option>
                                     <option value="2">&lt; 4 hrs / Chart Prepared (0%)</option>
                                 </select>
                             </div>
-                            <div id="pnr-refund-preview" style="font-size:12px; color:#333;">Calculating refund estimate...</div>
+                            <div id="pnr-refund-preview" style="font-size:12px; color:var(--text-muted);">Calculating refund estimate...</div>
                         </div>
                     ` : ''}
 
                     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
-                        <button type="button" class="btn-search-irctc" style="padding:8px 16px; font-size:12px;" onclick="displayErsTicket(allBookingsCache.find(x => x.pnr === '${b.pnr}') || ${JSON.stringify(b).replace(/"/g, '&quot;')})">View E-Ticket Slip</button>
-                        <button type="button" class="btn-card-schedule" style="padding:8px 14px; font-size:12px;" onclick="copyPnrToClipboard('${b.pnr}')">📋 Copy PNR</button>
-                        ${b.status !== 'CANCELLED' ? `<button type="button" class="btn-card-rush" style="padding:8px 16px;" onclick="cancelBookingAction('${b.pnr}')">Cancel This Ticket</button>` : '<span style="color:#d32f2f; font-weight:700; align-self:center;">This ticket is CANCELLED</span>'}
+                        <button type="button" class="btn-book-class" onclick="displayErsTicket(allBookingsCache.find(x => x.pnr === '${b.pnr}') || ${JSON.stringify(b).replace(/"/g, '&quot;')})">View E-Ticket Slip</button>
+                        <button type="button" class="btn-card-schedule" onclick="copyPnrToClipboard('${b.pnr}')">📋 Copy PNR</button>
+                        ${b.status !== 'CANCELLED' ? `<button type="button" class="btn-card-rush" onclick="cancelBookingAction('${b.pnr}')">Cancel This Ticket</button>` : '<span style="color:#f87171; font-weight:700; align-self:center;">This ticket is CANCELLED</span>'}
                     </div>
                 </div>
             `;
@@ -1107,7 +1191,7 @@ async function lookupPnr(pnr) {
                 loadPnrRefundPreview(b.pnr);
             }
         } else {
-            resultBox.innerHTML = `<div style="background:#ffebee; color:#c62828; padding:16px; border-radius:4px;">${json.message || 'No record found for this PNR.'}</div>`;
+            resultBox.innerHTML = `<div class="glass-alert amber">${json.message || 'No record found for this PNR.'}</div>`;
         }
     } catch (err) {
         resultBox.innerHTML = `<div style="background:#ffebee; color:#c62828; padding:16px; border-radius:4px;">Error querying PNR: ${err.message}</div>`;
@@ -1177,13 +1261,12 @@ async function loadWaitingListTab() {
                 const wlList = wlJson.data || [];
 
                 html += `
-                    <div class="card">
-                        <div class="card-header-irctc">
-                            <h2>${t.number} - ${t.name} (${t.source} ➔ ${t.destination})</h2>
-                            <span style="font-size:12px; font-weight:700;">Waiting List: ${wlList.length} passenger(s)</span>
+                    <div class="glass-card">
+                        <div class="glass-card-head">
+                            <h3>${t.number} - ${t.name} (${t.source} ➔ ${t.destination})</h3>
+                            <span class="glass-badge">Waiting List: ${wlList.length}</span>
                         </div>
-                        <div class="card-body">
-                            ${wlList.length === 0 ? '<p style="color:#78909c; font-size:13px;">No passengers currently in Waiting List queue for this train.</p>' : `
+                        ${wlList.length === 0 ? '<p style="color:var(--text-muted); font-size:13px;">No passengers currently in Waiting List queue for this train.</p>' : `
                                 <table class="ers-table">
                                     <thead>
                                         <tr>
@@ -1211,7 +1294,6 @@ async function loadWaitingListTab() {
                                     </tbody>
                                 </table>
                             `}
-                        </div>
                     </div>
                 `;
             }
@@ -1239,7 +1321,7 @@ async function loadAvailabilityGrid() {
         if (json.success && json.data) {
             allDemoTrains = json.data;
             let html = `
-                <table class="ers-table" style="background:#fff;">
+                <table class="ers-table">
                     <thead>
                         <tr>
                             <th>Train No & Name</th>
@@ -1366,12 +1448,12 @@ function renderBookingHistoryRows(rows, queryText = '') {
     if (!rows || rows.length === 0) {
         const filterLabel = activeHistoryFilter === 'ALL' ? '' : activeHistoryFilter.replace('_', ' ').toLowerCase() + ' ';
         const querySuffix = queryText ? ` matching "${queryText}"` : '';
-        container.innerHTML = `<div style="background:#fff; padding:24px; text-align:center; color:#666; border-radius:6px;">No ${filterLabel}reservations found${querySuffix}.</div>`;
+        container.innerHTML = `<div class="glass-empty-box">No ${filterLabel}reservations found${querySuffix}.</div>`;
         return;
     }
 
     let html = `
-        <table class="ers-table" style="background:#fff;">
+        <table class="ers-table">
             <thead>
                 <tr>
                     <th>PNR</th>
@@ -1406,8 +1488,8 @@ function renderBookingHistoryRows(rows, queryText = '') {
                 <td>${b.classDisplayName} (${b.seatCount})<br><span class="history-meta-tag">${b.quota || 'GENERAL'} • ${b.allocatedSeats || b.statusLabel || b.status}</span></td>
                 <td>₹${b.fare.toFixed(2)}${refundNote}</td>
                 <td>
-                    <button class="btn-book-class" style="padding:4px 8px; font-size:11px; background:#213d77;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>
-                    ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:4px 8px; font-size:11px;" onclick="cancelBookingAction('${b.pnr}')">Cancel</button>` : ''}
+                    <button class="btn-card-schedule" style="padding:5px 10px; font-size:11px;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>
+                    ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:5px 10px; font-size:11px;" onclick="cancelBookingAction('${b.pnr}')">Cancel</button>` : ''}
                 </td>
             </tr>
         `;
@@ -1425,17 +1507,17 @@ function showToast(message, type = 'info') {
     if (!toast) {
         toast = document.createElement('div');
         toast.id = 'irctc-toast';
-        toast.className = 'irctc-toast';
+        toast.style.cssText = 'position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:1100; padding:11px 20px; border-radius:999px; color:#fff; font-size:13px; font-weight:600; backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.2); box-shadow:0 12px 32px rgba(0,0,0,0.45); display:none;';
         document.body.appendChild(toast);
     }
 
     toast.textContent = message;
     if (type === 'error') {
-        toast.style.background = '#d32f2f';
+        toast.style.background = 'rgba(185, 28, 28, 0.9)';
     } else if (type === 'success') {
-        toast.style.background = '#1b5e20';
+        toast.style.background = 'rgba(5, 150, 105, 0.9)';
     } else {
-        toast.style.background = '#213d77';
+        toast.style.background = 'rgba(77, 96, 128, 0.94)';
     }
 
     toast.style.display = 'block';
@@ -1483,13 +1565,9 @@ function toggleAudio() {
 function updateAudioBtn() {
     const btn = document.getElementById('audio-toggle-btn');
     if (btn) {
-        if (isAudioMuted) {
-            btn.textContent = '🔇 Audio OFF';
-            btn.classList.add('muted');
-        } else {
-            btn.textContent = '🔊 Audio ON';
-            btn.classList.remove('muted');
-        }
+        btn.textContent = isAudioMuted ? '🔇' : '🔊';
+        btn.classList.toggle('muted', isAudioMuted);
+        btn.title = isAudioMuted ? 'Audio Muted (Click to enable)' : 'Audio ON (Click to mute)';
     }
 }
 
@@ -1584,808 +1662,38 @@ function playAudioTone(type) {
 }
 
 // =========================================================================
-// 2. 3D RAILWAY DIORAMA ENGINE (THREE.JS WITH PROCEDURAL CANVAS FALLBACK)
+// 2. GLASS HEADER & SUBTLE SCROLL EFFECTS
 // =========================================================================
-let threeScene, threeCamera, threeRenderer, threeTrainGroup;
-let threeSleepers = [];
-let threeMasts = [];
-let dioramaSpeed = 0.8;
-let targetDioramaSpeed = 0.8;
-let dioramaLightingMode = 'day';
-let dioramaSunLight, dioramaAmbLight, dioramaHeadlight;
-let camRadius = 34;
-let camTheta = 0.85; // azimuth
-let camPhi = 0.45;   // elevation
-let isDioramaDragging = false;
-let dioramaPointerX = 0, dioramaPointerY = 0;
+function initScrollEffects() {
+    const header = document.querySelector('.glass-header');
+    const arc = document.querySelector('.glass-horizon-arc');
 
-function init3dRailwayDiorama() {
-    const container = document.getElementById('rail-3d-viewport');
-    const canvas = document.getElementById('railway-3d-canvas');
-    if (!container || !canvas) return;
+    const updateHeaderOnScroll = () => {
+        const y = window.scrollY || window.pageYOffset || 0;
+        if (header) {
+            header.classList.toggle('scrolled', y > 24);
+        }
+        if (arc) {
+            arc.style.transform = `translateX(-50%) translateY(${Math.min(y * 0.14, 90)}px)`;
+        }
+    };
 
-    if (window.THREE) {
-        initThreeJsRailway(container, canvas);
+    window.addEventListener('scroll', updateHeaderOnScroll, { passive: true });
+    updateHeaderOnScroll();
+
+    const revealTargets = document.querySelectorAll('.reveal-on-scroll');
+    if ('IntersectionObserver' in window && revealTargets.length) {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+
+        revealTargets.forEach((el) => observer.observe(el));
     } else {
-        initCanvasRailwayFallback(canvas);
+        revealTargets.forEach((el) => el.classList.add('is-visible'));
     }
 }
-
-function initThreeJsRailway(container, canvas) {
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 250;
-
-    threeScene = new THREE.Scene();
-    threeScene.background = new THREE.Color(0x132240);
-
-    threeCamera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
-    updateCameraOrbit();
-
-    threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-    threeRenderer.setSize(width, height);
-    threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-    // Lighting
-    dioramaAmbLight = new THREE.AmbientLight(0xdce7f9, 0.8);
-    threeScene.add(dioramaAmbLight);
-
-    dioramaSunLight = new THREE.DirectionalLight(0xffffff, 1.2);
-    dioramaSunLight.position.set(30, 45, 20);
-    threeScene.add(dioramaSunLight);
-
-    dioramaHeadlight = new THREE.SpotLight(0xfff2a8, 2.5, 60, Math.PI / 5, 0.4);
-    dioramaHeadlight.position.set(0, 4, 12);
-    dioramaHeadlight.target.position.set(0, 0, 45);
-    threeScene.add(dioramaHeadlight);
-    threeScene.add(dioramaHeadlight.target);
-
-    // Ground Ballast (Gravel)
-    const groundGeo = new THREE.PlaneGeometry(160, 200);
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x1a2639, roughness: 0.9, metalness: 0.1 });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.6;
-    threeScene.add(ground);
-
-    // Parallel Metallic Rails
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e2, metalness: 0.9, roughness: 0.2 });
-    [-2.2, 2.2].forEach(x => {
-        const railGeo = new THREE.BoxGeometry(0.35, 0.45, 180);
-        const rail = new THREE.Mesh(railGeo, railMat);
-        rail.position.set(x, 0, 0);
-        threeScene.add(rail);
-    });
-
-    // Railway Sleepers (ties) spaced along Z
-    threeSleepers = [];
-    const sleeperGeo = new THREE.BoxGeometry(6.2, 0.35, 1.2);
-    const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x3d4b60, roughness: 0.8 });
-    for (let z = -80; z <= 80; z += 3.8) {
-        const sleeper = new THREE.Mesh(sleeperGeo, sleeperMat);
-        sleeper.position.set(0, -0.2, z);
-        threeScene.add(sleeper);
-        threeSleepers.push(sleeper);
-    }
-
-    // OHE Overhead Catenary Posts
-    threeMasts = [];
-    const mastMat = new THREE.MeshStandardMaterial({ color: 0x78909c, metalness: 0.5 });
-    for (let z = -75; z <= 75; z += 25) {
-        const mastGroup = new THREE.Group();
-        // vertical mast
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 12), mastMat);
-        pole.position.set(-5.5, 6, 0);
-        mastGroup.add(pole);
-        // cantilever arm
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 0.2), mastMat);
-        arm.position.set(-2.5, 11, 0);
-        mastGroup.add(arm);
-
-        mastGroup.position.z = z;
-        threeScene.add(mastGroup);
-        threeMasts.push(mastGroup);
-    }
-
-    // Overhead Wire
-    const wireMat = new THREE.MeshBasicMaterial({ color: 0xb0bec5 });
-    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 180), wireMat);
-    wire.rotation.x = Math.PI / 2;
-    wire.position.set(0, 10.8, 0);
-    threeScene.add(wire);
-
-    // Build Vande Bharat Locomotive Train
-    threeTrainGroup = new THREE.Group();
-
-    // =========================================================================
-    // BUILD AUTHENTIC INDIAN RAILWAYS WAP-7 LOCOMOTIVE + RAJDHANI LHB COACHES
-    // =========================================================================
-    threeTrainGroup = new THREE.Group();
-
-    // Palette & Materials
-    const wap7BodyMat = new THREE.MeshStandardMaterial({ color: 0xedeef0, roughness: 0.35, metalness: 0.2 }); // Off-white WAP-7 body
-    const irRedStripeMat = new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.35, metalness: 0.2 }); // Indian Railways Signal Red
-    const irDarkChassisMat = new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.8, metalness: 0.5 }); // Dark chassis & bogies
-    const bufferMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.85, roughness: 0.25 }); // Steel buffers
-    const bufferBeamMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, roughness: 0.4, metalness: 0.3 }); // Signal Red buffer beam
-    const cowcatcherMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 });
-    const hazardYellowMat = new THREE.MeshStandardMaterial({ color: 0xfbc02d, roughness: 0.4 }); // High-visibility hazard yellow
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.95, roughness: 0.05 }); // Dark tinted cab glass
-    const louverMat = new THREE.MeshStandardMaterial({ color: 0x455a64, metalness: 0.6, roughness: 0.5 }); // Engine vent grilles
-    const pantoRedMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, metalness: 0.6, roughness: 0.3 });
-    const insulatorMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.4 }); // Ceramic brown/terracotta
-    const headlightMat = new THREE.MeshStandardMaterial({ color: 0xfff9c4, emissive: 0xffeb3b, emissiveIntensity: 1.4 });
-    const ditchLightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff59d, emissiveIntensity: 1.1 });
-
-    // -------------------------------------------------------------
-    // 1. WAP-7 LOCOMOTIVE BODY & CABIN
-    // -------------------------------------------------------------
-    const locoGroup = new THREE.Group();
-
-    // Main Boxy Locomotive Body
-    const locoMain = new THREE.Mesh(new THREE.BoxGeometry(4.3, 3.8, 18), wap7BodyMat);
-    locoMain.position.set(0, 2.9, 0);
-    locoGroup.add(locoMain);
-
-    // Aerodynamic Sloped Cab Brow (Front)
-    const cabFront = new THREE.Mesh(new THREE.BoxGeometry(4.3, 3.6, 3.5), wap7BodyMat);
-    cabFront.position.set(0, 2.8, 9.6);
-    cabFront.rotation.x = -0.06;
-    locoGroup.add(cabFront);
-
-    // Rounded Aerodynamic Cab Nose Wedge
-    const cabNose = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 4.3, 16, 1, false, 0, Math.PI), wap7BodyMat);
-    cabNose.rotation.z = Math.PI / 2;
-    cabNose.rotation.y = Math.PI / 2;
-    cabNose.position.set(0, 2.3, 11.2);
-    locoGroup.add(cabNose);
-
-    // Rounded Roof Arch
-    const roofCurve = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 20.8, 20, 1, false, 0, Math.PI), irDarkChassisMat);
-    roofCurve.rotation.x = Math.PI / 2;
-    roofCurve.position.set(0, 4.8, 0.4);
-    locoGroup.add(roofCurve);
-
-    // -------------------------------------------------------------
-    // 2. ICONIC INDIAN RAILWAYS LIVERY & CHEVRON
-    // -------------------------------------------------------------
-    // Waist Red Livery Bands along engine flanks
-    [-2.16, 2.16].forEach(x => {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.7, 21), irRedStripeMat);
-        stripe.position.set(x, 2.2, 0.5);
-        locoGroup.add(stripe);
-    });
-
-    // Front Red Chevron / V-Stripe on Nose (Iconic Indian Railways WAP-7 livery)
-    const chevronLeft = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.1), irRedStripeMat);
-    chevronLeft.position.set(-0.8, 2.2, 11.55);
-    chevronLeft.rotation.z = 0.35;
-    locoGroup.add(chevronLeft);
-
-    const chevronRight = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.1), irRedStripeMat);
-    chevronRight.position.set(0.8, 2.2, 11.55);
-    chevronRight.rotation.z = -0.35;
-    locoGroup.add(chevronRight);
-
-    // Center Locomotive Number Plate: "WAP-7 #30201"
-    const numPlate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.12), irRedStripeMat);
-    numPlate.position.set(0, 1.8, 11.6);
-    locoGroup.add(numPlate);
-
-    // Side Ventilation Louver Grilles
-    [-2.16, 2.16].forEach(x => {
-        [-4, 0, 4].forEach(z => {
-            const louver = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.4, 2.6), louverMat);
-            louver.position.set(x, 3.4, z);
-            locoGroup.add(louver);
-        });
-    });
-
-    // -------------------------------------------------------------
-    // 3. CABIN WINDSHIELD & LIGHTING
-    // -------------------------------------------------------------
-    // Twin Split Dark Windshields
-    [-1.05, 1.05].forEach(x => {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.2), glassMat);
-        win.position.set(x, 3.75, 10.95);
-        win.rotation.x = -0.22;
-        locoGroup.add(win);
-    });
-
-    // Top Cyclops Twin-Beam Headlight (Roof Peak Center)
-    const cyclopsHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.6, 16), irDarkChassisMat);
-    cyclopsHousing.rotation.x = Math.PI / 2;
-    cyclopsHousing.position.set(0, 4.85, 10.6);
-    locoGroup.add(cyclopsHousing);
-
-    const cyclopsLens1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.1), headlightMat);
-    cyclopsLens1.rotation.x = Math.PI / 2;
-    cyclopsLens1.position.set(-0.2, 4.85, 10.92);
-    locoGroup.add(cyclopsLens1);
-
-    const cyclopsLens2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.1), headlightMat);
-    cyclopsLens2.rotation.x = Math.PI / 2;
-    cyclopsLens2.position.set(0.2, 4.85, 10.92);
-    locoGroup.add(cyclopsLens2);
-
-    // Twin Lower Ditch / Marker Lights (above buffer beam)
-    [-1.6, 1.6].forEach(x => {
-        const ditch = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.3), irDarkChassisMat);
-        ditch.rotation.x = Math.PI / 2;
-        ditch.position.set(x, 1.65, 11.45);
-        locoGroup.add(ditch);
-
-        const ditchLens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1), ditchLightMat);
-        ditchLens.rotation.x = Math.PI / 2;
-        ditchLens.position.set(x, 1.65, 11.6);
-        locoGroup.add(ditchLens);
-    });
-
-    // -------------------------------------------------------------
-    // 4. FRONT RED BUFFER BEAM, ROUND BUFFERS & COW CATCHER
-    // -------------------------------------------------------------
-    // Front Signal Red Buffer Beam
-    const bufferBeam = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 0.6), bufferBeamMat);
-    bufferBeam.position.set(0, 1.0, 11.4);
-    locoGroup.add(bufferBeam);
-
-    // Left and Right Circular Buffers
-    [-1.5, 1.5].forEach(x => {
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.7), bufferMat);
-        shaft.rotation.x = Math.PI / 2;
-        shaft.position.set(x, 1.0, 11.8);
-        locoGroup.add(shaft);
-
-        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 16), bufferMat);
-        plate.rotation.x = Math.PI / 2;
-        plate.position.set(x, 1.0, 12.18);
-        locoGroup.add(plate);
-    });
-
-    // Center Knuckle / Screw Coupler Hook
-    const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.9), bufferMat);
-    coupler.position.set(0, 0.95, 11.9);
-    locoGroup.add(coupler);
-
-    // Indian Cattle Guard (Cowcatcher / Pilot) with Hazard Stripes
-    const cowcatcherBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.6, 0.8), cowcatcherMat);
-    cowcatcherBase.position.set(0, 0.35, 11.1);
-    cowcatcherBase.rotation.x = -0.35;
-    locoGroup.add(cowcatcherBase);
-
-    // Alternating Yellow and Black warning slats on the cowcatcher
-    for (let bx = -1.8; bx <= 1.8; bx += 0.45) {
-        const isYellow = Math.round((bx + 1.8) / 0.45) % 2 === 0;
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.65, 0.1), isYellow ? hazardYellowMat : cowcatcherMat);
-        slat.position.set(bx, 0.35, 11.45);
-        slat.rotation.x = -0.35;
-        locoGroup.add(slat);
-    }
-
-    // Heavy-Duty Bogie Undercarriage & Wheels
-    [-5.5, 5.5].forEach(bz => {
-        const bogieFrame = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.6, 6.5), irDarkChassisMat);
-        bogieFrame.position.set(0, 0.5, bz);
-        locoGroup.add(bogieFrame);
-
-        [-2.2, 0, 2.2].forEach(wz => {
-            [-2.1, 2.1].forEach(wx => {
-                const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.28, 16), bufferMat);
-                wheel.rotation.z = Math.PI / 2;
-                wheel.position.set(wx, 0.45, bz + wz);
-                locoGroup.add(wheel);
-            });
-        });
-    });
-
-    // -------------------------------------------------------------
-    // 5. HIGH-REACH ROOF PANTOGRAPHS (ELECTRIC TRACTION)
-    // -------------------------------------------------------------
-    [-5, 5].forEach(pz => {
-        // Ceramic Insulators
-        [-1, 1].forEach(ix => {
-            [-1, 1].forEach(iz => {
-                const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.45), insulatorMat);
-                ins.position.set(ix, 5.15, pz + iz * 0.9);
-                locoGroup.add(ins);
-            });
-        });
-
-        const pantoBase = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 2.2), pantoRedMat);
-        pantoBase.position.set(0, 5.35, pz);
-        locoGroup.add(pantoBase);
-
-        // Pantograph Arms
-        const pantoArm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.8), pantoRedMat);
-        pantoArm1.rotation.x = (pz > 0 ? -0.55 : 0.55);
-        pantoArm1.position.set(0, 6.6, pz + (pz > 0 ? -0.7 : 0.7));
-        locoGroup.add(pantoArm1);
-
-        const pantoArm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.8), pantoRedMat);
-        pantoArm2.rotation.x = (pz > 0 ? 0.55 : -0.55);
-        pantoArm2.position.set(0, 8.0, pz + (pz > 0 ? 0.1 : -0.1));
-        locoGroup.add(pantoArm2);
-
-        // Contact Shoe touching OHE catenary wire
-        const pantoShoe = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.45), new THREE.MeshStandardMaterial({ color: 0xd7ccc8, metalness: 0.8 }));
-        pantoShoe.position.set(0, 9.4, pz + (pz > 0 ? 0.8 : -0.8));
-        locoGroup.add(pantoShoe);
-    });
-
-    threeTrainGroup.add(locoGroup);
-
-    // -------------------------------------------------------------
-    // 6. TRAILING RAJDHANI LHB COACHES (RED & SILVER LIVERY)
-    // -------------------------------------------------------------
-    const lhbRedMat = new THREE.MeshStandardMaterial({ color: 0x9b111e, roughness: 0.35, metalness: 0.2 }); // Deep Rajdhani Red
-    const lhbCreamMat = new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness: 0.3, metalness: 0.3 }); // Silver-grey cream
-    const lhbRoofMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, roughness: 0.4, metalness: 0.6 }); // Ribbed stainless roof
-    const lhbStripeMat = new THREE.MeshStandardMaterial({ color: 0xfbc02d, roughness: 0.3 }); // Gold/yellow pin-stripe
-    const coachWinMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffa000, emissiveIntensity: 0.65 });
-    const gangwayMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
-
-    [-24, -46].forEach(coachZ => {
-        const coachGroup = new THREE.Group();
-
-        // Coach Lower Body (Rajdhani Red)
-        const coachLower = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 19.5), lhbRedMat);
-        coachLower.position.set(0, 1.8, coachZ);
-        coachGroup.add(coachLower);
-
-        // Coach Upper Body & Window Band
-        const coachUpper = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.8, 19.5), lhbCreamMat);
-        coachUpper.position.set(0, 3.6, coachZ);
-        coachGroup.add(coachUpper);
-
-        // Yellow Accent Pin-Stripe
-        [-2.12, 2.12].forEach(x => {
-            const pin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.15, 19.4), lhbStripeMat);
-            pin.position.set(x, 2.8, coachZ);
-            coachGroup.add(pin);
-        });
-
-        // Stainless Steel Ribbed Roof
-        const coachRoof = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 19.5, 20, 1, false, 0, Math.PI), lhbRoofMat);
-        coachRoof.rotation.x = Math.PI / 2;
-        coachRoof.position.set(0, 4.4, coachZ);
-        coachGroup.add(coachRoof);
-
-        // Panoramic LHB Passenger Windows (Glowing warm cabin lights)
-        [-2.12, 2.12].forEach(x => {
-            for (let wz = -7; wz <= 7; wz += 2.8) {
-                const win = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.0, 1.9), coachWinMat);
-                win.position.set(x, 3.4, coachZ + wz);
-                coachGroup.add(win);
-            }
-        });
-
-        // FIAT Bogies & Wheels under coaches
-        [-6.5, 6.5].forEach(bz => {
-            const bogie = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 4.5), irDarkChassisMat);
-            bogie.position.set(0, 0.5, coachZ + bz);
-            coachGroup.add(bogie);
-
-            [-1.5, 1.5].forEach(wz => {
-                [-2.1, 2.1].forEach(wx => {
-                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.25, 16), bufferMat);
-                    wheel.rotation.z = Math.PI / 2;
-                    wheel.position.set(wx, 0.45, coachZ + bz + wz);
-                    coachGroup.add(wheel);
-                });
-            });
-        });
-
-        // Accordion Vestibule Gangway connecting cars
-        const gangway = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.4, 2.6), gangwayMat);
-        gangway.position.set(0, 2.4, coachZ + 10.9);
-        coachGroup.add(gangway);
-
-        threeTrainGroup.add(coachGroup);
-    });
-
-    threeScene.add(threeTrainGroup);
-
-    // Event Listeners for Orbit & Resize
-    setupDioramaInteraction(container);
-
-    window.addEventListener('resize', () => {
-        const nw = container.clientWidth || 800;
-        const nh = container.clientHeight || 250;
-        threeCamera.aspect = nw / nh;
-        threeCamera.updateProjectionMatrix();
-        threeRenderer.setSize(nw, nh);
-    });
-
-    animateThreeDiorama();
-}
-
-function updateCameraOrbit() {
-    if (!threeCamera) return;
-    const x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
-    const y = camRadius * Math.cos(camPhi);
-    const z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
-    threeCamera.position.set(x, Math.max(y, 2), z);
-    threeCamera.lookAt(0, 3, 2);
-}
-
-function setupDioramaInteraction(container) {
-    container.addEventListener('mousedown', (e) => {
-        isDioramaDragging = true;
-        dioramaPointerX = e.clientX;
-        dioramaPointerY = e.clientY;
-    });
-
-    window.addEventListener('mousemove', (e) => {
-        if (!isDioramaDragging) return;
-        const dx = e.clientX - dioramaPointerX;
-        const dy = e.clientY - dioramaPointerY;
-        dioramaPointerX = e.clientX;
-        dioramaPointerY = e.clientY;
-
-        camTheta -= dx * 0.008;
-        camPhi = Math.max(0.15, Math.min(Math.PI * 0.48, camPhi - dy * 0.008));
-        updateCameraOrbit();
-    });
-
-    window.addEventListener('mouseup', () => {
-        isDioramaDragging = false;
-    });
-
-    // Touch support
-    container.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 1) {
-            isDioramaDragging = true;
-            dioramaPointerX = e.touches[0].clientX;
-            dioramaPointerY = e.touches[0].clientY;
-        }
-    }, { passive: true });
-
-    window.addEventListener('touchmove', (e) => {
-        if (!isDioramaDragging || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - dioramaPointerX;
-        const dy = e.touches[0].clientY - dioramaPointerY;
-        dioramaPointerX = e.touches[0].clientX;
-        dioramaPointerY = e.touches[0].clientY;
-
-        camTheta -= dx * 0.008;
-        camPhi = Math.max(0.15, Math.min(Math.PI * 0.48, camPhi - dy * 0.008));
-        updateCameraOrbit();
-    }, { passive: true });
-
-    window.addEventListener('touchend', () => {
-        isDioramaDragging = false;
-    });
-
-    // Wheel zoom
-    container.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        camRadius = Math.max(18, Math.min(60, camRadius + e.deltaY * 0.04));
-        updateCameraOrbit();
-    }, { passive: false });
-}
-
-function animateThreeDiorama() {
-    requestAnimationFrame(animateThreeDiorama);
-
-    // Smooth speed interpolation
-    dioramaSpeed += (targetDioramaSpeed - dioramaSpeed) * 0.05;
-
-    // Scroll sleepers backward to simulate high forward train velocity
-    threeSleepers.forEach(s => {
-        s.position.z -= dioramaSpeed * 1.4;
-        if (s.position.z < -80) {
-            s.position.z += 160;
-        }
-    });
-
-    // Scroll catenary masts backward
-    threeMasts.forEach(m => {
-        m.position.z -= dioramaSpeed * 1.4;
-        if (m.position.z < -75) {
-            m.position.z += 150;
-        }
-    });
-
-    // Gentle realistic engine suspension sway
-    if (threeTrainGroup) {
-        threeTrainGroup.position.y = Math.sin(Date.now() * 0.012) * 0.04;
-        threeTrainGroup.rotation.z = Math.sin(Date.now() * 0.006) * 0.005;
-    }
-
-    threeRenderer.render(threeScene, threeCamera);
-}
-
-function set3dLighting(mode) {
-    dioramaLightingMode = mode;
-    document.querySelectorAll('.ctrl-btn-3d').forEach(btn => {
-        if (['day', 'sunset', 'night'].includes(btn.textContent.trim().toLowerCase())) {
-            btn.classList.toggle('active', btn.textContent.toLowerCase().includes(mode));
-        }
-    });
-
-    if (!threeScene) return;
-
-    if (mode === 'day') {
-        threeScene.background = new THREE.Color(0x1a335a);
-        dioramaAmbLight.color.setHex(0xdce7f9);
-        dioramaAmbLight.intensity = 0.85;
-        dioramaSunLight.color.setHex(0xffffff);
-        dioramaSunLight.intensity = 1.2;
-        dioramaHeadlight.intensity = 1.0;
-    } else if (mode === 'sunset') {
-        threeScene.background = new THREE.Color(0x3e2030);
-        dioramaAmbLight.color.setHex(0xffb74d);
-        dioramaAmbLight.intensity = 0.65;
-        dioramaSunLight.color.setHex(0xff7043);
-        dioramaSunLight.intensity = 1.5;
-        dioramaHeadlight.intensity = 2.0;
-    } else if (mode === 'night') {
-        threeScene.background = new THREE.Color(0x060b14);
-        dioramaAmbLight.color.setHex(0x152238);
-        dioramaAmbLight.intensity = 0.35;
-        dioramaSunLight.color.setHex(0x5c6bc0);
-        dioramaSunLight.intensity = 0.4;
-        dioramaHeadlight.intensity = 3.5;
-    }
-    playAudioTone('click');
-}
-
-function reset3dCamera() {
-    camRadius = 34;
-    camTheta = 0.85;
-    camPhi = 0.45;
-    updateCameraOrbit();
-    playAudioTone('click');
-}
-
-function boost3dTrainSpeed() {
-    targetDioramaSpeed = 2.4;
-    playAudioTone('whistle');
-    const speedEl = document.getElementById('rail-3d-speed');
-    if (speedEl) speedEl.textContent = '⚡ 180 km/h (HIGH SPEED SURGE)';
-
-    setTimeout(() => {
-        targetDioramaSpeed = 0.8;
-        if (speedEl) speedEl.textContent = 'Cruising at 130 km/h';
-    }, 4000);
-}
-
-// Fallback procedural canvas if Three.js CDN is unavailable
-function initCanvasRailwayFallback(canvas) {
-    const ctx = canvas.getContext('2d');
-    function draw() {
-        ctx.fillStyle = '#101d36';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        // Draw perspective track
-        ctx.strokeStyle = '#d0d8e2';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(canvas.width * 0.2, canvas.height);
-        ctx.lineTo(canvas.width * 0.45, canvas.height * 0.3);
-        ctx.moveTo(canvas.width * 0.8, canvas.height);
-        ctx.lineTo(canvas.width * 0.55, canvas.height * 0.3);
-        ctx.stroke();
-        requestAnimationFrame(draw);
-    }
-    draw();
-}
-
-// =========================================================================
-// 3. 3D COACH BERTH VISUALIZER MODAL
-// =========================================================================
-let activeCoachTrainNumber = 'DEMO101';
-let activeCoachClass = 'AC';
-
-function open3dCoachVisualizer(trainNumber) {
-    activeCoachTrainNumber = trainNumber || activeTrainNumber || 'DEMO101';
-    const modal = document.getElementById('coach-3d-modal');
-    if (!modal) return;
-
-    const train = allDemoTrains.find(t => t.number.toUpperCase() === activeCoachTrainNumber.toUpperCase());
-    const trainTitle = train ? `${train.number} - ${train.name.toUpperCase()}` : activeCoachTrainNumber;
-    
-    document.getElementById('coach-3d-train-title').textContent = `${trainTitle} - 3D Coach Berth Visualizer`;
-    renderCoachBerths();
-    modal.classList.remove('hidden');
-    playAudioTone('click');
-}
-
-function switchCoachClass(cClass) {
-    activeCoachClass = cClass;
-    document.querySelectorAll('.coach-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-class') === cClass);
-    });
-    renderCoachBerths();
-    playAudioTone('click');
-}
-
-function renderCoachBerths() {
-    const grid = document.getElementById('compartment-3d-grid');
-    if (!grid) return;
-
-    const train = allDemoTrains.find(t => t.number.toUpperCase() === activeCoachTrainNumber.toUpperCase());
-    const available = train ? train.availableSeats : 40;
-    const total = train ? train.totalSeats : 50;
-
-    const coachBerthCount = (activeCoachClass === 'AC') ? 36 : (activeCoachClass === 'SLEEPER' ? 48 : 54);
-    const vacantBerths = Math.max(0, Math.round((available / total) * coachBerthCount));
-    const aiBookedBerths = coachBerthCount - vacantBerths;
-
-    document.getElementById('coach-total-berths').textContent = `${coachBerthCount} Berths`;
-    document.getElementById('coach-vacant-berths').textContent = vacantBerths;
-    document.getElementById('coach-ai-berths').textContent = aiBookedBerths;
-
-    const baysCount = Math.ceil(coachBerthCount / 8);
-    let html = '';
-    let berthNum = 1;
-
-    for (let b = 1; b <= baysCount; b++) {
-        html += `
-            <div class="coach-bay">
-                <div class="bay-title">BAY ${b}</div>
-                <div class="bay-berths-row">
-                    <div class="berth-column">
-                        ${renderBerthBox(berthNum++, 'LB', vacantBerths, coachBerthCount)}
-                        ${renderBerthBox(berthNum++, 'MB', vacantBerths, coachBerthCount)}
-                        ${renderBerthBox(berthNum++, 'UB', vacantBerths, coachBerthCount)}
-                    </div>
-                    <div class="berth-column">
-                        ${renderBerthBox(berthNum++, 'LB', vacantBerths, coachBerthCount)}
-                        ${renderBerthBox(berthNum++, 'MB', vacantBerths, coachBerthCount)}
-                        ${renderBerthBox(berthNum++, 'UB', vacantBerths, coachBerthCount)}
-                    </div>
-                    <div class="berth-column" style="margin-left:6px; border-left:1px dashed #c0c4cc; padding-left:6px;">
-                        ${renderBerthBox(berthNum++, 'SL', vacantBerths, coachBerthCount)}
-                        ${renderBerthBox(berthNum++, 'SU', vacantBerths, coachBerthCount)}
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-
-    grid.innerHTML = html;
-}
-
-function renderBerthBox(num, code, vacantCount, totalCount) {
-    const isVacant = num <= vacantCount;
-    let statusClass = 'avail';
-    let statusLabel = 'Available';
-    let pnr = 'VACANT';
-
-    if (!isVacant) {
-        if (num % 3 === 0) {
-            statusClass = 'tatkal-res';
-            statusLabel = '⚡ TATKAL BOOKED';
-            pnr = `PNR-TK${1000 + num}`;
-        } else if (num % 5 === 0) {
-            statusClass = 'senior-res';
-            statusLabel = '👵 SR CITIZEN (40% OFF)';
-            pnr = `PNR-SR${1000 + num}`;
-        } else {
-            statusClass = 'ai-res';
-            statusLabel = '🔴 AI BOT RESERVED';
-            pnr = `PNR-AI${1000 + num}`;
-        }
-    }
-
-    return `
-        <div class="berth-box-3d ${statusClass}" title="Berth #${num} (${code}) &bull; ${statusLabel} &bull; ${pnr}" onclick="showToast('Berth #${num} (${code}): ${statusLabel} [${pnr}]')">
-            <span>${num}</span>
-            <span class="berth-lbl">${code}</span>
-        </div>
-    `;
-}
-
-function refresh3dCoachIfOpen(trainNumber) {
-    const modal = document.getElementById('coach-3d-modal');
-    if (modal && !modal.classList.contains('hidden') && activeCoachTrainNumber.toUpperCase() === trainNumber.toUpperCase()) {
-        renderCoachBerths();
-    }
-}
-
-function triggerTatkalRushFromCoach() {
-    triggerTatkalRushOnTrain(activeCoachTrainNumber);
-}
-
-
-
-// =========================================================================
-// 5. 3D TATKAL WARP SPEED FX & HUD OVERLAY
-// =========================================================================
-let warpCanvas, warpCtx, warpAnimId;
-let warpStars = [];
-const WARP_STAR_COUNT = 300;
-
-function initTatkalWarpCanvas() {
-    warpCanvas = document.getElementById('tatkal-warp-canvas');
-    if (!warpCanvas) return;
-    warpCtx = warpCanvas.getContext('2d');
-    resizeWarpCanvas();
-    window.addEventListener('resize', resizeWarpCanvas);
-
-    warpStars = [];
-    for (let i = 0; i < WARP_STAR_COUNT; i++) {
-        warpStars.push({
-            x: (Math.random() - 0.5) * 2000,
-            y: (Math.random() - 0.5) * 2000,
-            z: Math.random() * 1000,
-            pz: 1000
-        });
-    }
-}
-
-function resizeWarpCanvas() {
-    if (warpCanvas) {
-        warpCanvas.width = window.innerWidth;
-        warpCanvas.height = window.innerHeight;
-    }
-}
-
-function launch3dTatkalWarp(trainNumber, botCount) {
-    const overlay = document.getElementById('tatkal-warp-overlay');
-    if (!overlay) return;
-
-    document.getElementById('hud-bots-count').textContent = botCount;
-    document.getElementById('tatkal-hud-subtitle').textContent = 
-        `${botCount} Autonomous AI Passengers Competing Simultaneously on Train ${trainNumber} (Tatkal Quota)`;
-
-    overlay.classList.remove('hidden');
-    animateWarp();
-
-    setTimeout(() => {
-        dismissTatkalWarp();
-    }, 3200);
-}
-
-function dismissTatkalWarp() {
-    const overlay = document.getElementById('tatkal-warp-overlay');
-    if (overlay) overlay.classList.add('hidden');
-    if (warpAnimId) cancelAnimationFrame(warpAnimId);
-}
-
-function animateWarp() {
-    if (!warpCtx || !warpCanvas) return;
-    const w = warpCanvas.width;
-    const h = warpCanvas.height;
-    const cx = w / 2;
-    const cy = h / 2;
-
-    warpCtx.fillStyle = 'rgba(10, 16, 30, 0.25)';
-    warpCtx.fillRect(0, 0, w, h);
-
-    const speed = 28;
-    for (let i = 0; i < warpStars.length; i++) {
-        const s = warpStars[i];
-        s.pz = s.z;
-        s.z -= speed;
-
-        if (s.z <= 0) {
-            s.x = (Math.random() - 0.5) * 2000;
-            s.y = (Math.random() - 0.5) * 2000;
-            s.z = 1000;
-            s.pz = 1000;
-        }
-
-        const k = 250 / s.z;
-        const px = s.x * k + cx;
-        const py = s.y * k + cy;
-
-        const pk = 250 / s.pz;
-        const ppx = s.x * pk + cx;
-        const ppy = s.y * pk + cy;
-
-        const size = Math.max(1, (1 - s.z / 1000) * 3);
-        const alpha = Math.min(1, (1 - s.z / 1000) * 1.5);
-
-        warpCtx.beginPath();
-        warpCtx.moveTo(ppx, ppy);
-        warpCtx.lineTo(px, py);
-        warpCtx.strokeStyle = (i % 2 === 0) ? `rgba(251, 121, 43, ${alpha})` : `rgba(255, 235, 59, ${alpha})`;
-        warpCtx.lineWidth = size;
-        warpCtx.stroke();
-    }
-
-    warpAnimId = requestAnimationFrame(animateWarp);
-}
-
-
-

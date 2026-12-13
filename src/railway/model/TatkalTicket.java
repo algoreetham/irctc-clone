@@ -14,8 +14,11 @@ package railway.model;
  * 2. No concessions (including Senior Citizen) are permitted under Tatkal quota.
  */
 public class TatkalTicket extends Ticket {
+    public static final double TATKAL_1A_SURCHARGE = 500.0;
+    public static final double TATKAL_2A_SURCHARGE = 400.0;
     public static final double TATKAL_EC_SURCHARGE = 400.0;
     public static final double TATKAL_AC_SURCHARGE = 300.0;
+    public static final double TATKAL_3E_SURCHARGE = 275.0;
     public static final double TATKAL_CC_SURCHARGE = 225.0;
     public static final double TATKAL_SL_SURCHARGE = 150.0;
     public static final double TATKAL_GEN_SURCHARGE = 50.0;
@@ -26,11 +29,20 @@ public class TatkalTicket extends Ticket {
         super(pnr, passenger, train, seatCount, ticketClass);
 
         switch (ticketClass) {
+            case FIRST_AC:
+                this.tatkalSurcharge = TATKAL_1A_SURCHARGE * seatCount;
+                break;
+            case SECOND_AC:
+                this.tatkalSurcharge = TATKAL_2A_SURCHARGE * seatCount;
+                break;
             case EXECUTIVE_CHAIR_CAR:
                 this.tatkalSurcharge = TATKAL_EC_SURCHARGE * seatCount;
                 break;
             case AC:
                 this.tatkalSurcharge = TATKAL_AC_SURCHARGE * seatCount;
+                break;
+            case THIRD_ECONOMY:
+                this.tatkalSurcharge = TATKAL_3E_SURCHARGE * seatCount;
                 break;
             case CHAIR_CAR:
                 this.tatkalSurcharge = TATKAL_CC_SURCHARGE * seatCount;

@@ -7,6 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.InterchangeRoute;
 import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.SeniorPassenger;
@@ -19,7 +20,10 @@ import railway.model.VandeBharatTicket;
 import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.FareCalculatorService;
+import railway.service.MultiModalService;
+import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
+import railway.service.VacationPlannerService;
 
 /**
  * Local Natural Language Processing Chatbot Service for "Ask DISHA 2.0".
@@ -31,11 +35,22 @@ public class DishaChatbotService {
     private final TrainService trainService;
     private final BookingService bookingService;
     private final AiSwarmManager swarmManager;
+    private NetworkCatalogService catalogService;
+    private MultiModalService multiModalService;
+    private VacationPlannerService vacationService;
 
     public DishaChatbotService(TrainService trainService, BookingService bookingService, AiSwarmManager swarmManager) {
         this.trainService = trainService;
         this.bookingService = bookingService;
         this.swarmManager = swarmManager;
+    }
+
+    public void setMultiModalServices(NetworkCatalogService catalogService,
+                                      MultiModalService multiModalService,
+                                      VacationPlannerService vacationService) {
+        this.catalogService = catalogService;
+        this.multiModalService = multiModalService;
+        this.vacationService = vacationService;
     }
 
     public static class ChatResponse {
@@ -377,7 +392,124 @@ public class DishaChatbotService {
             }
         }
 
-        // 4. ROUTE & TRAIN SEARCH
+        // 3E. VACATION PLANNER & HOTEL/ATTRACTION QUERIES
+        if (vacationService != null && (msg.contains("vacation") || msg.contains("holiday") || msg.contains("trip to")
+                || msg.contains("rooms in") || msg.contains("hotels in") || msg.contains("places to visit") || msg.contains("places in"))) {
+            Pattern tripPattern = Pattern.compile("(?:from)\\s+([a-zA-Z ]{2,25})\\s+(?:to)\\s+([a-zA-Z ]{2,25})");
+            Matcher tm = tripPattern.matcher(msg);
+            String src = "Bengaluru";
+            String dst = "Mysuru";
+            if (tm.find()) {
+                src = tm.group(1).trim();
+                dst = tm.group(2).trim().replaceAll("\\s+(for|in|under|on).*$", "");
+            } else {
+                Pattern inPattern = Pattern.compile("(?:in|to|visit)\\s+([a-zA-Z]{3,25})");
+                Matcher im = inPattern.matcher(msg);
+                if (im.find()) dst = im.group(1).trim();
+            }
+            VacationPlannerService.VacationPlan plan = vacationService.planVacation(src, dst, 3, "COMFORT", 2, "");
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("🌴 **Vacation Plan: %s ➔ %s (%d Days, %d Travellers)**\n\n",
+                    plan.sourceCity, plan.destCity, plan.days, plan.travelers));
+            sb.append(String.format("- **Best Transit:** %s\n", plan.arrivalSummary));
+            sb.append(String.format("- **Rooms Available (%d properties):** e.g., %s (₹%.0f/night)\n",
+                    plan.rooms.size(),
+                    plan.rooms.isEmpty() ? "Station Retiring Room" : plan.rooms.get(0).name,
+                    plan.rooms.isEmpty() ? 1100.0 : plan.rooms.get(0).pricePerNight));
+            sb.append(String.format("- **Top Places to See (%d attractions):** %s\n",
+                    plan.places.size(),
+                    plan.places.isEmpty() ? plan.destCity + " Heritage Walk" : plan.places.get(0).name));
+            sb.append(String.format("- **Estimated Budget:** ₹%.0f total (₹%.0f/person)",
+                    ((Number) plan.budgetBreakdown.get("totalCost")).doubleValue(),
+                    ((Number) plan.budgetBreakdown.get("perPersonCost")).doubleValue()));
+            String payload = String.format("{\"source\":\"%s\",\"destination\":\"%s\"}", plan.sourceCity, plan.destCity);
+            return new ChatResponse(sb.toString(), "VACATION_PLAN", "OPEN_VACATION", payload,
+                    Arrays.asList("Open Vacation Planner", "Flights to " + plan.destCity, "Buses to " + plan.destCity));
+        }
+
+        // 3F. METRO, FLIGHT, BUS & CAB QUERIES
+        if (multiModalService != null && (msg.contains("metro") || msg.contains("flight") || msg.contains("bus") || msg.contains("cab"))) {
+            if (msg.contains("metro")) {
+                return new ChatResponse(
+                        "🚇 **Indian Metro Network (8 Cities Live):**\n\n" +
+                        "I support shortest-path routing with line-color interchanges & QR tickets for **Delhi (DMRC), Bengaluru (Namma Metro), Chennai, Hyderabad, Mumbai, Kolkata, Kochi, and Pune**.\n\n" +
+                        "Switching you to the **🚇 Metro** portal!",
+                        "OPEN_METRO", "SWITCH_TAB", "{\"tab\":\"metro-tab\"}",
+                        Arrays.asList("Open Flights", "Open Buses", "Plan Vacation")
+                );
+            }
+            if (msg.contains("flight")) {
+                return new ChatResponse(
+                        "✈️ **Domestic Flights (121 Indian Airports / 1,370+ Routes):**\n\n" +
+                        "Search direct & 1-stop Economy/Business flights powered by OpenFlights & MakeMyTrip data.\n\nSwitching to **✈️ Flights**!",
+                        "OPEN_FLIGHTS", "SWITCH_TAB", "{\"tab\":\"flights-tab\"}",
+                        Arrays.asList("Open Buses", "Open Cabs", "Plan Vacation")
+                );
+            }
+            if (msg.contains("bus")) {
+                return new ChatResponse(
+                        "🚌 **Intercity & Hill-Station Buses (KSRTC, MSRTC, HRTC, Volvo):**\n\n" +
+                        "Pick your exact Lower/Upper sleeper berth or seater seat!\n\nSwitching to **🚌 Buses**!",
+                        "OPEN_BUSES", "SWITCH_TAB", "{\"tab\":\"buses-tab\"}",
+                        Arrays.asList("Open Flights", "Open Cabs", "Plan Vacation")
+                );
+            }
+            return new ChatResponse(
+                    "🚕 **Station, Airport & Outstation Cabs:**\n\n" +
+                    "Compare transparent Auto, Mini, Sedan, SUV & EV fares between any of the 8,990 stations!\n\nSwitching to **🚕 Cabs**!",
+                    "OPEN_CABS", "SWITCH_TAB", "{\"tab\":\"cabs-tab\"}",
+                    Arrays.asList("Open Metro", "Open Flights", "Plan Vacation")
+            );
+        }
+
+        // 4. ROUTE & TRAIN SEARCH (supports 8,990+ stations & interchange fallback when catalogService attached)
+        if (catalogService != null && catalogService.isLoaded()) {
+            Pattern fromTo = Pattern.compile("(?:from|between)\\s+([a-zA-Z0-9 ()]{2,30})\\s+(?:to|and|->)\\s+([a-zA-Z0-9 ()]{2,30})");
+            Matcher ftm = fromTo.matcher(msg);
+            if (ftm.find() && !msg.contains("distance")) {
+                String qSrc = ftm.group(1).trim();
+                String qDst = ftm.group(2).trim().replaceAll("\\s+(trains?|on|for).*$", "");
+                List<NetworkCatalogService.DirectTrainResult> direct = catalogService.searchDirectRoutes(qSrc, qDst, "", false);
+                if (!direct.isEmpty()) {
+                    StringBuilder sb = new StringBuilder();
+                    sb.append(String.format("🚆 **Found %d real train(s) from %s to %s:**\n\n", direct.size(), qSrc, qDst));
+                    int lim = Math.min(5, direct.size());
+                    for (int i = 0; i < lim; i++) {
+                        NetworkCatalogService.DirectTrainResult d = direct.get(i);
+                        sb.append(String.format("- **%s | %s** (%s)\n  %s `%s` ➔ %s `%s` | %d km | Base ₹%.0f\n",
+                                d.catalog.number, d.catalog.name, d.catalog.runningDaysLabel,
+                                d.boardStop.getStationCode(), d.boardStop.getDepartureTime(),
+                                d.deboardStop.getStationCode(), d.deboardStop.getArrivalTime(),
+                                d.segmentDistanceKm, d.segmentBaseFare));
+                    }
+                    String payload = String.format("{\"source\":\"%s\",\"destination\":\"%s\"}", qSrc, qDst);
+                    return new ChatResponse(sb.toString(), "TRAIN_SEARCH", "APPLY_SEARCH", payload,
+                            Arrays.asList("Plan vacation from " + qSrc + " to " + qDst, "Compare all modes", "Show all trains"));
+                }
+                List<InterchangeRoute> inter = catalogService.searchInterchangeRoutes(qSrc, qDst, "", false, 45, 480, 3);
+                if (!inter.isEmpty()) {
+                    InterchangeRoute ic = inter.get(0);
+                    String reply = String.format(
+                            "🔁 **No direct train found — Showing %d Alternate Connecting Route(s):**\n\n" +
+                            "1. **Board** `%s %s` at **%s (%s)** at `%s`\n" +
+                            "2. **Deboard** at **%s (%s)** at `%s` *(Layover: %dh %dm)*\n" +
+                            "3. **Board** `%s %s` at **%s (%s)** at `%s` ➔ **Arrive %s (%s)** at `%s`\n\n" +
+                            "Combined Base Fare: **₹%.0f** | Total Distance: **%d km**",
+                            inter.size(),
+                            ic.getLeg1TrainNumber(), ic.getLeg1TrainName(), ic.getBoardStationName(), ic.getBoardStationCode(), ic.getBoardDeparture24h(),
+                            ic.getDeboardStationName(), ic.getDeboardStationCode(), ic.getDeboardArrival24h(),
+                            ic.getLayoverMinutes() / 60, ic.getLayoverMinutes() % 60,
+                            ic.getLeg2TrainNumber(), ic.getLeg2TrainName(), ic.getReboardStationName(), ic.getReboardStationCode(), ic.getReboardDeparture24h(),
+                            ic.getArriveStationName(), ic.getArriveStationCode(), ic.getArriveArrival24h(),
+                            ic.getTotalBaseFare(), ic.getTotalDistanceKm()
+                    );
+                    String payload = String.format("{\"source\":\"%s\",\"destination\":\"%s\"}", qSrc, qDst);
+                    return new ChatResponse(reply, "INTERCHANGE_SEARCH", "APPLY_SEARCH", payload,
+                            Arrays.asList("Plan vacation from " + qSrc + " to " + qDst, "Open Flights", "Open Buses"));
+                }
+            }
+        }
+
         String detectedSource = null;
         String detectedDest = null;
 

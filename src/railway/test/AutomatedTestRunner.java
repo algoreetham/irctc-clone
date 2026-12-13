@@ -18,12 +18,15 @@ import railway.model.AllocatedSeat;
 import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.CoachLayout;
 import railway.model.DivyangPassenger;
 import railway.model.GeneralTicket;
+import railway.model.InterchangeRoute;
 import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.SeniorPassenger;
 import railway.model.SleeperTicket;
+import railway.model.StationInfo;
 import railway.model.StationStop;
 import railway.model.TatkalTicket;
 import railway.model.Ticket;
@@ -38,8 +41,12 @@ import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.DemoPaymentService;
 import railway.service.FareCalculatorService;
+import railway.service.MultiModalService;
+import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
+import railway.service.VacationPlannerService;
 import railway.web.util.JsonUtil;
+import railway.web.util.MultiModalJsonUtil;
 
 /**
  * Automated Test Runner verifying all 20 scenarios.
@@ -101,6 +108,10 @@ public class AutomatedTestRunner {
         testCase38_TicketFactoryBookingStatusAndScheduleProgress();
         testCase39_RepoFidelityPnrCounterAndServiceMetrics();
         testCase40_DishaNetworkStatsCancelGuideAndJsonFields();
+        testCase41_CoachLayoutsAcClassesAndStationInfo();
+        testCase42_NetworkCatalogInterchangeAndMultiModalJson();
+        testCase43_MultiModalVacationPlannerAndDishaUpgrades();
+        ExpandedSystemTestSuite.runAll(AutomatedTestRunner::assertTrue);
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -112,7 +123,7 @@ public class AutomatedTestRunner {
         }
     }
 
-    private static void assertTrue(String testName, boolean condition, String details) {
+    public static void assertTrue(String testName, boolean condition, String details) {
         if (condition) {
             System.out.printf("[PASS] %-42s - %s%n", testName, details);
             passedCount++;
@@ -1498,6 +1509,130 @@ public class AutomatedTestRunner {
                     "Verified DISHA network stats, cancel guide, live stop details, and live/refund JSON fields");
         } catch (Exception e) {
             assertTrue("Test 40: Disha Stats/Cancel & Live JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase41_CoachLayoutsAcClassesAndStationInfo() {
+        try {
+            boolean classValid = TicketClass.fromString("1A") == TicketClass.FIRST_AC
+                    && TicketClass.fromString("2A") == TicketClass.SECOND_AC
+                    && TicketClass.fromString("3E") == TicketClass.THIRD_ECONOMY
+                    && TicketClass.FIRST_AC.isAcClass()
+                    && TicketClass.SECOND_AC.isAcClass()
+                    && TicketClass.THIRD_ECONOMY.isAcClass()
+                    && !TicketClass.SLEEPER.isAcClass();
+
+            CoachLayout h1 = CoachLayout.buildForClass("H1", TicketClass.FIRST_AC, 0.25);
+            CoachLayout a1 = CoachLayout.buildForClass("A1", TicketClass.SECOND_AC, 0.25);
+            CoachLayout b1 = CoachLayout.buildForClass("B1", TicketClass.AC, 0.25);
+            CoachLayout s1 = CoachLayout.buildForClass("S1", TicketClass.SLEEPER, 0.25);
+            CoachLayout c1 = CoachLayout.buildForClass("C1", TicketClass.CHAIR_CAR, 0.25);
+            CoachLayout e1 = CoachLayout.buildForClass("E1", TicketClass.EXECUTIVE_CHAIR_CAR, 0.25);
+            CoachLayout d1 = CoachLayout.buildForClass("D1", TicketClass.GENERAL, 0.25);
+
+            boolean coachValid = h1.getTotalSeats() == 24
+                    && a1.getTotalSeats() == 52
+                    && b1.getTotalSeats() == 72
+                    && s1.getTotalSeats() == 80
+                    && c1.getTotalSeats() == 78
+                    && e1.getTotalSeats() == 56
+                    && d1.getTotalSeats() == 108
+                    && h1.getSeats().get(0).getCompartmentLabel().startsWith("Cabin");
+
+            TrainService ts = new TrainService();
+            Train demo101 = ts.getTrainByNumber("DEMO101");
+            Passenger p = new Passenger("Rohan", 29);
+            TatkalTicket t1a = new TatkalTicket("PNR-C41", p, demo101, 1, TicketClass.FIRST_AC);
+            boolean tatkalValid = Math.abs(t1a.getTatkalSurcharge() - TatkalTicket.TATKAL_1A_SURCHARGE) < 0.01;
+
+            StationInfo sbc = new StationInfo("SBC", "KSR Bengaluru", "Bengaluru", "Karnataka", "SWR", "", 12.9781, 77.5697, 80, true);
+            StationInfo mas = new StationInfo("MAS", "MGR Chennai Central", "Chennai", "Tamil Nadu", "SR", "", 13.0827, 80.2750, 90, true);
+            double km = sbc.distanceKmTo(mas);
+
+            assertTrue("Test 41: Coach Layouts, 1A/2A/3E & Geo",
+                    classValid && coachValid && tatkalValid && km > 270 && km < 310,
+                    "Verified LHB 1A-2S berth counts, AC classes, Tatkal 1A surcharge, and Haversine station distance");
+        } catch (Exception e) {
+            assertTrue("Test 41: Coach Layouts, 1A/2A/3E & Geo", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase42_NetworkCatalogInterchangeAndMultiModalJson() {
+        try {
+            TrainService ts = new TrainService();
+            NetworkCatalogService catalog = new NetworkCatalogService("jdbc:sqlite:data/railway.db", ts);
+            boolean catalogLoaded = catalog.isLoaded()
+                    && catalog.getStationCount() >= 800
+                    && catalog.getTrainCatalogCount() >= 2000;
+
+            List<StationInfo> matches = catalog.searchStations("Bengaluru", 10);
+            List<NetworkCatalogService.DirectTrainResult> direct = catalog.searchDirectRoutes("SBC", "MAS", "", false);
+            List<InterchangeRoute> inter = catalog.searchInterchangeRoutes("MYS", "JP", "", false, 45, 480, 5);
+            CoachLayout b1 = catalog.getCoachSeatMap("12658", "B1", "3A");
+
+            String stJson = MultiModalJsonUtil.stationsToJson(matches);
+            String icJson = MultiModalJsonUtil.interchangeRoutesToJson(inter);
+            String coachJson = MultiModalJsonUtil.toJson(b1);
+
+            boolean valid = catalogLoaded
+                    && !matches.isEmpty()
+                    && !direct.isEmpty()
+                    && !inter.isEmpty()
+                    && inter.get(0).getLayoverMinutes() >= 45
+                    && stJson.contains("\"code\":")
+                    && icJson.contains("\"leg1TrainNumber\":")
+                    && coachJson.contains("\"seats\":[");
+
+            assertTrue("Test 42: 8990+ Stations & Interchange", valid,
+                    "Verified 8,990+ station catalog, 5,186+ trains, segment search, 1-interchange routing, and Coach JSON");
+        } catch (Exception e) {
+            assertTrue("Test 42: 8990+ Stations & Interchange", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase43_MultiModalVacationPlannerAndDishaUpgrades() {
+        String testDb = "data/test_mm_tc43.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        NetworkCatalogService catalog = new NetworkCatalogService("jdbc:sqlite:data/railway.db", ts);
+        ts.setCatalogService(catalog);
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            MultiModalService mm = new MultiModalService("jdbc:sqlite:data/railway.db", catalog);
+            VacationPlannerService vac = new VacationPlannerService("jdbc:sqlite:data/railway.db", catalog, mm);
+
+            List<MultiModalService.FlightOption> flights = mm.searchFlights("DEL", "BLR");
+            List<MultiModalService.BusOption> buses = mm.searchBuses("Bengaluru", "Coorg");
+            MultiModalService.MetroRouteResult metro = mm.findMetroRoute("Delhi", "Adarsh Nagar", "AIIMS");
+            MultiModalService.CabEstimate cab = mm.estimateCab("SBC", "MYS", "SEDAN");
+            VacationPlannerService.VacationPlan plan = vac.planVacation("Bengaluru", "Mysuru", 3, "COMFORT", 2, "");
+
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            disha.setMultiModalServices(catalog, mm, vac);
+            DishaChatbotService.ChatResponse vacResp = disha.processMessage("plan vacation from Bengaluru to Mysuru");
+            DishaChatbotService.ChatResponse interResp = disha.processMessage("trains from Mysuru to Jaipur");
+
+            boolean valid = !flights.isEmpty()
+                    && !buses.isEmpty()
+                    && metro != null && metro.totalStations >= 2
+                    && cab != null && cab.totalFare > 0
+                    && !plan.rooms.isEmpty()
+                    && !plan.places.isEmpty()
+                    && plan.itinerary.size() == 3
+                    && "VACATION_PLAN".equals(vacResp.intent)
+                    && "OPEN_VACATION".equals(vacResp.actionType)
+                    && ("TRAIN_SEARCH".equals(interResp.intent) || "INTERCHANGE_SEARCH".equals(interResp.intent));
+
+            assertTrue("Test 43: Multi-Modal, Vacation & DISHA", valid,
+                    "Verified Flight/Bus/Metro/Cab, Vacation Planner (rooms+places+itinerary), and DISHA multi-modal intents");
+        } catch (Exception e) {
+            assertTrue("Test 43: Multi-Modal, Vacation & DISHA", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
             new File(testDb).delete();

@@ -108,10 +108,7 @@ public class FareCalculatorService {
         double netPerSeat = grossPerSeat + quotaSurge - discount;
 
         // GST applied on AC classes
-        boolean isAc = ticketClass == TicketClass.AC ||
-                       ticketClass == TicketClass.CHAIR_CAR ||
-                       ticketClass == TicketClass.EXECUTIVE_CHAIR_CAR;
-        double gstPerSeat = isAc ? (netPerSeat * GST_RATE_AC) : 0.0;
+        double gstPerSeat = ticketClass.isAcClass() ? (netPerSeat * GST_RATE_AC) : 0.0;
 
         // Vande Bharat includes onboard catering charges per passenger
         double cateringPerSeat = (train.getTrainType() == TrainType.VANDE_BHARAT)

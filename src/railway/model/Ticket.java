@@ -87,6 +87,9 @@ public abstract class Ticket {
             case SLEEPER:
                 return new SleeperTicket(pnr, passenger, train, seatCount);
             case AC:
+            case SECOND_AC:
+            case FIRST_AC:
+            case THIRD_ECONOMY:
             case CHAIR_CAR:
             case EXECUTIVE_CHAIR_CAR:
                 return new ACTicket(pnr, passenger, train, seatCount, ticketClass);

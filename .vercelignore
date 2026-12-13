@@ -1,0 +1,11 @@
+bin/
+lib/
+docs/
+scripts/
+data/datasets/
+data/test_*
+.git/
+*.class
+*.log
+.gradle/
+build/

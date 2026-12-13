@@ -25,6 +25,7 @@ public class TrainService {
     // Demonstrates Hashtable as required by PrO-11 / LUO-4b
     private final Hashtable<String, Train> trainHashtable = new Hashtable<>();
     private final Hashtable<String, TrainSchedule> scheduleHashtable = new Hashtable<>();
+    private volatile NetworkCatalogService catalogService;
 
     public TrainService() {
         seedSampleData();
@@ -93,9 +94,26 @@ public class TrainService {
         }
     }
 
+    public void setCatalogService(NetworkCatalogService catalogService) {
+        this.catalogService = catalogService;
+    }
+
+    public NetworkCatalogService getCatalogService() {
+        return catalogService;
+    }
+
     public TrainSchedule getTrainSchedule(String trainNumber) {
         if (trainNumber == null) return null;
-        return scheduleHashtable.get(trainNumber.trim().toUpperCase());
+        String key = trainNumber.trim().toUpperCase();
+        TrainSchedule existing = scheduleHashtable.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        if (catalogService != null) {
+            catalogService.ensureTrainMaterialized(key);
+            return scheduleHashtable.get(key);
+        }
+        return null;
     }
 
     /**
@@ -125,11 +143,26 @@ public class TrainService {
      * Finds a train in O(1) time using Hashtable.
      * Demonstrates PrO-11 (Managing Hash table for storing and accessing data).
      */
-    public Train getTrainByNumber(String trainNumber) {
+    public Train getRegisteredTrainByNumber(String trainNumber) {
         if (trainNumber == null) {
             return null;
         }
         return trainHashtable.get(trainNumber.trim().toUpperCase());
+    }
+
+    public Train getTrainByNumber(String trainNumber) {
+        if (trainNumber == null) {
+            return null;
+        }
+        String key = trainNumber.trim().toUpperCase();
+        Train existing = trainHashtable.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        if (catalogService != null) {
+            return catalogService.ensureTrainMaterialized(key);
+        }
+        return null;
     }
 
     /**

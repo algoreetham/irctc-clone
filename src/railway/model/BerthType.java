@@ -10,6 +10,7 @@ public enum BerthType {
     SIDE_LOWER("SL", "Side Lower Berth"),
     SIDE_UPPER("SU", "Side Upper Berth"),
     WINDOW("WS", "Window Seat"),
+    MIDDLE_SEAT("MS", "Middle Seat"),
     AISLE("AS", "Aisle Seat");
 
     private final String code;

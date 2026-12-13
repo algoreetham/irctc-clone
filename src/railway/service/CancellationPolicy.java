@@ -96,7 +96,10 @@ public class CancellationPolicy {
         double flatPerSeat;
         TicketClass tc = booking.getTicketClass();
         switch (tc) {
+            case FIRST_AC:
+            case SECOND_AC:
             case AC:
+            case THIRD_ECONOMY:
             case EXECUTIVE_CHAIR_CAR:
                 flatPerSeat = 240.0;
                 break;

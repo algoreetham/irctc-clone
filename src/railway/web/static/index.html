@@ -3,762 +3,1065 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IRCTC Next Generation e-Ticketing System</title>
+    <title>IRCTC • Next Generation Multi-Modal Travel &amp; Rail Portal</title>
     <link rel="stylesheet" href="/css/irctc-theme.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-    <!-- Three.js 3D Engine for Interactive Railway Simulation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+        window.THREE = Object.assign({}, THREE);
+        window.THREE_GLTFLoader = GLTFLoader;
+        window.THREE_RoomEnvironment = RoomEnvironment;
+        window.dispatchEvent(new Event('three-ready'));
+    </script>
 </head>
 <body>
-
-    <!-- 1. SUPER HEADER (CRIS / GOVT OF INDIA / LIVE IST CLOCK) -->
-    <div class="super-header">
-        <div class="irctc-container super-header-content">
-            <div class="gov-logos">
-                <span style="font-size:18px;">🇮🇳</span>
-                <span class="gov-text">GOVERNMENT OF INDIA &bull; MINISTRY OF RAILWAYS &bull; CRIS</span>
-            </div>
-            <div class="clock-and-tools">
-                <span id="ist-clock" class="ist-clock">23-Oct-2026 [00:00:00 IST]</span>
-                <button id="audio-toggle-btn" class="audio-toggle-btn" onclick="toggleAudio()" title="Toggle Web Audio SFX">🔊 Audio ON</button>
-                <div class="top-nav-links">
-                    <a href="javascript:void(0)" onclick="openDisha()">Ask DISHA 2.0</a>
-                    <a href="javascript:void(0)" onclick="switchTab('pnr-tab')">PNR Status</a>
-                    <a href="javascript:void(0)" onclick="switchTab('wl-tab')">Charts / Vacancy</a>
-                    <a href="javascript:void(0)" onclick="showToast('Educational Simulation. All railway data is fictional for academic use.')">Alerts</a>
-                </div>
-            </div>
-        </div>
+    <!-- Subtle Atmospheric Horizon Backdrop (No 3D Canvas) -->
+    <div class="glass-atmosphere" aria-hidden="true">
+        <div class="glass-stars"></div>
+        <div class="glass-horizon-arc"></div>
+        <div class="glass-glow-orb orb-left"></div>
+        <div class="glass-glow-orb orb-right"></div>
     </div>
 
-    <!-- 2. MAIN IRCTC BRAND HEADER -->
-    <header class="irctc-main-header">
-        <div class="irctc-container main-header-row">
-            <a href="javascript:void(0)" class="irctc-brand" onclick="switchTab('search-tab')">
-                <div class="irctc-logo-badge">🚆</div>
-                <div class="brand-details">
-                    <h1>IRCTC</h1>
-                    <p>Next Generation e-Ticketing System</p>
+    <!-- 1. FLOATING CLEAR-GLASS TOP BAR -->
+    <header class="glass-header" id="glass-header">
+        <div class="irctc-container header-shell">
+            <a href="javascript:void(0)" class="brand-lockup" onclick="switchTab('search-tab')">
+                <span class="brand-emblem">✦</span>
+                <div class="brand-text">
+                    <strong>IRCTC</strong>
+                    <span>Next-Gen Bharat Transit</span>
                 </div>
             </a>
-            
-            <div class="header-badges">
-                <div class="swarm-live-pill" onclick="switchTab('search-tab')" title="Local AI Swarm is currently simulating concurrent bookings">
+
+            <nav class="glass-nav-pills" aria-label="Primary navigation">
+                <ul class="irctc-nav-list" role="tablist">
+                    <li><button type="button" class="nav-item-btn active" data-tab="search-tab" role="tab" aria-selected="true">🚆 Trains</button></li>
+                    <li><button type="button" class="nav-item-btn" data-tab="buses-tab" role="tab" aria-selected="false">🚌 Buses</button></li>
+                    <li><button type="button" class="nav-item-btn" data-tab="flights-tab" role="tab" aria-selected="false">✈️ Flights</button></li>
+                    <li><button type="button" class="nav-item-btn" data-tab="metro-tab" role="tab" aria-selected="false">🚇 Metro</button></li>
+                    <li><button type="button" class="nav-item-btn" data-tab="cabs-tab" role="tab" aria-selected="false">🚕 Cabs</button></li>
+                    <li><button type="button" class="nav-item-btn highlight-vacation" data-tab="vacation-tab" role="tab" aria-selected="false">🌴 Vacation</button></li>
+                </ul>
+            </nav>
+
+            <div class="header-utilities">
+                <span id="ist-clock" class="glass-clock">00:00:00 IST</span>
+                <button type="button" id="audio-toggle-btn" class="glass-icon-btn" onclick="toggleAudio()" title="Toggle subtle UI audio">🔊</button>
+                <a href="/coach-3d-preview.html?v=4" class="glass-status-pill" style="text-decoration:none; border-color:rgba(244,114,30,0.42); color:#fdba74;" title="Open Full Interactive 3D Coach Interior Studio">🚆 3D Coaches</a>
+                <button type="button" id="ai-live-trigger-btn" class="glass-status-pill" onclick="openAiLabSection('ai-swarm-tab')" title="Open Background AI &amp; System Demo Console">
                     <span class="radar-pulse"></span>
-                    <span id="swarm-header-status">Local AI Swarm Active</span>
-                </div>
-                <div class="cdap-pill">
-                    🎓 Alliance Univ (E1CSA25306)
-                </div>
+                    <span id="swarm-header-status">AI Live</span>
+                </button>
             </div>
         </div>
     </header>
 
-    <!-- 3. PRIMARY IRCTC NAVIGATION BAR -->
-    <nav class="irctc-navbar" aria-label="Primary navigation">
-        <div class="irctc-container">
-            <ul class="irctc-nav-list" role="tablist">
-                <li><button class="nav-item-btn active" data-tab="search-tab" role="tab" aria-selected="true">🚆 BOOK TICKET</button></li>
-                <li><button class="nav-item-btn" data-tab="availability-tab" role="tab" aria-selected="false">💺 SEAT AVAILABILITY</button></li>
-                <li><button class="nav-item-btn" data-tab="wl-tab" role="tab" aria-selected="false">⏳ WAITING LIST (WL)</button></li>
-                <li><button class="nav-item-btn" data-tab="pnr-tab" role="tab" aria-selected="false">🎫 PNR STATUS</button></li>
-                <li><button class="nav-item-btn" data-tab="history-tab" role="tab" aria-selected="false">📜 BOOKING HISTORY</button></li>
-                <li><button class="nav-item-btn highlight-tatkal" onclick="triggerTatkalRushOnTrain('DEMO101')">⚡ START TATKAL RUSH (&gt;15 BOTS)</button></li>
-                <li><button class="nav-item-btn" data-tab="oop-tab" role="tab" aria-selected="false">💡 ACADEMIC RUBRICS</button></li>
-            </ul>
-        </div>
-    </nav>
+    <!-- 2. MAIN WORKSPACE -->
+    <main class="irctc-container main-stage">
 
-    <!-- 4. RUNNING ANNOUNCEMENT TICKER -->
-    <div class="irctc-ticker-bar">
-        <div class="irctc-container ticker-inner">
-            <span class="ticker-label">NEWS / ALERTS</span>
-            <div class="ticker-marquee">
-                <span class="ticker-text">
-                    ⚡ Concurrent AI Passenger Swarm Active: Autonomous bots are booking and competing in real-time on the same trains! &bull; Senior Citizen 40% Concession applied for passengers age 60+ (Object-Oriented Polymorphism) &bull; Automatic Promotion: When confirmed tickets are cancelled, highest priority Waiting List passengers are immediately promoted! &bull; Academic Simulation for Alliance University B.Tech CSE Course Code: E1CSA25306.
-                </span>
+        <!-- BACKGROUND AI & SYSTEMS DEMO LAB BAR (HIDDEN DURING NORMAL BOOKING) -->
+        <div id="ai-lab-nav" class="glass-card ai-lab-bar hidden" role="navigation" aria-label="AI and System Demo Console">
+            <div class="ai-lab-top">
+                <div class="ai-lab-title">
+                    <span class="radar-pulse"></span>
+                    <div>
+                        <span class="card-kicker">BACKGROUND ENGINE &amp; LIVE DEMONSTRATION</span>
+                        <strong>IRCTC AI Lab &amp; Operations Telemetry</strong>
+                    </div>
+                </div>
+                <button type="button" class="btn-glass-subtle" onclick="switchTab('search-tab')">← Back to Booking App</button>
+            </div>
+            <div class="ai-lab-subtabs">
+                <button type="button" class="chip-btn active" data-ai-tab="ai-swarm-tab" onclick="openAiLabSection('ai-swarm-tab')">🤖 AI Swarm &amp; DISHA</button>
+                <button type="button" class="chip-btn" data-ai-tab="availability-tab" onclick="openAiLabSection('availability-tab')">💺 Availability</button>
+                <button type="button" class="chip-btn" data-ai-tab="wl-tab" onclick="openAiLabSection('wl-tab')">⏳ Waiting List</button>
+                <button type="button" class="chip-btn" data-ai-tab="pnr-tab" onclick="openAiLabSection('pnr-tab')">🎫 PNR Status</button>
+                <button type="button" class="chip-btn" data-ai-tab="history-tab" onclick="openAiLabSection('history-tab')">📜 History</button>
+                <button type="button" class="chip-btn" data-ai-tab="oop-tab" onclick="openAiLabSection('oop-tab')">💡 Rubrics</button>
             </div>
         </div>
-    </div>
 
-    <!-- 5. MAIN CONTENT CONTAINER -->
-    <main class="irctc-container" style="flex: 1;">
-
-        <!-- TAB 1: BOOK TICKET + AI SWARM HERO -->
+        <!-- TAB 1: TRAINS (SLIDE 1: CLEAN STATION-TO-STATION SEARCH -> SLIDE 2: DEDICATED RESULTS) -->
         <section id="search-tab" class="tab-panel active">
 
-            <!-- 3D LIVE RAILWAY TATKAL SPEED SIMULATOR HERO -->
-            <div class="rail-3d-wrapper card">
-                <div class="rail-3d-header">
-                    <div class="rail-3d-title">
-                        <span class="pulse-dot"></span>
-                        <h3>🇮🇳 3D Indian Railways WAP-7 Tatkal Speed Simulator</h3>
-                        <span class="badge-3d">Tatkal Rush Engine</span>
-                    </div>
-                    <div class="rail-3d-controls">
-                        <button type="button" class="ctrl-btn-3d active" onclick="set3dLighting('day')">☀️ Day</button>
-                        <button type="button" class="ctrl-btn-3d" onclick="set3dLighting('sunset')">🌅 Sunset</button>
-                        <button type="button" class="ctrl-btn-3d" onclick="set3dLighting('night')">🌙 Night</button>
-                        <button type="button" class="ctrl-btn-3d" onclick="reset3dCamera()">🎯 Reset Orbit</button>
-                        <button type="button" class="ctrl-btn-3d btn-rush-spark" onclick="boost3dTrainSpeed()">⚡ Speed Boost</button>
+            <!-- SLIDE 1: EDITORIAL HERO + FOCUSED FROM/TO SEARCH CONSOLE -->
+            <div id="trains-search-slide" class="trains-slide">
+                <div class="hero-intro reveal-on-scroll">
+                    <div class="hero-eyebrow">8,990+ STATIONS &bull; 5,186 REAL TRAINS &bull; MULTI-MODAL INDIA</div>
+                    <h1 class="hero-display-title">
+                        Search &amp; Book journeys <span class="accent-sky">anywhere</span> across India
+                    </h1>
+                    <p class="hero-lead">
+                        Check station-to-station availability with direct &amp; alternate interchange rail routes, flights, buses, metro, cabs, and vacation planning.
+                    </p>
+                    <div class="hero-quick-modes">
+                        <button type="button" class="mode-orb-btn active" onclick="switchTab('search-tab')" title="Trains">🚆</button>
+                        <button type="button" class="mode-orb-btn" onclick="switchTab('flights-tab')" title="Flights">✈️</button>
+                        <button type="button" class="mode-orb-btn" onclick="switchTab('buses-tab')" title="Buses">🚌</button>
+                        <button type="button" class="mode-orb-btn" onclick="switchTab('metro-tab')" title="Metro">🚇</button>
+                        <button type="button" class="mode-orb-btn" onclick="switchTab('cabs-tab')" title="Cabs">🚕</button>
+                        <button type="button" class="mode-orb-btn" onclick="switchTab('vacation-tab')" title="Vacation Planner">🌴</button>
                     </div>
                 </div>
-                <div id="rail-3d-viewport" class="rail-3d-viewport">
-                    <canvas id="railway-3d-canvas"></canvas>
-                    <div class="rail-3d-overlay-info">
-                        <span id="rail-3d-train-name">WAP-7 #30201 / Indian Railways Superfast</span> &bull; 
-                        <span id="rail-3d-speed">Tatkal Cruising at 130 km/h</span> &bull; 
-                        <span id="rail-3d-status" style="color:#0f8a3c; font-weight:700;">ON TIME</span> &bull;
-                        <span style="opacity:0.85; font-size:11px;">(Drag with mouse to orbit camera in 3D &bull; Scroll to zoom)</span>
+
+                <!-- CLEAN SINGLE STATION-TO-STATION BOOKING CARD -->
+                <div class="glass-card booking-console search-slide-card reveal-on-scroll">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">SEARCH &amp; AVAILABILITY</span>
+                            <h2>Station-to-Station Journey</h2>
+                        </div>
+                        <span class="glass-badge">24h IRCTC Timetable</span>
                     </div>
+
+                    <form id="search-form" class="booking-form-grid">
+                        <!-- ROUTE SELECTION -->
+                        <div class="route-selection-row">
+                            <div class="input-block">
+                                <label for="source-input">From Station / City</label>
+                                <div class="station-input-wrap">
+                                    <input type="text" id="source-input" value="Bengaluru" placeholder="Code, city or station (e.g. SBC, NDLS)" required autocomplete="off" oninput="onStationAutocomplete('source', this.value)">
+                                    <div id="source-suggestions" class="station-autocomplete-list hidden"></div>
+                                </div>
+                                <div class="popular-chips">
+                                    <button type="button" class="chip-btn" onclick="setStation('source','Bengaluru')">Bengaluru SBC</button>
+                                    <button type="button" class="chip-btn" onclick="setStation('source','Delhi')">Delhi NDLS</button>
+                                    <button type="button" class="chip-btn" onclick="setStation('source','Mumbai')">Mumbai CSMT</button>
+                                </div>
+                            </div>
+
+                            <button type="button" class="swap-btn-glass" title="Swap Stations" aria-label="Swap source and destination stations" onclick="swapStations()">⇅</button>
+
+                            <div class="input-block">
+                                <label for="dest-input">To Station / City</label>
+                                <div class="station-input-wrap">
+                                    <input type="text" id="dest-input" value="Goa" placeholder="Code, city or station (e.g. MAO, MAS, JP)" required autocomplete="off" oninput="onStationAutocomplete('dest', this.value)">
+                                    <div id="dest-suggestions" class="station-autocomplete-list hidden"></div>
+                                </div>
+                                <div class="popular-chips">
+                                    <button type="button" class="chip-btn" onclick="setStation('dest','Goa')">Goa MAO</button>
+                                    <button type="button" class="chip-btn" onclick="setStation('dest','Chennai')">Chennai MAS</button>
+                                    <button type="button" class="chip-btn" onclick="setStation('dest','Mysuru')">Mysuru MYS</button>
+                                    <button type="button" class="chip-btn" onclick="setStation('dest','Hyderabad')">Hyderabad HYB</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- DATE & CLASS -->
+                        <div class="date-class-row">
+                            <div class="input-block">
+                                <label for="travel-date">Journey Date</label>
+                                <input type="date" id="travel-date">
+                            </div>
+                            <div class="input-block">
+                                <label for="class-filter">Travel Class</label>
+                                <select id="class-filter">
+                                    <option value="ALL">All Classes (1A / 2A / 3A / 3E / SL / CC / EC / 2S)</option>
+                                    <option value="FIRST_AC">1A - First AC</option>
+                                    <option value="SECOND_AC">2A - AC 2 Tier</option>
+                                    <option value="AC">3A - AC 3 Tier</option>
+                                    <option value="THIRD_ECONOMY">3E - AC 3 Tier Economy</option>
+                                    <option value="SLEEPER">SL - Sleeper Class</option>
+                                    <option value="CHAIR_CAR">CC - AC Chair Car</option>
+                                    <option value="EXECUTIVE_CHAIR_CAR">EC - Executive Chair Car</option>
+                                    <option value="GENERAL">2S - Second Sitting / General</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- QUOTA & OPTIONS -->
+                        <div class="quota-row">
+                            <div class="input-block">
+                                <label for="quota-select">Reservation Quota</label>
+                                <select id="quota-select">
+                                    <option value="GENERAL">GENERAL (GN)</option>
+                                    <option value="LADIES">LADIES (LD)</option>
+                                    <option value="SR_CITIZEN">SENIOR CITIZEN (SS • 40% OFF)</option>
+                                    <option value="DIVYANGJAN">DIVYANGJAN (HP • 50% OFF)</option>
+                                    <option value="TATKAL">TATKAL (TQ)</option>
+                                    <option value="PREMIUM_TATKAL">PREMIUM TATKAL (PT)</option>
+                                </select>
+                            </div>
+                            <div class="input-block">
+                                <label>Routing Rules</label>
+                                <div class="checkbox-options">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="chk-strict-day" checked> Strict Running Day
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="chk-interchange" checked> Alternate Routes
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SIGNATURE PILL + ARROW BUTTON -->
+                        <div class="cta-pill-group">
+                            <button type="submit" id="search-trains-btn" class="btn-pill-cta">Find Trains</button>
+                            <button type="submit" class="btn-circle-arrow" aria-label="Search Trains">↗</button>
+                        </div>
+                    </form>
                 </div>
             </div>
 
-            <div class="hero-dashboard">
-                
-                <!-- LEFT: IRCTC BOOK TICKET WIDGET -->
-                <div class="card">
-                    <div class="card-header-irctc">
-                        <h2><span>🎫</span> BOOK TICKET</h2>
-                        <span style="font-size:11px; opacity:0.9;">IRCTC Direct Reservation</span>
-                    </div>
-                    <div class="card-body">
-                        <form id="search-form" class="booking-form-grid">
-                            
-                            <!-- ROUTE SELECTION -->
-                            <div class="route-selection-row">
-                                <div class="input-block">
-                                    <label for="source-input">From Station</label>
-                                    <div class="station-input-wrap">
-                                        <input type="text" id="source-input" value="Bengaluru" placeholder="Enter Source (e.g. Bengaluru)" required autocomplete="off">
-                                    </div>
-                                    <div class="popular-chips">
-                                        <button type="button" class="chip-btn" onclick="setStation('source','Bengaluru')">Bengaluru SBC</button>
-                                        <button type="button" class="chip-btn" onclick="setStation('source','Chennai')">Chennai MAS</button>
-                                        <button type="button" class="chip-btn" onclick="setStation('source','Mysuru')">Mysuru MYS</button>
-                                    </div>
-                                </div>
-
-                                <button type="button" class="swap-btn-irctc" title="Swap Stations" aria-label="Swap source and destination stations" onclick="swapStations()">⇄</button>
-
-                                <div class="input-block">
-                                    <label for="dest-input">To Station</label>
-                                    <div class="station-input-wrap">
-                                        <input type="text" id="dest-input" value="Chennai" placeholder="Enter Destination (e.g. Chennai)" required autocomplete="off">
-                                    </div>
-                                    <div class="popular-chips">
-                                        <button type="button" class="chip-btn" onclick="setStation('dest','Chennai')">Chennai MAS</button>
-                                        <button type="button" class="chip-btn" onclick="setStation('dest','Mysuru')">Mysuru MYS</button>
-                                        <button type="button" class="chip-btn" onclick="setStation('dest','Hyderabad')">Hyderabad HYB</button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- DATE & CLASS -->
-                            <div class="date-class-row">
-                                <div class="input-block">
-                                    <label for="travel-date">Journey Date</label>
-                                    <input type="date" id="travel-date">
-                                </div>
-                                <div class="input-block">
-                                    <label for="class-filter">Class Preference</label>
-                                    <select id="class-filter">
-                                        <option value="ALL">All Classes</option>
-                                        <option value="GENERAL">2S - Second Sitting / General</option>
-                                        <option value="SLEEPER">SL - Sleeper Class</option>
-                                        <option value="AC">3A - AC 3 Tier</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- QUOTA SELECTION -->
-                            <div class="quota-row">
-                                <div class="input-block">
-                                    <label for="quota-select">Quota</label>
-                                    <select id="quota-select">
-                                        <option value="GENERAL">GENERAL</option>
-                                        <option value="LADIES">LADIES</option>
-                                        <option value="SR_CITIZEN">LOWER BERTH / SR. CITIZEN (40% OFF)</option>
-                                        <option value="DIVYANGJAN">DIVYANGJAN / UDID (50% OFF)</option>
-                                        <option value="TATKAL">TATKAL</option>
-                                        <option value="PREMIUM_TATKAL">PREMIUM TATKAL</option>
-                                    </select>
-                                </div>
-                                <div class="input-block">
-                                    <label>Booking Concessions</label>
-                                    <div class="checkbox-options">
-                                        <label class="checkbox-label">
-                                            <input type="checkbox" id="chk-flexible" checked> Flexible With Date
-                                        </label>
-                                        <label class="checkbox-label">
-                                            <input type="checkbox" id="chk-berth" checked> Available Berth
-                                        </label>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <button type="submit" class="btn-search-irctc">
-                                <span>Find Trains</span> ➔
-                            </button>
-                        </form>
-
-                        <div class="station-stop-search-bar">
-                            <label for="station-stop-input" style="font-size:11px; font-weight:700; color:#213d77; text-transform:uppercase;">Or Find Trains Halting At Intermediate Station</label>
-                            <div style="display:flex; gap:8px; margin-top:6px;">
-                                <input type="text" id="station-stop-input" placeholder="Station code or name (e.g. KPD, Katpadi, MYA, BZA)" autocomplete="off">
-                                <button type="button" id="station-stop-btn" class="btn-card-schedule" onclick="searchTrainsByStation()">Find Halts</button>
-                            </div>
-                            <div class="popular-chips" style="margin-top:6px;">
-                                <button type="button" class="chip-btn" onclick="searchTrainsByStation('KPD')">Katpadi (KPD)</button>
-                                <button type="button" class="chip-btn" onclick="searchTrainsByStation('MYA')">Mandya (MYA)</button>
-                                <button type="button" class="chip-btn" onclick="searchTrainsByStation('BZA')">Vijayawada (BZA)</button>
-                            </div>
+            <!-- SLIDE 2: DEDICATED RESULTS SLIDE (DIRECT TRAINS, INTERCHANGE & MULTI-MODAL) -->
+            <div id="trains-results-slide" class="trains-slide hidden">
+                <div class="results-slide-topbar glass-card">
+                    <div class="results-topbar-left">
+                        <button type="button" id="back-to-search-btn" class="btn-glass-subtle" onclick="showSearchSlide()">← Back to Search</button>
+                        <div>
+                            <span class="card-kicker">LIVE TIMETABLE RESULTS</span>
+                            <h2 id="results-heading" class="route-info-heading">BENGALURU ➔ GOA</h2>
                         </div>
-                    </div>
-                </div>
-
-                <!-- RIGHT: LOCAL AI PASSENGER SWARM (TATKAL RUSH) STATION -->
-                <div class="card swarm-panel">
-                    <div class="card-header-irctc card-header-orange">
-                        <h2><span>🤖</span> LOCAL AI PASSENGER SWARM</h2>
-                        <span style="font-size:11px; font-weight:700;">Tatkal Rush Simulator</span>
-                    </div>
-                    <div class="card-body" style="display:flex; flex-direction:column; flex:1;">
-                        <div class="swarm-control-bar">
-                            <div style="display:flex; justify-content:space-between; align-items:center;">
-                                <span style="font-size:12px; font-weight:700; color:var(--irctc-navy);">SWARM FREQUENCY:</span>
-                                <div style="display:flex; align-items:center; gap:6px;">
-                                    <label style="font-size:11px; font-weight:600;">Target Train:</label>
-                                    <select id="rush-train-select" style="padding:2px 6px; font-size:11px; border-radius:3px; border:1px solid #c0c4cc;">
-                                        <option value="DEMO101">DEMO101 (Campus Express)</option>
-                                        <option value="12007">12007 (Shatabdi Express)</option>
-                                        <option value="20607">20607 (Vande Bharat)</option>
-                                        <option value="DEMO202">DEMO202 (Student Superfast)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="swarm-modes">
-                                <button type="button" class="swarm-mode-btn" data-mode="OFF">🔴 Pause</button>
-                                <button type="button" class="swarm-mode-btn active" data-mode="NORMAL">🟢 Normal (~3.5s)</button>
-                                <button type="button" class="swarm-mode-btn" data-mode="RUSH">🔥 Rush (~1.2s)</button>
-                            </div>
-                            <button type="button" id="trigger-rush-btn" class="btn-instant-rush">
-                                <span>⚡ Launch Tatkal Rush (>15 Bots on Tatkal Quota)</span>
-                            </button>
-                            <div style="font-size:10.5px; color:#b71c1c; text-align:center; margin-top:5px; font-weight:700;">
-                                ⚡ Concurrency Rule: 50% of Seats (e.g. 40 seats ➔ 20 Bots, strictly &gt;15 bots)!
-                            </div>
-                        </div>
-
-                        <div class="feed-header">
-                            <span class="feed-title">📡 Real-Time AI Passenger Activity</span>
-                            <span style="font-size:11px; color:#666;">Live Multithreaded Feed</span>
-                        </div>
-
-                        <!-- LIVE FEED TERMINAL BOX -->
-                        <div id="ai-live-feed" class="live-feed-box" aria-live="polite">
-                            <!-- Populated dynamically via JS -->
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- TRAIN SEARCH RESULTS -->
-            <div class="train-results-wrap">
-                <div class="results-meta-bar">
-                    <div>
-                        <span style="font-size:11px; text-transform:uppercase; color:#888; font-weight:700;">SEARCH RESULTS</span>
-                        <h3 id="results-heading" class="route-info-heading">BENGALURU ➔ CHENNAI</h3>
                     </div>
                     <div class="filter-sort-controls">
                         <div class="train-type-filter-bar" role="group" aria-label="Filter trains by type">
                             <button type="button" class="chip-btn active" onclick="filterTrainsByType('ALL', this)">All Routes</button>
                             <button type="button" class="chip-btn" onclick="filterTrainsByType('VANDE_BHARAT', this)">⚡ Vande Bharat</button>
                             <button type="button" class="chip-btn" onclick="filterTrainsByType('SHATABDI', this)">⚡ Shatabdi</button>
-                            <button type="button" class="chip-btn" onclick="filterTrainsByType('MAIL_EXPRESS', this)">🚆 Mail / Express</button>
+                            <button type="button" class="chip-btn" onclick="filterTrainsByType('RAJDHANI', this)">👑 Rajdhani</button>
+                            <button type="button" class="chip-btn" onclick="filterTrainsByType('MAIL_EXPRESS', this)">🚆 Express</button>
                         </div>
                         <span id="results-count" class="avail-status-pill available">Searching timetable...</span>
-                        <button type="button" class="chip-btn" onclick="searchTrains('Bengaluru','Chennai')">🔄 Refresh Availability</button>
                     </div>
                 </div>
 
-                <div id="train-results" class="trains-list">
-                    <!-- Train cards dynamically rendered here -->
-                </div>
+                <div id="mode-compare-strip" class="mode-compare-strip hidden"></div>
+                <div id="train-results" class="trains-list"></div>
+                <div id="interchange-results" class="trains-list" style="margin-top:20px;"></div>
             </div>
         </section>
 
-        <!-- TAB 2: SEAT AVAILABILITY -->
-        <section id="availability-tab" class="tab-panel">
-            <div class="card" style="margin:20px 0;">
-                <div class="card-header-irctc">
-                    <h2><span>💺</span> ALL TRAINS LIVE SEAT AVAILABILITY GRID</h2>
-                    <button class="chip-btn" style="background:#fff; color:#213d77;" onclick="loadAvailabilityGrid()">🔄 Refresh</button>
-                </div>
-                <div class="card-body">
-                    <div id="availability-grid-container">
-                        <!-- Populated via JS -->
+        <!-- TAB 2: BUSES (SLIDE 1: SEARCH -> SLIDE 2: RESULTS + SEAT MAP) -->
+        <section id="buses-tab" class="tab-panel">
+            <div id="buses-search-slide" class="trains-slide">
+                <div class="glass-card section-shell search-slide-card">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">KSRTC &bull; MSRTC &bull; HRTC &bull; VOLVO MULTI-AXLE</span>
+                            <h2>🚌 Search Intercity &amp; Hill-Station Buses</h2>
+                        </div>
+                        <span class="glass-badge">Interactive 2+1 / 2+2 Seats</span>
                     </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB 3: WAITING LIST (WL) -->
-        <section id="wl-tab" class="tab-panel">
-            <div style="margin:20px 0;">
-                <div style="background:#fff; border:1px solid #dcdfe6; border-radius:8px; padding:16px 20px; margin-bottom:16px;">
-                    <h3 style="color:#213d77; margin-bottom:6px;">⏳ Waiting List (WL) & Automatic Promotion Engine</h3>
-                    <p style="font-size:13px; color:#555;">
-                        Demonstrates <strong>Course Outcome CO-4 & PrO-8/9</strong>. When all seats are reserved on a train, bookings transition into a FIFO Waiting List queue (up to 100 passengers). A dedicated background daemon thread (<code>WaitingListWorker</code>) monitors seat cancellations and automatically promotes waitlisted passengers using <code>wait()</code> and <code>notifyAll()</code> thread synchronization locks.
-                    </p>
-                </div>
-                <div id="wl-content-area">
-                    <!-- Populated via JS -->
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB 4: PNR STATUS & CANCELLATION -->
-        <section id="pnr-tab" class="tab-panel">
-            <div class="card" style="margin:20px 0; max-width:760px; margin-left:auto; margin-right:auto;">
-                <div class="card-header-irctc">
-                    <h2><span>🎫</span> PASSENGER CURRENT STATUS ENQUIRY (PNR)</h2>
-                </div>
-                <div class="card-body">
-                    <form id="pnr-form" style="display:flex; gap:12px; margin-bottom:20px;">
-                        <input type="text" id="pnr-search-input" placeholder="Enter 10-Digit PNR (e.g. PNR-1001)" required style="flex:1; padding:10px 14px; border:1px solid #c0c4cc; border-radius:4px; font-weight:600; text-transform:uppercase;">
-                        <button type="submit" class="btn-search-irctc" style="padding:10px 20px; font-size:13px;">Get Status</button>
+                    <form id="bus-search-form" class="booking-form-grid" onsubmit="event.preventDefault(); searchBusesUi();">
+                        <div class="date-class-row">
+                            <div class="input-block">
+                                <label for="bus-source">From City</label>
+                                <input type="text" id="bus-source" value="Bengaluru" placeholder="From City (e.g. Bengaluru, Delhi)" required>
+                            </div>
+                            <div class="input-block">
+                                <label for="bus-dest">To City</label>
+                                <input type="text" id="bus-dest" value="Goa" placeholder="To City (e.g. Goa, Coorg, Manali)" required>
+                            </div>
+                        </div>
+                        <div class="input-block">
+                            <label for="bus-date">Journey Date</label>
+                            <input type="date" id="bus-date">
+                        </div>
+                        <div class="popular-chips">
+                            <button type="button" class="chip-btn" onclick="quickSearchBus('Bengaluru','Goa')">Bengaluru ➔ Goa</button>
+                            <button type="button" class="chip-btn" onclick="quickSearchBus('Bengaluru','Coorg')">Bengaluru ➔ Coorg</button>
+                            <button type="button" class="chip-btn" onclick="quickSearchBus('Delhi','Manali')">Delhi ➔ Manali</button>
+                            <button type="button" class="chip-btn" onclick="quickSearchBus('Chennai','Pondicherry')">Chennai ➔ Pondicherry</button>
+                        </div>
+                        <div class="cta-pill-group">
+                            <button type="submit" id="search-buses-btn" class="btn-pill-cta">Search Buses</button>
+                            <button type="submit" class="btn-circle-arrow" aria-label="Search Buses">↗</button>
+                        </div>
                     </form>
-                    <div id="pnr-result-box">
-                        <div style="background:#f4f6fa; border:1px dashed #c0c4cc; border-radius:6px; padding:24px; text-align:center; color:#666; font-size:13px;">
-                            Enter your reservation PNR number above to query real-time confirmation status, coach allocation, or process ticket cancellation.
+                </div>
+            </div>
+            <div id="buses-results-slide" class="trains-slide hidden">
+                <div class="results-slide-topbar glass-card">
+                    <div class="results-topbar-left">
+                        <button type="button" class="btn-glass-subtle" onclick="showModeSlide('buses','search')">← Back to Search</button>
+                        <div>
+                            <span class="card-kicker">INTERCITY COACH AVAILABILITY</span>
+                            <h2 id="buses-results-heading" class="route-info-heading">BUS ROUTES &amp; SEAT MAP</h2>
                         </div>
                     </div>
                 </div>
+                <div id="bus-results-container"></div>
             </div>
         </section>
 
-        <!-- TAB 5: BOOKING HISTORY -->
-        <section id="history-tab" class="tab-panel">
-            <div class="card" style="margin:20px 0;">
-                <div class="card-header-irctc">
-                    <h2><span>📜</span> RESERVATION TRANSACTION AUDIT HISTORY</h2>
-                    <button class="chip-btn" style="background:#fff; color:#213d77;" onclick="loadBookingHistory(activeHistoryFilter)">🔄 Refresh History</button>
-                </div>
-                <div class="card-body">
-                    <div class="history-toolbar">
-                        <div class="train-type-filter-bar" role="group" aria-label="Filter bookings by status">
-                            <button type="button" class="chip-btn active" onclick="loadBookingHistory('ALL', this)">All Bookings</button>
-                            <button type="button" class="chip-btn" onclick="loadBookingHistory('CONFIRMED', this)">✅ Confirmed</button>
-                            <button type="button" class="chip-btn" onclick="loadBookingHistory('WAITING_LIST', this)">⏳ Waitlisted</button>
-                            <button type="button" class="chip-btn" onclick="loadBookingHistory('CANCELLED', this)">❌ Cancelled</button>
+        <!-- TAB 3: FLIGHTS (SLIDE 1: SEARCH -> SLIDE 2: RESULTS + AIRCRAFT SEAT MAP) -->
+        <section id="flights-tab" class="tab-panel">
+            <div id="flights-search-slide" class="trains-slide">
+                <div class="glass-card section-shell search-slide-card">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">121 INDIAN AIRPORTS &bull; 1,373 SCHEDULES</span>
+                            <h2>✈️ Search Domestic Flights</h2>
                         </div>
-                        <input type="search" id="history-search-input" class="history-search-input" placeholder="Search PNR, passenger, train..." aria-label="Search bookings by PNR, passenger, or train" oninput="filterBookingHistoryByQuery()">
-                        <div id="history-summary-bar" class="history-summary-chips" aria-live="polite"></div>
+                        <span class="glass-badge">Cabin Seat Picker</span>
                     </div>
-                    <div id="history-content-area">
-                        <!-- Populated via JS -->
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB 6: ACADEMIC CDAP RUBRICS -->
-        <section id="oop-tab" class="tab-panel">
-            <div class="card" style="margin:20px 0;">
-                <div class="card-header-irctc">
-                    <h2><span>🎓</span> ALLIANCE UNIVERSITY COURSE OUTCOME MAPPING (E1CSA25306)</h2>
-                </div>
-                <div class="card-body">
-                    <table class="ers-table">
-                        <thead>
-                            <tr>
-                                <th>Outcome</th>
-                                <th>Rubric Description</th>
-                                <th>Implementation in Codebase</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td><strong>CO-1</strong></td>
-                                <td>Classes, Methods, Static/Final Members</td>
-                                <td><code>Train.java</code>, <code>Passenger.java</code>, synchronized seat limits, immutable constants.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>CO-2</strong></td>
-                                <td>Inheritance, Polymorphism & Concessions</td>
-                                <td><code>SeniorPassenger extends Passenger</code> (40% discount for age 60+), dynamic polymorphism via <code>Ticket</code> hierarchy (<code>GeneralTicket</code>, <code>SleeperTicket</code>, <code>ACTicket</code>).</td>
-                            </tr>
-                            <tr>
-                                <td><strong>CO-3</strong></td>
-                                <td>Multithreading & Synchronization</td>
-                                <td><code>AiSwarmManager</code> (concurrent bots hitting the same train), <code>WaitingListWorker</code> daemon, thread-safe <code>Train.reserveSeats()</code> preventing race conditions.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>CO-4</strong></td>
-                                <td>Collections & Waiting List Queues</td>
-                                <td>FIFO <code>Queue&lt;Booking&gt;</code> for Waiting List, <code>Stack&lt;Booking&gt;</code> for audit trail, <code>Hashtable&lt;String, Train&gt;</code> for O(1) indexed lookups, Stream API & Lambdas.</td>
-                            </tr>
-                            <tr>
-                                <td><strong>CO-5</strong></td>
-                                <td>JDBC Persistence & Web Server</td>
-                                <td><code>JdbcBookingRepository</code> (SQLite <code>PreparedStatement</code> & atomic transactions), zero-dependency built-in <code>WebServer</code> serving REST endpoints.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- 6. BOOKING MODAL -->
-    <div id="booking-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-train-info">
-        <div class="card" style="max-width:540px; width:100%; border-radius:8px; overflow:hidden;">
-            <div class="card-header-irctc">
-                <h2><span>✍️</span> PASSENGER DETAILS &amp; BOOKING</h2>
-                <button type="button" aria-label="Close booking dialog" style="background:transparent; border:none; color:#fff; font-size:22px; cursor:pointer;" onclick="closeModal('booking-modal')">&times;</button>
-            </div>
-            <div class="card-body">
-                <div style="background:#eef2f8; border:1px solid #d0d7e5; border-radius:4px; padding:10px 14px; margin-bottom:16px;">
-                    <span style="font-size:11px; color:#555; font-weight:700;">SELECTED TRAIN</span>
-                    <h4 id="modal-train-info" style="color:#213d77; font-size:14px; margin-top:2px;">DEMO101 - Campus Express</h4>
-                </div>
-
-                <!-- Senior discount preview banner -->
-                <div id="senior-discount-banner" style="display:none; background:#ede7f6; border:1px solid #d1c4e9; color:#4527a0; border-radius:4px; padding:8px 12px; font-size:12px; font-weight:700; margin-bottom:14px;">
-                    👵 <strong>Senior Citizen Concession Applied!</strong> 40% discount will be deducted automatically from the base fare.
-                </div>
-
-                <!-- Divyangjan concession banner -->
-                <div id="divyang-discount-banner" style="display:none; background:#e8f5e9; border:1px solid #a5d6a7; color:#1b5e20; border-radius:4px; padding:8px 12px; font-size:12px; font-weight:700; margin-bottom:14px;">
-                    ♿ <strong>Divyangjan Concession Applied!</strong> 50% statutory discount &amp; Lower Berth priority with valid UDID card.
-                </div>
-
-                <!-- Tatkal advisory banner -->
-                <div id="tatkal-modal-banner" style="display:none; background:#fff3e0; border:1px solid #ffe0b2; color:#e65100; border-radius:4px; padding:8px 12px; font-size:12px; font-weight:700; margin-bottom:14px;">
-                    ⚡ <strong>IRCTC Tatkal Quota:</strong> Dynamic surcharge applies (+₹300 for AC, +₹150 for Sleeper, +₹50 for 2S). No concessions applicable under official Indian Railways Tatkal rules.
-                </div>
-
-                <form id="booking-form" class="booking-form-grid">
-                    <input type="hidden" id="book-train-number">
-
-                    <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:12px;">
-                        <div class="input-block">
-                            <label for="book-passenger-name">Passenger Full Name</label>
-                            <input type="text" id="book-passenger-name" placeholder="e.g. Ramesh Kumar" required autocomplete="name">
+                    <form id="flight-search-form" class="booking-form-grid" onsubmit="event.preventDefault(); searchFlightsUi();">
+                        <div class="date-class-row">
+                            <div class="input-block">
+                                <label for="flight-source">Origin Airport / City</label>
+                                <input type="text" id="flight-source" value="Delhi" placeholder="From City / IATA (e.g. DEL, BLR)" required>
+                            </div>
+                            <div class="input-block">
+                                <label for="flight-dest">Destination Airport / City</label>
+                                <input type="text" id="flight-dest" value="Bengaluru" placeholder="To City / IATA (e.g. BLR, BOM)" required>
+                            </div>
                         </div>
                         <div class="input-block">
-                            <label for="book-quota">Booking Quota</label>
-                            <select id="book-quota" onchange="handleModalQuotaChange()">
-                                <option value="GENERAL">GENERAL</option>
-                                <option value="SENIOR_CITIZEN">👵 SENIOR CITIZEN (40% OFF)</option>
-                                <option value="DIVYANGJAN">♿ DIVYANGJAN (50% OFF)</option>
-                                <option value="TATKAL">⚡ TATKAL (Fast Track)</option>
+                            <label for="flight-date">Departure Date</label>
+                            <input type="date" id="flight-date">
+                        </div>
+                        <div class="popular-chips">
+                            <button type="button" class="chip-btn" onclick="quickSearchFlight('DEL','BLR')">DEL ➔ BLR</button>
+                            <button type="button" class="chip-btn" onclick="quickSearchFlight('DEL','BOM')">DEL ➔ BOM</button>
+                            <button type="button" class="chip-btn" onclick="quickSearchFlight('BLR','MAA')">BLR ➔ MAA</button>
+                            <button type="button" class="chip-btn" onclick="quickSearchFlight('BLR','GOI')">BLR ➔ GOI</button>
+                        </div>
+                        <div class="cta-pill-group">
+                            <button type="submit" id="search-flights-btn" class="btn-pill-cta">Search Flights</button>
+                            <button type="submit" class="btn-circle-arrow" aria-label="Search Flights">↗</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div id="flights-results-slide" class="trains-slide hidden">
+                <div class="results-slide-topbar glass-card">
+                    <div class="results-topbar-left">
+                        <button type="button" class="btn-glass-subtle" onclick="showModeSlide('flights','search')">← Back to Search</button>
+                        <div>
+                            <span class="card-kicker">DOMESTIC FLIGHT INVENTORY</span>
+                            <h2 id="flights-results-heading" class="route-info-heading">AVAILABLE FLIGHTS</h2>
+                        </div>
+                    </div>
+                </div>
+                <div id="flight-results-container"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: METRO (SLIDE 1: STATION-TO-STATION SEARCH -> SLIDE 2: ROUTE + QR PASS) -->
+        <section id="metro-tab" class="tab-panel">
+            <div id="metro-search-slide" class="trains-slide">
+                <div class="glass-card section-shell search-slide-card">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">DELHI &bull; BENGALURU &bull; CHENNAI &bull; HYDERABAD &bull; MUMBAI &bull; KOLKATA &bull; KOCHI &bull; PUNE</span>
+                            <h2>🚇 Search Metro Stations &amp; Routes</h2>
+                        </div>
+                        <span class="glass-badge">Yellow &amp; Pink Lines Active</span>
+                    </div>
+                    <form id="metro-search-form" class="booking-form-grid" onsubmit="event.preventDefault(); findMetroRouteUi();">
+                        <div class="input-block">
+                            <label for="metro-city-select">Metro Network</label>
+                            <select id="metro-city-select" onchange="loadMetroStationsUi(this.value)">
+                                <option value="Bengaluru">Bengaluru (Namma Metro)</option>
+                                <option value="Delhi">Delhi (DMRC)</option>
+                                <option value="Chennai">Chennai (CMRL)</option>
+                                <option value="Hyderabad">Hyderabad (HMRL)</option>
+                                <option value="Mumbai">Mumbai Metro</option>
+                                <option value="Kolkata">Kolkata Metro</option>
+                                <option value="Kochi">Kochi Metro</option>
+                                <option value="Pune">Pune Metro</option>
                             </select>
                         </div>
+                        <div class="date-class-row">
+                            <div class="input-block">
+                                <label for="metro-from-select">From Station</label>
+                                <select id="metro-from-select"></select>
+                            </div>
+                            <div class="input-block">
+                                <label for="metro-to-select">To Station</label>
+                                <select id="metro-to-select"></select>
+                            </div>
+                        </div>
+                        <div class="cta-pill-group">
+                            <button type="submit" id="search-metro-btn" class="btn-pill-cta">Find Metro Route</button>
+                            <button type="submit" class="btn-circle-arrow" aria-label="Find Metro Route">↗</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div id="metro-results-slide" class="trains-slide hidden">
+                <div class="results-slide-topbar glass-card">
+                    <div class="results-topbar-left">
+                        <button type="button" class="btn-glass-subtle" onclick="showModeSlide('metro','search')">← Back to Search</button>
+                        <div>
+                            <span class="card-kicker">DIJKSTRA SHORTEST METRO CORRIDOR</span>
+                            <h2 id="metro-results-heading" class="route-info-heading">METRO ROUTE &amp; QR PASS</h2>
+                        </div>
                     </div>
+                </div>
+                <div id="metro-route-container"></div>
+            </div>
+        </section>
 
-                    <div id="divyang-card-row" class="input-block" style="display:none;">
-                        <label for="book-udid-card">UDID / Disability Certificate Number</label>
-                        <input type="text" id="book-udid-card" placeholder="e.g. UDID-2026-KA01" oninput="updateModalFarePreview()">
+        <!-- TAB 5: CABS (SLIDE 1: CITY -> AREA ZONE SELECT -> SLIDE 2: LIVE UBER / OSM / OSRM MAP) -->
+        <section id="cabs-tab" class="tab-panel">
+            <div id="cabs-search-slide" class="trains-slide">
+                <div class="glass-card section-shell search-slide-card">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">AREA-ZONED DISPATCH &bull; UBER DEEP LINK &bull; OPENSTREETMAP + OSRM</span>
+                            <h2>🚕 Book City-Area Cabs (No Inter-City Guesswork)</h2>
+                        </div>
+                        <span class="glass-badge">10 Active Cab Cities</span>
                     </div>
-
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <form id="cab-search-form" class="booking-form-grid" onsubmit="event.preventDefault(); estimateCabUi();">
                         <div class="input-block">
-                            <label for="book-passenger-age">Age (Years)</label>
-                            <input type="number" id="book-passenger-age" min="1" max="110" placeholder="e.g. 62" required>
+                            <label for="cab-city-select">1. Select Service City (Cabs Operate Within Selected City Areas)</label>
+                            <select id="cab-city-select" onchange="loadCabAreasForCity(this.value)">
+                                <option value="Bengaluru">Bengaluru (Active — 12 Sectors &amp; Airport)</option>
+                                <option value="Delhi">Delhi NCR (Active — 10 Sectors &amp; IGI)</option>
+                                <option value="Mumbai">Mumbai (Active — 10 Sectors &amp; CSMIA)</option>
+                                <option value="Chennai">Chennai (Active — 8 Sectors &amp; MAA)</option>
+                                <option value="Hyderabad">Hyderabad (Active — 8 Sectors &amp; RGIA)</option>
+                                <option value="Kolkata">Kolkata (Active — 7 Sectors &amp; CCU)</option>
+                                <option value="Pune">Pune (Active — 7 Sectors)</option>
+                                <option value="Goa">Goa (Active — North/South Zones &amp; Dabolim)</option>
+                                <option value="Mysuru">Mysuru (Active — Heritage &amp; Junction Zones)</option>
+                                <option value="Jaipur">Jaipur (Active — Pink City &amp; Airport)</option>
+                            </select>
+                        </div>
+                        <div class="date-class-row">
+                            <div class="input-block">
+                                <label for="cab-from-area">2. Pickup Area / Landmark</label>
+                                <select id="cab-from-area"></select>
+                            </div>
+                            <div class="input-block">
+                                <label for="cab-to-area">3. Drop Area / Landmark</label>
+                                <select id="cab-to-area"></select>
+                            </div>
                         </div>
                         <div class="input-block">
-                            <label for="book-seat-count">No. of Berths</label>
-                            <input type="number" id="book-seat-count" min="1" max="6" value="1" required>
+                            <label for="cab-vehicle">4. Ride Category</label>
+                            <select id="cab-vehicle">
+                                <option value="AUTO">🛺 Uber / OpenAuto (₹13/km)</option>
+                                <option value="MINI">🚗 UberGo / Hatchback Mini (₹15/km)</option>
+                                <option value="EV">⚡ Uber Green / Electric EV (₹16/km)</option>
+                                <option value="SEDAN" selected>🚘 Uber Premier / Sedan (₹18/km)</option>
+                                <option value="SUV">🚙 UberXL / 6-Seater SUV (₹23/km)</option>
+                            </select>
+                        </div>
+                        <div class="cta-pill-group">
+                            <button type="submit" id="search-cabs-btn" class="btn-pill-cta">Find Cabs &amp; Live Map</button>
+                            <button type="submit" class="btn-circle-arrow" aria-label="Find Area Cabs">↗</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div id="cabs-results-slide" class="trains-slide hidden">
+                <div class="results-slide-topbar glass-card">
+                    <div class="results-topbar-left">
+                        <button type="button" class="btn-glass-subtle" onclick="showModeSlide('cabs','search')">← Change Area / City</button>
+                        <div>
+                            <span class="card-kicker">LIVE OPENSTREETMAP SECTOR ROUTE &amp; UBER DISPATCH</span>
+                            <h2 id="cabs-results-heading" class="route-info-heading">AREA CAB ESTIMATE</h2>
                         </div>
                     </div>
+                </div>
+                <div id="cab-live-map-card" class="glass-card" style="margin-bottom:16px; padding:14px;">
+                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+                        <span id="cab-map-route-stats" style="font-size:12px; font-weight:700; color:#E9D9CA;">📍 Initializing live OpenStreetMap + OSRM sector route...</span>
+                        <span class="avail-status-pill available" id="cab-live-radar-badge">🚕 6 Cabs Nearby</span>
+                    </div>
+                    <div id="cab-live-map" class="cab-live-map"></div>
+                </div>
+                <div id="cab-result-container"></div>
+            </div>
+        </section>
 
-                    <div class="input-block">
-                        <label for="book-ticket-class">Travel Class</label>
-                        <select id="book-ticket-class" onchange="updateModalFarePreview()">
-                            <option value="GENERAL">2S - Second Sitting / General</option>
-                            <option value="SLEEPER">SL - Sleeper Class</option>
-                            <option value="AC">3A - AC 3 Tier</option>
-                            <option value="CHAIR_CAR">CC - AC Chair Car</option>
-                            <option value="EXECUTIVE_CHAIR_CAR">EC - Executive Chair Car</option>
+        <!-- TAB 6: DESIGNATED VACATION PLANNER (SLIDE 1: SEARCH -> SLIDE 2: FULL ITINERARY) -->
+        <section id="vacation-tab" class="tab-panel">
+            <div id="vacation-search-slide" class="trains-slide">
+                <div class="glass-card section-shell">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">END-TO-END A ➔ B DESTINATION STUDIO</span>
+                            <h2>🌴 Vacation Planner: Search Destination</h2>
+                        </div>
+                    </div>
+                    <form id="vacation-form" class="vacation-search-grid" onsubmit="event.preventDefault(); loadVacationPlanUi();">
+                        <div class="input-block">
+                            <label for="vac-source">Origin (A)</label>
+                            <input type="text" id="vac-source" value="Bengaluru" placeholder="e.g. Bengaluru, Delhi" required>
+                        </div>
+                        <div class="input-block">
+                            <label for="vac-dest">Destination (B)</label>
+                            <input type="text" id="vac-dest" value="Goa" placeholder="e.g. Goa, Mysuru, Munnar, Jaipur" required>
+                        </div>
+                        <div class="input-block">
+                            <label for="vac-days">Days</label>
+                            <input type="number" id="vac-days" min="1" max="10" value="3">
+                        </div>
+                        <div class="input-block">
+                            <label for="vac-travelers">Travellers</label>
+                            <input type="number" id="vac-travelers" min="1" max="12" value="2">
+                        </div>
+                        <div class="input-block">
+                            <label for="vac-budget">Budget Tier</label>
+                            <select id="vac-budget">
+                                <option value="BACKPACKER">Backpacker (Budget)</option>
+                                <option value="COMFORT" selected>Comfort (Balanced)</option>
+                                <option value="LUXURY">Luxury (4-5 Star)</option>
+                            </select>
+                        </div>
+                        <div class="input-block" style="justify-content:flex-end;">
+                            <div class="cta-pill-group compact">
+                                <button type="submit" id="search-vacation-btn" class="btn-pill-cta">Plan Trip</button>
+                                <button type="submit" class="btn-circle-arrow" aria-label="Build Vacation Plan">↗</button>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="popular-chips" style="margin-top:12px;">
+                        <button type="button" class="chip-btn" onclick="quickPlanVacation('Bengaluru','Goa')">Bengaluru ➔ Goa</button>
+                        <button type="button" class="chip-btn" onclick="quickPlanVacation('Bengaluru','Mysuru')">Bengaluru ➔ Mysuru</button>
+                        <button type="button" class="chip-btn" onclick="quickPlanVacation('Bengaluru','Munnar')">Bengaluru ➔ Munnar</button>
+                        <button type="button" class="chip-btn" onclick="quickPlanVacation('Mumbai','Delhi')">Mumbai ➔ Delhi</button>
+                        <button type="button" class="chip-btn" onclick="quickPlanVacation('Chennai','Hyderabad')">Chennai ➔ Hyderabad</button>
+                        <button type="button" class="chip-btn" onclick="quickPlanVacation('Delhi','Jaipur')">Delhi ➔ Jaipur</button>
+                    </div>
+                </div>
+
+                <!-- CURATED DESTINATIONS SHOWCASE IN VACATION SEARCH SLIDE -->
+                <div class="glass-card section-shell showcase-bento" style="margin-top:16px;">
+                    <div class="glass-card-head">
+                        <div>
+                            <span class="card-kicker">CURATED ESCAPES</span>
+                            <h2>Popular Indian Vacations</h2>
+                        </div>
+                    </div>
+                    <div class="dest-bento-grid">
+                        <div class="dest-photo-card theme-mysuru" onclick="openVacationForDestination('Bengaluru','Mysuru')">
+                            <div class="dest-card-top">
+                                <span class="dest-code-tag">MYS</span>
+                                <span class="dest-price-pill">From ₹150</span>
+                            </div>
+                            <div class="dest-card-bottom">
+                                <div>
+                                    <strong>Mysuru, Karnataka</strong>
+                                    <span>Palaces &bull; 3h by Vande Bharat</span>
+                                </div>
+                                <span class="mini-arrow-circle">↗</span>
+                            </div>
+                        </div>
+                        <div class="dest-photo-card theme-jaipur" onclick="openVacationForDestination('Delhi','Jaipur')">
+                            <div class="dest-card-top">
+                                <span class="dest-code-tag">JP</span>
+                                <span class="dest-price-pill">From ₹210</span>
+                            </div>
+                            <div class="dest-card-bottom">
+                                <div>
+                                    <strong>Jaipur, Rajasthan</strong>
+                                    <span>Forts &bull; Shatabdi &amp; Buses</span>
+                                </div>
+                                <span class="mini-arrow-circle">↗</span>
+                            </div>
+                        </div>
+                        <div class="dest-photo-card theme-munnar" onclick="openVacationForDestination('Bengaluru','Munnar')">
+                            <div class="dest-card-top">
+                                <span class="dest-code-tag">MNR</span>
+                                <span class="dest-price-pill">From ₹1,380</span>
+                            </div>
+                            <div class="dest-card-bottom">
+                                <div>
+                                    <strong>Munnar, Kerala</strong>
+                                    <span>Tea Hills &bull; 80+ Hotels</span>
+                                </div>
+                                <span class="mini-arrow-circle">↗</span>
+                            </div>
+                        </div>
+                        <div class="dest-photo-card theme-goa" onclick="openVacationForDestination('Bengaluru','Goa')">
+                            <div class="dest-card-top">
+                                <span class="dest-code-tag">MAO</span>
+                                <span class="dest-price-pill">From ₹490</span>
+                            </div>
+                            <div class="dest-card-bottom">
+                                <div>
+                                    <strong>Goa Coastline</strong>
+                                    <span>Beaches &bull; Rail, Flights &amp; Bus</span>
+                                </div>
+                                <span class="mini-arrow-circle">↗</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="vacation-results-slide" class="trains-slide hidden">
+                <div class="results-slide-topbar glass-card">
+                    <div class="results-topbar-left">
+                        <button type="button" class="btn-glass-subtle" onclick="showModeSlide('vacation','search')">← Back to Search</button>
+                        <div>
+                            <span class="card-kicker">CURATED ITINERARY, ROOMS &amp; PLACES</span>
+                            <h2 id="vacation-results-heading" class="route-info-heading">VACATION PLAN</h2>
+                        </div>
+                    </div>
+                </div>
+                <div id="vacation-plan-container"></div>
+            </div>
+        </section>
+
+        <!-- AI SECTION 1: MULTITHREADED AI SWARM & ASK DISHA (ISOLATED FROM MAIN BOOKING UI) -->
+        <section id="ai-swarm-tab" class="tab-panel">
+            <div class="glass-card section-shell swarm-panel">
+                <div class="glass-card-head">
+                    <div>
+                        <span class="card-kicker">MULTITHREADED SIMULATION &amp; CONCIERGE</span>
+                        <h2>🤖 Local AI Passenger Swarm &amp; Ask DISHA 2.0</h2>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <select id="rush-train-select" class="glass-mini-select" aria-label="Target Train for Tatkal Rush">
+                            <option value="DEMO101">DEMO101 (Campus Exp)</option>
+                            <option value="12007">12007 (Shatabdi)</option>
+                            <option value="20607">20607 (Vande Bharat)</option>
+                            <option value="DEMO202">DEMO202 (Superfast)</option>
                         </select>
+                        <button type="button" class="btn-pill-cta" style="padding:8px 16px; flex:0 0 auto;" onclick="openDisha()">Launch Ask DISHA 2.0 ↗</button>
                     </div>
+                </div>
+                <div class="swarm-modes">
+                    <button type="button" class="swarm-mode-btn" data-mode="OFF">Pause</button>
+                    <button type="button" class="swarm-mode-btn active" data-mode="NORMAL">Normal</button>
+                    <button type="button" class="swarm-mode-btn" data-mode="RUSH">Rush</button>
+                    <button type="button" id="trigger-rush-btn" class="btn-rush-pill">⚡ Launch Tatkal Rush</button>
+                </div>
+                <div id="ai-live-feed" class="live-feed-box" aria-live="polite"></div>
+            </div>
+        </section>
 
-                    <div id="modal-fare-preview" class="fare-preview-box" aria-live="polite">
-                        <span>Estimated Fare Breakdown: calculating...</span>
+        <!-- AI SECTION 2: SEAT AVAILABILITY -->
+        <section id="availability-tab" class="tab-panel">
+            <div class="glass-card section-shell">
+                <div class="glass-card-head">
+                    <div>
+                        <span class="card-kicker">LIVE BERTH INVENTORY</span>
+                        <h2>💺 Featured &amp; Active Train Availability</h2>
                     </div>
+                    <button type="button" class="btn-glass-subtle" onclick="loadAvailabilityGrid()">🔄 Refresh</button>
+                </div>
+                <div id="availability-grid-container"></div>
+            </div>
+        </section>
 
-                    <div style="background:#fafafa; border:1px solid #eee; border-radius:4px; padding:10px 12px;">
-                        <label class="checkbox-label">
-                            <input type="checkbox" id="book-fail-payment">
-                            <span style="font-size:12px; color:#b71c1c; font-weight:600;">Simulate Bank Payment Failure (Test Rollback)</span>
-                        </label>
+        <!-- TAB 8: WAITING LIST (WL) -->
+        <section id="wl-tab" class="tab-panel">
+            <div class="glass-card section-shell" style="margin-bottom:16px;">
+                <span class="card-kicker">FIFO QUEUE &amp; DAEMON PROMOTION</span>
+                <h2 style="margin-top:4px;">⏳ Waiting List &amp; Auto-Promotion Engine</h2>
+                <p style="font-size:13px; color:var(--text-muted); margin-top:6px;">
+                    When seats on a train reach zero, reservations enter a FIFO Waiting List queue (up to 100 passengers). Cancelling any confirmed ticket triggers <code>WaitingListWorker</code> via <code>wait()/notifyAll()</code> to auto-promote the top waitlisted passenger.
+                </p>
+            </div>
+            <div id="wl-content-area"></div>
+        </section>
+
+        <!-- TAB 9: PNR STATUS -->
+        <section id="pnr-tab" class="tab-panel">
+            <div class="glass-card section-shell" style="max-width:780px; margin:0 auto;">
+                <div class="glass-card-head">
+                    <div>
+                        <span class="card-kicker">RESERVATION LOOKUP &amp; TIERED REFUND</span>
+                        <h2>🎫 PNR Status &amp; Cancellation</h2>
                     </div>
-
-                    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:8px;">
-                        <button type="button" class="btn-card-rush" style="background:#eee; color:#333; border:1px solid #ccc;" onclick="closeModal('booking-modal')">Cancel</button>
-                        <button type="submit" id="btn-submit-booking" class="btn-search-irctc" style="padding:10px 20px; font-size:13px;">Pay &amp; Confirm Reservation</button>
+                </div>
+                <form id="pnr-form" class="inline-halt-row" style="margin-bottom:18px;">
+                    <input type="text" id="pnr-search-input" placeholder="Enter PNR (e.g. PNR-1001)" required style="text-transform:uppercase;">
+                    <div class="cta-pill-group compact">
+                        <button type="submit" class="btn-pill-cta">Get Status</button>
+                        <button type="submit" class="btn-circle-arrow" aria-label="Lookup PNR">↗</button>
                     </div>
                 </form>
+                <div id="pnr-result-box">
+                    <div class="glass-empty-box">Enter your PNR number above to inspect confirmation status, berth allocation, refund preview, or electronic ticket slip.</div>
+                </div>
             </div>
-        </div>
-    </div>
+        </section>
 
-    <!-- 7. 3D COACH BERTH VISUALIZER MODAL -->
-    <div id="coach-3d-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="coach-3d-train-title">
-        <div class="coach-3d-container">
-            <div class="coach-3d-header">
-                <div style="display:flex; align-items:center; gap:12px;">
-                    <span style="font-size:26px;">💺</span>
+        <!-- TAB 10: BOOKING HISTORY -->
+        <section id="history-tab" class="tab-panel">
+            <div class="glass-card section-shell">
+                <div class="glass-card-head">
                     <div>
-                        <h3 id="coach-3d-train-title" style="font-size:16px; font-weight:800; color:#fff; letter-spacing:0.3px;">DEMO101 - 3D Coach Berth Visualizer</h3>
-                        <span id="coach-3d-subtitle" style="font-size:11.5px; opacity:0.9; color:#fff;">Interactive 3D Compartment Layout &bull; Real-Time AI Swarm Occupancy</span>
+                        <span class="card-kicker">UNIFIED AUDIT LEDGER</span>
+                        <h2>📜 Reservation &amp; Multi-Modal History</h2>
                     </div>
+                    <button type="button" class="btn-glass-subtle" onclick="loadBookingHistory(activeHistoryFilter)">🔄 Refresh</button>
                 </div>
-                <button type="button" class="modal-close-btn" aria-label="Close 3D coach dialog" onclick="closeModal('coach-3d-modal')">&times;</button>
+                <div class="history-toolbar">
+                    <div class="train-type-filter-bar" role="group" aria-label="Filter bookings by status">
+                        <button type="button" class="chip-btn active" onclick="loadBookingHistory('ALL', this)">All</button>
+                        <button type="button" class="chip-btn" onclick="loadBookingHistory('CONFIRMED', this)">Confirmed</button>
+                        <button type="button" class="chip-btn" onclick="loadBookingHistory('WAITING_LIST', this)">Waitlisted</button>
+                        <button type="button" class="chip-btn" onclick="loadBookingHistory('CANCELLED', this)">Cancelled</button>
+                    </div>
+                    <input type="search" id="history-search-input" class="history-search-input" placeholder="Search PNR, passenger, train..." aria-label="Search bookings by PNR, passenger, or train" oninput="filterBookingHistoryByQuery()">
+                    <div id="history-summary-bar" class="history-summary-chips" aria-live="polite"></div>
+                </div>
+                <div id="history-content-area"></div>
+                <div id="multimodal-history-area" style="margin-top:20px;"></div>
             </div>
-            <div class="coach-3d-body">
-                <div class="coach-3d-toolbar">
-                    <div class="coach-tabs">
-                        <button class="coach-tab-btn active" data-class="AC" onclick="switchCoachClass('AC')">AC 3-Tier (B1)</button>
-                        <button class="coach-tab-btn" data-class="SLEEPER" onclick="switchCoachClass('SLEEPER')">Sleeper (S4)</button>
-                        <button class="coach-tab-btn" data-class="GENERAL" onclick="switchCoachClass('GENERAL')">Second Sitting (D2)</button>
-                    </div>
-                    <div class="coach-legend">
-                        <span class="legend-item"><span class="legend-swatch available"></span> Available</span>
-                        <span class="legend-item"><span class="legend-swatch ai-booked"></span> Reserved (AI Swarm)</span>
-                        <span class="legend-item"><span class="legend-swatch tatkal-booked"></span> Tatkal Quota</span>
-                        <span class="legend-item"><span class="legend-swatch senior-booked"></span> Senior Citizen</span>
+        </section>
+
+        <!-- TAB 11: ACADEMIC RUBRICS -->
+        <section id="oop-tab" class="tab-panel">
+            <div class="glass-card section-shell">
+                <div class="glass-card-head">
+                    <div>
+                        <span class="card-kicker">ALLIANCE UNIVERSITY &bull; COURSE CODE E1CSA25306</span>
+                        <h2>💡 Java OOP, Multithreading, Collections &amp; JDBC Mapping</h2>
                     </div>
                 </div>
-
-                <!-- 3D PERSPECTIVE COMPARTMENT STAGE -->
-                <div class="compartment-3d-stage">
-                    <div id="compartment-3d-grid" class="compartment-isometric-grid">
-                        <!-- Populated dynamically via JS -->
-                    </div>
-                </div>
-
-                <div class="coach-stats-footer">
-                    <div class="coach-stat-box">
-                        <span class="stat-lbl">Class Berths:</span>
-                        <span id="coach-total-berths" class="stat-val">36 Berths</span>
-                    </div>
-                    <div class="coach-stat-box">
-                        <span class="stat-lbl">Vacant Berths:</span>
-                        <span id="coach-vacant-berths" class="stat-val" style="color:var(--irctc-green);">18</span>
-                    </div>
-                    <div class="coach-stat-box">
-                        <span class="stat-lbl">AI Booked:</span>
-                        <span id="coach-ai-berths" class="stat-val" style="color:var(--irctc-red);">18</span>
-                    </div>
-                    <button type="button" class="btn-instant-rush" style="margin-left:auto; font-size:11px; padding:6px 14px;" onclick="triggerTatkalRushFromCoach()">
-                        ⚡ Trigger Tatkal Rush on this Coach
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- 8. AUTHENTIC IRCTC ELECTRONIC RESERVATION SLIP (ERS) -->
-    <div id="ers-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Electronic Reservation Slip">
-        <div class="ers-ticket-container">
-            <div class="ers-header">
-                <div>
-                    <h3 style="font-size:16px; font-weight:800; letter-spacing:0.3px;">ELECTRONIC RESERVATION SLIP (ERS)</h3>
-                    <span style="font-size:11px; opacity:0.85;">Indian Railways &bull; IRCTC e-Ticketing Service</span>
-                </div>
-                <div class="ers-header-actions">
-                    <span class="hologram-seal" title="Authentic IRCTC Security Seal">IRCTC SECURE</span>
-                    <button type="button" class="modal-close-btn" aria-label="Close E-Ticket dialog" onclick="closeModal('ers-modal')">&times;</button>
-                </div>
-            </div>
-
-            <div class="ers-body">
-                <div class="ers-watermark-stamp">
-                    <div class="ers-top-meta">
-                        <div>
-                            <span style="font-size:11px; color:#666; font-weight:700;">PNR NUMBER</span>
-                            <div id="ers-pnr" class="pnr-box">PNR-000000</div>
-                        </div>
-                        <div style="text-align:right;">
-                            <span style="font-size:11px; color:#666; font-weight:700;">BOOKING STATUS</span>
-                            <div><span id="ers-status" class="avail-status-pill available">CONFIRMED</span></div>
-                        </div>
-                    </div>
-
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px; margin-bottom:12px;">
-                        <div><strong>Train:</strong> <span id="ers-train">12007 / SHATABDI EXP</span></div>
-                        <div><strong>Class:</strong> <span id="ers-class">AC 3 TIER (3A)</span></div>
-                        <div><strong>Route:</strong> <span id="ers-route">BENGALURU ➔ CHENNAI</span></div>
-                        <div><strong>Seats:</strong> <span id="ers-seats">1 Seat(s)</span></div>
-                        <div><strong>Schedule:</strong> <span id="ers-times">06:00 AM ➔ 11:00 AM</span></div>
-                        <div><strong>Total Fare:</strong> <span id="ers-fare" style="font-weight:800; color:#213d77;">₹420.00</span></div>
-                        <div><strong>Booked On:</strong> <span id="ers-booking-time">-</span></div>
-                        <div><strong>Quota:</strong> <span id="ers-quota">GENERAL</span></div>
-                    </div>
-
-                    <table class="ers-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Passenger Name</th>
-                                <th>Age</th>
-                                <th>Category</th>
-                                <th>Berth Allocation</th>
-                                <th>Concession</th>
-                            </tr>
-                        </thead>
-                        <tbody id="ers-passenger-tbody">
-                            <!-- Populated dynamically -->
-                        </tbody>
-                    </table>
-
-                    <div class="ers-barcode-container" style="margin-top:14px;">
-                        <div class="barcode-strip">
-                            <div class="barcode-lines"></div>
-                            <span id="barcode-pnr-label" class="barcode-label">PNR-000000-IRCTC-SECURE</span>
-                        </div>
-                        <div class="qr-mock-box">
-                            <div class="qr-pattern"></div>
-                            <span style="font-size:9px; color:#888; margin-top:4px;">SCAN FOR TTE</span>
-                        </div>
-                    </div>
-
-                    <div style="font-size:11px; color:#555; border-top:1px dashed #ccc; padding-top:10px; margin-top:12px; line-height:1.4;">
-                        <strong>Important Travel Advisory:</strong>
-                        1. One of the passengers booked on an e-ticket is required to present valid Original Identity Proof during the journey.<br>
-                        2. Valid for the journey specified. Educational simulation record for Alliance University Course Code: E1CSA25306.
-                    </div>
-                </div>
-            </div>
-
-            <div class="ers-footer-actions">
-                <button type="button" class="btn-card-rush" style="background:#eef2f8; color:#213d77; border:1px solid #d0d7e5;" onclick="closeModal('ers-modal')">Close</button>
-                <button type="button" id="ers-copy-pnr-btn" class="btn-card-schedule" onclick="copyPnrToClipboard(document.getElementById('ers-pnr').textContent)">📋 Copy PNR</button>
-                <button type="button" class="btn-search-irctc" style="padding:8px 18px; font-size:12px;" onclick="printErsTicket()">🖨️ Print / Save Ticket</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 8B. TRAIN SCHEDULE & LIVE RUNNING STATUS MODAL -->
-    <div id="schedule-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title">
-        <div class="ers-ticket-container" style="max-width:740px;">
-            <div class="ers-header">
-                <div>
-                    <h3 id="schedule-modal-title" style="font-size:16px; font-weight:800; letter-spacing:0.3px;">TRAIN TIMETABLE &amp; LIVE RUNNING STATUS</h3>
-                    <span id="schedule-modal-subtitle" style="font-size:11px; opacity:0.85;">Indian Railways Route &amp; Live GPS Simulation</span>
-                </div>
-                <button type="button" class="modal-close-btn" aria-label="Close schedule dialog" onclick="closeModal('schedule-modal')">&times;</button>
-            </div>
-            <div class="ers-body" style="background-image:none; padding:20px;">
-                <div id="schedule-live-banner" class="schedule-live-banner" aria-live="polite">
-                    Fetching live running status...
-                </div>
-
-                <div class="schedule-progress-bar-wrap">
-                    <label for="schedule-progress-slider" style="font-size:12px; font-weight:700; color:#213d77;">
-                        Simulated Journey Progress: <span id="schedule-progress-val">45%</span>
-                    </label>
-                    <input type="range" id="schedule-progress-slider" min="0" max="100" value="45">
-                </div>
-
                 <table class="ers-table">
                     <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Code</th>
-                            <th>Station</th>
-                            <th>Arrives</th>
-                            <th>Departs</th>
-                            <th>Halt</th>
-                            <th>Distance</th>
-                            <th>Day</th>
-                        </tr>
+                        <tr><th>Outcome</th><th>Rubric Description</th><th>Implementation in Codebase</th></tr>
                     </thead>
-                    <tbody id="schedule-stops-tbody">
-                        <!-- Populated dynamically -->
+                    <tbody>
+                        <tr><td><strong>CO-1</strong></td><td>Classes, Methods, Encapsulation</td><td><code>Train</code>, <code>Passenger</code>, <code>StationInfo</code>, <code>CoachLayout</code>, synchronized seat limits.</td></tr>
+                        <tr><td><strong>CO-2</strong></td><td>Inheritance, Polymorphism, Interfaces</td><td><code>SeniorPassenger</code> (40%), <code>DivyangPassenger</code> (50%), polymorphic <code>Ticket</code> hierarchy (<code>1A..2S</code>, <code>VandeBharatTicket</code>, <code>TatkalTicket</code>).</td></tr>
+                        <tr><td><strong>CO-3</strong></td><td>Exceptions &amp; Multithreading</td><td><code>SeatUnavailableException</code>, <code>AiSwarmManager</code> concurrent threads, <code>WaitingListWorker</code> <code>wait()/notifyAll()</code>.</td></tr>
+                        <tr><td><strong>CO-4</strong></td><td>Collections, Graphs &amp; Streams</td><td><code>Queue&lt;Booking&gt;</code>, <code>Stack&lt;Booking&gt;</code>, <code>Hashtable</code>, Dijkstra Metro &amp; 1-interchange rail graph, Java Streams.</td></tr>
+                        <tr><td><strong>CO-5</strong></td><td>JDBC Persistence &amp; HTTP Server</td><td><code>JdbcBookingRepository</code> &amp; <code>NetworkCatalogService</code> (SQLite <code>railway.db</code>), REST endpoints &amp; clear-glass UI.</td></tr>
                     </tbody>
                 </table>
             </div>
+        </section>
+    </main>
+
+    <!-- 3. PASSENGER BOOKING MODAL -->
+    <div id="booking-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-train-info">
+        <div class="glass-card modal-sheet" style="max-width:540px;">
+            <div class="glass-card-head">
+                <div>
+                    <span class="card-kicker">RESERVATION CHECKOUT</span>
+                    <h3 id="modal-train-info">DEMO101 - Campus Express</h3>
+                </div>
+                <button type="button" class="modal-close-btn" aria-label="Close booking dialog" onclick="closeModal('booking-modal')">&times;</button>
+            </div>
+
+            <div id="senior-discount-banner" class="glass-alert purple" style="display:none;">
+                👵 <strong>Senior Citizen Concession:</strong> 40% discount deducted automatically.
+            </div>
+            <div id="divyang-discount-banner" class="glass-alert green" style="display:none;">
+                ♿ <strong>Divyangjan Concession:</strong> 50% discount &amp; Lower Berth priority with UDID card.
+            </div>
+            <div id="tatkal-modal-banner" class="glass-alert amber" style="display:none;">
+                ⚡ <strong>Tatkal Quota:</strong> Dynamic surcharge applies; no concessions applicable.
+            </div>
+
+            <form id="booking-form" class="booking-form-grid">
+                <input type="hidden" id="book-train-number">
+                <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:12px;">
+                    <div class="input-block">
+                        <label for="book-passenger-name">Passenger Full Name</label>
+                        <input type="text" id="book-passenger-name" placeholder="e.g. Ramesh Kumar" required autocomplete="name">
+                    </div>
+                    <div class="input-block">
+                        <label for="book-quota">Booking Quota</label>
+                        <select id="book-quota" onchange="handleModalQuotaChange()">
+                            <option value="GENERAL">GENERAL</option>
+                            <option value="SENIOR_CITIZEN">👵 SENIOR CITIZEN (40% OFF)</option>
+                            <option value="DIVYANGJAN">♿ DIVYANGJAN (50% OFF)</option>
+                            <option value="TATKAL">⚡ TATKAL</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="divyang-card-row" class="input-block" style="display:none;">
+                    <label for="book-udid-card">UDID / Disability Card Number</label>
+                    <input type="text" id="book-udid-card" placeholder="e.g. UDID-2026-KA01" oninput="updateModalFarePreview()">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="input-block">
+                        <label for="book-passenger-age">Age (Years)</label>
+                        <input type="number" id="book-passenger-age" min="1" max="110" placeholder="e.g. 32" required>
+                    </div>
+                    <div class="input-block">
+                        <label for="book-seat-count">No. of Berths</label>
+                        <input type="number" id="book-seat-count" min="1" max="6" value="1" required>
+                    </div>
+                </div>
+                <div class="input-block">
+                    <label for="book-ticket-class">Travel Class</label>
+                    <select id="book-ticket-class" onchange="updateModalFarePreview()">
+                        <option value="GENERAL">2S - Second Sitting / General</option>
+                        <option value="SLEEPER">SL - Sleeper Class</option>
+                        <option value="THIRD_ECONOMY">3E - AC 3 Tier Economy</option>
+                        <option value="AC">3A - AC 3 Tier</option>
+                        <option value="SECOND_AC">2A - AC 2 Tier</option>
+                        <option value="FIRST_AC">1A - First AC</option>
+                        <option value="CHAIR_CAR">CC - AC Chair Car</option>
+                        <option value="EXECUTIVE_CHAIR_CAR">EC - Executive Chair Car</option>
+                    </select>
+                </div>
+                <input type="hidden" id="book-preferred-seats" value="">
+                <div class="selected-seats-row" id="booking-seat-picker-row">
+                    <div style="flex:1;">
+                        <span style="font-size:11px; font-weight:700; color:var(--text-muted); display:block;">SPECIFIC SEAT SELECTION (MOVIE-STYLE)</span>
+                        <span id="book-selected-seats-label" style="font-size:12.5px; color:#E9D9CA; font-weight:600;">Auto-assign best available berths</span>
+                    </div>
+                    <button type="button" class="btn-glass-subtle" onclick="openSeatPickerFromBookingModal()">🎟️ Pick Seats</button>
+                </div>
+                <div id="modal-fare-preview" class="fare-preview-box" aria-live="polite">
+                    <span>Estimated Fare Breakdown: calculating...</span>
+                </div>
+                <label class="checkbox-label" style="padding:8px 10px; background:rgba(255,255,255,0.04); border-radius:8px;">
+                    <input type="checkbox" id="book-fail-payment">
+                    <span style="font-size:12px; color:#ff8a80;">Simulate Trial Payment Decline (Test Rollback)</span>
+                </label>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
+                    <button type="button" class="btn-glass-subtle" onclick="closeModal('booking-modal')">Cancel</button>
+                    <button type="submit" id="btn-submit-booking" class="btn-pill-cta">Confirm Trial Booking ↗</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. ELECTRONIC RESERVATION SLIP (ERS) MODAL -->
+    <div id="ers-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Electronic Reservation Slip">
+        <div class="glass-card modal-sheet" style="max-width:720px;">
+            <div class="glass-card-head">
+                <div>
+                    <span class="card-kicker">INDIAN RAILWAYS &bull; IRCTC E-TICKET</span>
+                    <h3>ELECTRONIC RESERVATION SLIP (ERS)</h3>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="hologram-seal">IRCTC VERIFIED</span>
+                    <button type="button" class="modal-close-btn" aria-label="Close E-Ticket dialog" onclick="closeModal('ers-modal')">&times;</button>
+                </div>
+            </div>
+            <div class="ers-top-meta">
+                <div>
+                    <span class="card-kicker">PNR NUMBER</span>
+                    <div id="ers-pnr" class="pnr-box">PNR-000000</div>
+                </div>
+                <div style="text-align:right;">
+                    <span class="card-kicker">STATUS</span>
+                    <div><span id="ers-status" class="avail-status-pill available">CONFIRMED</span></div>
+                </div>
+            </div>
+            <div class="ers-meta-grid">
+                <div><strong>Train:</strong> <span id="ers-train">-</span></div>
+                <div><strong>Class:</strong> <span id="ers-class">-</span></div>
+                <div><strong>Route:</strong> <span id="ers-route">-</span></div>
+                <div><strong>Seats:</strong> <span id="ers-seats">-</span></div>
+                <div><strong>Schedule:</strong> <span id="ers-times">-</span></div>
+                <div><strong>Total Fare:</strong> <span id="ers-fare" style="color:#F4721E; font-weight:800;">-</span></div>
+                <div><strong>Booked On:</strong> <span id="ers-booking-time">-</span></div>
+                <div><strong>Quota:</strong> <span id="ers-quota">GENERAL</span></div>
+            </div>
+            <table class="ers-table">
+                <thead><tr><th>#</th><th>Passenger</th><th>Age</th><th>Category</th><th>Berth</th><th>Concession</th></tr></thead>
+                <tbody id="ers-passenger-tbody"></tbody>
+            </table>
+            <div class="ers-barcode-container" style="margin-top:14px;">
+                <div class="barcode-strip">
+                    <div class="barcode-lines"></div>
+                    <span id="barcode-pnr-label" class="barcode-label">PNR-000000-IRCTC</span>
+                </div>
+            </div>
             <div class="ers-footer-actions">
-                <button type="button" class="btn-card-rush" style="background:#eef2f8; color:#213d77; border:1px solid #d0d7e5;" onclick="closeModal('schedule-modal')">Close</button>
-                <button type="button" id="schedule-book-btn" class="btn-search-irctc" style="padding:8px 18px; font-size:12px;">Book This Train ➔</button>
+                <button type="button" class="btn-glass-subtle" onclick="closeModal('ers-modal')">Close</button>
+                <button type="button" id="ers-copy-pnr-btn" class="btn-glass-subtle" onclick="copyPnrToClipboard(document.getElementById('ers-pnr').textContent)">📋 Copy PNR</button>
+                <button type="button" class="btn-pill-cta" onclick="printErsTicket()">🖨️ Print Ticket</button>
             </div>
         </div>
     </div>
 
-    <!-- 9. 3D TATKAL WARP SPEED FX & HUD OVERLAY -->
-    <div id="tatkal-warp-overlay" class="tatkal-warp-overlay hidden">
-        <canvas id="tatkal-warp-canvas"></canvas>
-        <div class="tatkal-hud-box">
-            <div class="tatkal-hud-badge">⚡ IRCTC HIGH-CONCURRENCY TATKAL PROTOCOL ACTIVATED</div>
-            <h1 id="tatkal-hud-title" class="tatkal-hud-title">10:00:00 AM TATKAL WINDOW UNLOCKED</h1>
-            <p id="tatkal-hud-subtitle" class="tatkal-hud-subtitle">22 Autonomous AI Passengers Competing Simultaneously on Quota Berths</p>
-            <div class="tatkal-hud-counters">
-                <div class="hud-counter">
-                    <span class="hud-num" id="hud-bots-count">22</span>
-                    <span class="hud-lbl">AI Bots Dispatched</span>
+    <!-- 5. TRAIN SCHEDULE & LIVE STATUS MODAL -->
+    <div id="schedule-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title">
+        <div class="glass-card modal-sheet" style="max-width:760px;">
+            <div class="glass-card-head">
+                <div>
+                    <span class="card-kicker" id="schedule-modal-subtitle">24-HOUR TIMETABLE &amp; LIVE RUNNING STATUS</span>
+                    <h3 id="schedule-modal-title">TRAIN TIMETABLE</h3>
                 </div>
-                <div class="hud-counter">
-                    <span class="hud-num" id="hud-latency">15ms - 450ms</span>
-                    <span class="hud-lbl">Micro-Jitter Concurrency</span>
-                </div>
-                <div class="hud-counter">
-                    <span class="hud-num" id="hud-quota">TATKAL ONLY</span>
-                    <span class="hud-lbl">Surcharge &amp; TQWL Active</span>
-                </div>
+                <button type="button" class="modal-close-btn" aria-label="Close schedule dialog" onclick="closeModal('schedule-modal')">&times;</button>
             </div>
-            <button type="button" class="tatkal-hud-dismiss-btn" onclick="dismissTatkalWarp()">Close Warp HUD</button>
+            <div id="schedule-live-banner" class="schedule-live-banner" aria-live="polite">Fetching live running status...</div>
+            <div class="schedule-progress-bar-wrap">
+                <label for="schedule-progress-slider">Simulated Journey Progress: <span id="schedule-progress-val">45%</span></label>
+                <input type="range" id="schedule-progress-slider" min="0" max="100" value="45">
+            </div>
+            <div style="max-height:340px; overflow-y:auto;">
+                <table class="ers-table">
+                    <thead><tr><th>#</th><th>Code</th><th>Station</th><th>Arr</th><th>Dep</th><th>Halt</th><th>Dist</th><th>Day</th></tr></thead>
+                    <tbody id="schedule-stops-tbody"></tbody>
+                </table>
+            </div>
+            <div class="ers-footer-actions">
+                <button type="button" class="btn-glass-subtle" onclick="closeModal('schedule-modal')">Close</button>
+                <button type="button" id="schedule-book-btn" class="btn-pill-cta">Book This Train ↗</button>
+            </div>
         </div>
     </div>
 
-    <!-- 10. ASK DISHA 2.0 FLOATING VIRTUAL ASSISTANT -->
-    <div id="disha-trigger" class="disha-floating-trigger" role="button" tabindex="0" aria-expanded="false" aria-controls="disha-dialog" aria-label="Open Ask DISHA 2.0 Virtual Assistant" title="Ask DISHA 2.0 AI Assistant">
+    <!-- 6. INTERACTIVE MOVIE-STYLE TRAIN COACH & SEAT SELECTOR MODAL -->
+    <div id="coach-layout-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="coach-layout-title">
+        <div class="glass-card modal-sheet" style="max-width:1160px;">
+            <div class="glass-card-head">
+                <div>
+                    <span class="card-kicker" id="coach-layout-subtitle">FIRST-PERSON 3D COACH WALK-THROUGH &bull; CLICK BERTHS IN 3D OR FLOORPLAN</span>
+                    <h3 id="coach-layout-title">INDIAN RAILWAYS 3D COACH &amp; SEAT SELECTOR</h3>
+                </div>
+                <button type="button" class="modal-close-btn" aria-label="Close coach seat map" onclick="closeModal('coach-layout-modal')">&times;</button>
+            </div>
+            <div id="coach-rake-strip" class="coach-rake-strip"></div>
+            <div id="coach-selector-pills" class="popular-chips" style="margin:10px 0;"></div>
+            <div id="coach-unreserved-banner" class="glass-alert amber hidden" style="margin:8px 0;">
+                🚫 <strong>Unreserved General Coach (GS / UR):</strong> Walk-in first-come open seating — specific seat numbers cannot be reserved. Select a Reserved class (`1A`, `2A`, `3A`, `3E`, `SL`, `CC`, `EC`, `2S` Reserved) to pick exact berths/seats.
+            </div>
+            <div class="seat-legend-bar">
+                <span><i class="legend-dot avail"></i> Available (Click in 2D or 3D)</span>
+                <span><i class="legend-dot selected"></i> Selected</span>
+                <span><i class="legend-dot priority"></i> Lower Priority</span>
+                <span><i class="legend-dot booked"></i> Booked</span>
+            </div>
+            <div id="coach-seat-meta" style="font-size:12px; color:#E9D9CA; margin-bottom:10px; font-weight:600;"></div>
+            <div class="coach-3d-split">
+                <div id="coach-bay-grid" class="coach-bay-grid"></div>
+                <div id="coach-3d-panel" class="coach-3d-panel">
+                    <div class="coach-3d-hud-top">
+                        <div>
+                            <span class="card-kicker" id="coach-3d-spec-badge">3D FIRST-PERSON COACH VIEW</span>
+                            <strong id="coach-3d-cam-label" style="font-size:12px; color:#E9D9CA;">Standing in Bay 1 • Click any seat to walk here</strong>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="chip-btn" onclick="stepCoach3dBay(-1)" title="Walk Back 1 Bay">◀ Prev Bay</button>
+                            <button type="button" class="chip-btn" onclick="stepCoach3dBay(1)" title="Walk Forward 1 Bay">Next Bay ▶</button>
+                            <a href="/coach-3d-preview.html?v=4" target="_blank" rel="noopener" class="chip-btn" style="text-decoration:none; border-color:rgba(244,114,30,0.45); color:#fdba74;" title="Open Full-Screen 3D Coach Model Studio">Studio ↗</a>
+                        </div>
+                    </div>
+                    <div id="coach-3d-viewport" class="coach-3d-viewport">
+                        <canvas id="coach-3d-canvas"></canvas>
+                        <div class="coach-3d-hint">Drag to look around • Click any 3D berth/seat to pick it</div>
+                    </div>
+                </div>
+            </div>
+            <div id="coach-selected-bar" class="seat-selection-summary">
+                <div>
+                    <span class="card-kicker">YOUR SELECTED SEATS</span>
+                    <strong id="coach-selected-summary">No seats picked yet — click any available berth above</strong>
+                </div>
+                <button type="button" class="btn-glass-subtle" onclick="clearSelectedCoachSeats()">Clear</button>
+            </div>
+            <div class="ers-footer-actions">
+                <button type="button" class="btn-glass-subtle" onclick="closeModal('coach-layout-modal')">Close</button>
+                <button type="button" id="coach-layout-book-btn" class="btn-pill-cta">Proceed with Selected Seats ↗</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6A-BUS. AUTHENTIC UPPER & LOWER DECK BUS SEAT SELECTOR MODAL -->
+    <div id="bus-seat-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bus-seat-title">
+        <div class="glass-card modal-sheet" style="max-width:860px;">
+            <div class="glass-card-head">
+                <div>
+                    <span class="card-kicker" id="bus-seat-subtitle">LOWER &amp; UPPER DECK LAYOUT &bull; BOARDING &amp; DROPPING SELECTION</span>
+                    <h3 id="bus-seat-title">SELECT BUS SEATS / BERTHS</h3>
+                </div>
+                <button type="button" class="modal-close-btn" aria-label="Close bus seat layout" onclick="closeModal('bus-seat-modal')">&times;</button>
+            </div>
+            <div class="date-class-row" style="margin-bottom:12px;">
+                <div class="input-block">
+                    <label for="bus-boarding-select">Boarding Point</label>
+                    <select id="bus-boarding-select"></select>
+                </div>
+                <div class="input-block">
+                    <label for="bus-dropping-select">Dropping Point</label>
+                    <select id="bus-dropping-select"></select>
+                </div>
+            </div>
+            <div class="seat-legend-bar">
+                <span><i class="legend-dot avail"></i> Available</span>
+                <span><i class="legend-dot selected"></i> Selected</span>
+                <span><i class="legend-dot priority"></i> Ladies Only</span>
+                <span><i class="legend-dot booked"></i> Booked</span>
+            </div>
+            <div id="bus-deck-grid" class="bus-decks-wrap"></div>
+            <div class="seat-selection-summary" style="margin-top:14px;">
+                <div>
+                    <span class="card-kicker">SELECTED BUS SEATS &amp; TOTAL FARE</span>
+                    <strong id="bus-modal-selected-summary">Tap any vacant Lower/Upper berth above</strong>
+                </div>
+                <button type="button" class="btn-pill-cta" style="flex:0 0 auto;" onclick="confirmBusModalBookingUi()">Book Selected Bus Seats ↗</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6B. AUTHENTIC AIRBUS A320 / B737 FUSELAGE CABIN SEAT PICKER MODAL -->
+    <div id="flight-seat-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="flight-seat-title">
+        <div class="glass-card modal-sheet" style="max-width:740px;">
+            <div class="glass-card-head">
+                <div>
+                    <span class="card-kicker">NARROW-BODY FUSELAGE MAP &bull; 2-2 FRONT STRETCH &bull; 3-3 ECONOMY &bull; EXIT ROW XL</span>
+                    <h3 id="flight-seat-title">SELECT FLIGHT SEATS</h3>
+                </div>
+                <button type="button" class="modal-close-btn" aria-label="Close flight seat map" onclick="closeModal('flight-seat-modal')">&times;</button>
+            </div>
+            <div class="seat-legend-bar">
+                <span><i class="legend-dot avail"></i> Standard Economy</span>
+                <span><i class="legend-dot selected"></i> Selected</span>
+                <span><i class="legend-dot priority"></i> Front Business / XL Exit</span>
+                <span><i class="legend-dot booked"></i> Occupied</span>
+            </div>
+            <div id="flight-seat-grid" class="aircraft-cabin-grid"></div>
+            <div class="seat-selection-summary" style="margin-top:14px;">
+                <div>
+                    <span class="card-kicker">SELECTED FLIGHT SEATS &amp; FARE</span>
+                    <strong id="flight-selected-summary">Tap any vacant aircraft seat above</strong>
+                </div>
+                <button type="button" id="flight-confirm-seats-btn" class="btn-pill-cta" style="flex:0 0 auto;" onclick="confirmFlightSelectedSeatsUi()">Confirm Flight Seats ↗</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. ASK DISHA 2.0 ASSISTANT (SHOWN ONLY IN BACKGROUND AI SECTION) -->
+    <div id="disha-trigger" class="disha-floating-trigger hidden" role="button" tabindex="0" aria-expanded="false" aria-controls="disha-dialog" aria-label="Open Ask DISHA 2.0 Virtual Assistant">
         <div class="disha-avatar-bubble">
-            <span class="disha-icon">🤖</span>
+            <span>🤖</span>
             <span class="disha-status-dot"></span>
         </div>
         <div class="disha-trigger-text">
             <span class="disha-title">Ask DISHA 2.0</span>
-            <span class="disha-subtitle">IRCTC Virtual Assistant</span>
+            <span class="disha-subtitle">AI Travel Concierge</span>
         </div>
     </div>
 
-    <!-- ASK DISHA CHAT DIALOG -->
     <div id="disha-dialog" class="disha-chat-dialog hidden" role="dialog" aria-label="Ask DISHA 2.0 Chat">
         <div class="disha-chat-header">
             <div class="disha-header-profile">
-                <div style="width:32px; height:32px; background:#fff; color:#213d77; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px;">🤖</div>
+                <div class="disha-header-orb">🤖</div>
                 <div>
-                    <h4 style="font-size:13px; font-weight:800; line-height:1.1;">Ask DISHA 2.0</h4>
-                    <span style="font-size:10px; opacity:0.9;">IRCTC Virtual Assistant (Local AI)</span>
+                    <h4>Ask DISHA 2.0</h4>
+                    <span>Multi-Modal Local NLP Concierge</span>
                 </div>
             </div>
             <button type="button" id="disha-close" class="disha-close-btn" aria-label="Close Ask DISHA">&times;</button>
         </div>
-
-        <div id="disha-messages" class="disha-messages-area" aria-live="polite">
-            <!-- Messages streamed here -->
-        </div>
-
-        <div id="disha-suggestions" class="disha-suggestions-row">
-            <!-- Suggestion chips -->
-        </div>
-
+        <div id="disha-messages" class="disha-messages-area" aria-live="polite"></div>
+        <div id="disha-suggestions" class="disha-suggestions-row"></div>
         <div class="disha-input-row">
-            <input type="text" id="disha-input" aria-label="Ask DISHA message input" placeholder="Ask about trains, PNR, Tatkal rush..." autocomplete="off">
-            <button type="button" id="disha-send" class="disha-send-btn" aria-label="Send message to Ask DISHA">➔</button>
+            <input type="text" id="disha-input" aria-label="Ask DISHA message input" placeholder="Ask routes, interchange, PNR, metro, vacation..." autocomplete="off">
+            <button type="button" id="disha-send" class="disha-send-btn" aria-label="Send message to Ask DISHA">↗</button>
         </div>
     </div>
 
     <!-- JAVASCRIPT LIBS -->
     <script src="/js/irctc-app.js"></script>
+    <script src="/js/multimodal-app.js"></script>
+    <script src="/js/coach-3d.js"></script>
     <script src="/js/disha-chat.js"></script>
 </body>
 </html>

@@ -22,3 +22,6 @@ Thumbs.db
 data/test_*.csv
 data/test_*.db
 data/test_*.db-journal
+
+# Raw downloaded open-source datasets (ingested into data/railway.db)
+data/datasets/

@@ -134,9 +134,9 @@ function appendDishaMessage(text, sender) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
     let formatted = escaped
-        .replace(/### (.*?)\n/g, '<h4 style="margin:4px 0; color:#213d77;">$1</h4>')
+        .replace(/### (.*?)\n/g, '<h4 style="margin:4px 0; color:#E9D9CA;">$1</h4>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/`(.*?)`/g, '<code style="background:#eef2f8; padding:1px 4px; border-radius:3px; color:#c7254e;">$1</code>')
+        .replace(/`(.*?)`/g, '<code style="background:rgba(244,114,30,0.2); padding:1px 5px; border-radius:4px; color:#E9D9CA;">$1</code>')
         .replace(/\n\n/g, '<br><br>')
         .replace(/- (.*?)\n/g, '• $1<br>');
 
@@ -187,6 +187,10 @@ function handleDishaAction(actionType, payload) {
     } else if (actionType === 'SHOW_SCHEDULE' && payload.trainNumber) {
         switchTab('search-tab');
         openScheduleModal(payload.trainNumber);
+    } else if (actionType === 'OPEN_VACATION' && typeof openVacationForDestination === 'function') {
+        openVacationForDestination(payload.source || 'Bengaluru', payload.destination || 'Mysuru');
+    } else if (actionType === 'SWITCH_TAB' && payload.tab) {
+        switchTab(payload.tab);
     } else if (actionType === 'REFRESH_FEED') {
         pollAiFeedOnce();
     }

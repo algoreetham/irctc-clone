@@ -6,7 +6,10 @@ package railway.model;
 public enum TicketClass {
     GENERAL("2S", "General (2S)", 1.0),
     SLEEPER("SL", "Sleeper (SL)", 1.5),
+    THIRD_ECONOMY("3E", "AC 3-Tier Economy (3E)", 2.2),
     AC("3A", "AC Tier (3A)", 2.5),
+    SECOND_AC("2A", "AC 2-Tier (2A)", 3.4),
+    FIRST_AC("1A", "First AC (1A)", 4.8),
     CHAIR_CAR("CC", "AC Chair Car (CC)", 1.8),
     EXECUTIVE_CHAIR_CAR("EC", "Executive Chair Car (EC)", 3.2);
 
@@ -30,6 +33,14 @@ public enum TicketClass {
 
     public double getFareMultiplier() {
         return fareMultiplier;
+    }
+
+    /**
+     * Returns true if this travel class is an air-conditioned class (subject to 5% GST).
+     */
+    public boolean isAcClass() {
+        return this == AC || this == SECOND_AC || this == FIRST_AC
+                || this == THIRD_ECONOMY || this == CHAIR_CAR || this == EXECUTIVE_CHAIR_CAR;
     }
 
     /**

@@ -15,10 +15,8 @@ public class ACTicket extends Ticket {
     }
 
     private static TicketClass validateAcClass(TicketClass ticketClass) {
-        if (ticketClass != TicketClass.AC
-                && ticketClass != TicketClass.CHAIR_CAR
-                && ticketClass != TicketClass.EXECUTIVE_CHAIR_CAR) {
-            throw new IllegalArgumentException("ACTicket supports AC, CHAIR_CAR, or EXECUTIVE_CHAIR_CAR only.");
+        if (ticketClass == null || !ticketClass.isAcClass()) {
+            throw new IllegalArgumentException("ACTicket supports AC classes (1A, 2A, 3A, 3E, CC, EC) only.");
         }
         return ticketClass;
     }
