@@ -27,34 +27,42 @@ public class TatkalTicket extends Ticket {
 
     public TatkalTicket(String pnr, Passenger passenger, Train train, int seatCount, TicketClass ticketClass) {
         super(pnr, passenger, train, seatCount, ticketClass);
+        this.tatkalSurcharge = getSurchargePerSeat(ticketClass) * seatCount;
+    }
 
+    /**
+     * Returns the fixed per-seat IRCTC Tatkal surcharge for the given travel class.
+     */
+    public static double getSurchargePerSeat(TicketClass ticketClass) {
+        if (ticketClass == null) {
+            return TATKAL_GEN_SURCHARGE;
+        }
         switch (ticketClass) {
             case FIRST_AC:
-                this.tatkalSurcharge = TATKAL_1A_SURCHARGE * seatCount;
-                break;
+                return TATKAL_1A_SURCHARGE;
             case SECOND_AC:
-                this.tatkalSurcharge = TATKAL_2A_SURCHARGE * seatCount;
-                break;
+                return TATKAL_2A_SURCHARGE;
             case EXECUTIVE_CHAIR_CAR:
-                this.tatkalSurcharge = TATKAL_EC_SURCHARGE * seatCount;
-                break;
+                return TATKAL_EC_SURCHARGE;
             case AC:
-                this.tatkalSurcharge = TATKAL_AC_SURCHARGE * seatCount;
-                break;
+                return TATKAL_AC_SURCHARGE;
             case THIRD_ECONOMY:
-                this.tatkalSurcharge = TATKAL_3E_SURCHARGE * seatCount;
-                break;
+                return TATKAL_3E_SURCHARGE;
             case CHAIR_CAR:
-                this.tatkalSurcharge = TATKAL_CC_SURCHARGE * seatCount;
-                break;
+                return TATKAL_CC_SURCHARGE;
             case SLEEPER:
-                this.tatkalSurcharge = TATKAL_SL_SURCHARGE * seatCount;
-                break;
+                return TATKAL_SL_SURCHARGE;
             case GENERAL:
             default:
-                this.tatkalSurcharge = TATKAL_GEN_SURCHARGE * seatCount;
-                break;
+                return TATKAL_GEN_SURCHARGE;
         }
+    }
+
+    /**
+     * Returns the fixed per-seat Tatkal surcharge applied to this ticket's travel class.
+     */
+    public double getSurchargePerSeat() {
+        return getSurchargePerSeat(getTicketClass());
     }
 
     @Override

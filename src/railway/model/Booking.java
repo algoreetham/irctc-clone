@@ -185,6 +185,27 @@ public class Booking {
     }
 
     /**
+     * Returns true if the booking qualifies for lower-berth priority (Senior Citizen or Divyangjan under non-Tatkal quotas).
+     */
+    public boolean isPriorityBerthEligible() {
+        return !isTatkal() && (isDivyang() || isSenior());
+    }
+
+    /**
+     * Returns the number of individual seat/berth allocations currently attached to this booking.
+     */
+    public synchronized int getAllocatedSeatCount() {
+        return allocatedSeats != null ? allocatedSeats.size() : 0;
+    }
+
+    /**
+     * Returns the rounded per-seat fare paid for this booking.
+     */
+    public double getEffectiveSeatFare() {
+        return Math.round((fare / seatCount) * 100.0) / 100.0;
+    }
+
+    /**
      * Returns a human-readable summary of the concession or quota rule applied.
      */
     public String getConcessionSummary() {
