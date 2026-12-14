@@ -692,7 +692,8 @@ public class DishaChatbotService {
             );
         }
 
-        if (msg.contains("senior") || msg.contains("discount") || msg.contains("concession") || msg.contains("age") || msg.contains("elderly")) {
+        if (msg.contains("senior") || msg.contains("discount") || msg.contains("concession")
+                || Pattern.compile("\\bage\\b").matcher(msg).find() || msg.contains("elderly")) {
             return new ChatResponse(
                 "👵 **Senior Citizen Concession Rules (Alliance University CDAP - CO-2):**\n\n" +
                 "1. **Eligibility:** Passengers aged **60 years and above** automatically qualify for Senior Citizen concession.\n" +

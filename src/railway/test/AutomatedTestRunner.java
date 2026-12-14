@@ -46,6 +46,7 @@ import railway.service.MultiModalService;
 import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
 import railway.service.VacationPlannerService;
+import railway.web.dto.BookingRequest;
 import railway.web.util.JsonUtil;
 import railway.web.util.MultiModalJsonUtil;
 
@@ -118,6 +119,7 @@ public class AutomatedTestRunner {
         testCase181_DishaNewIntentsAndJsonEdgeCases();
         testCase182_ModelCoachPrefixTicketUnitFareAndTatkalLookup();
         testCase183_BookingDeduplicationCountersAndPolicyHelpers();
+        testCase184_DishaTatkalRulesLuggageSegmentJsonAndNetworkStats();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1917,6 +1919,72 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 183: Seat Dedup, Counters & Policy", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase184_DishaTatkalRulesLuggageSegmentJsonAndNetworkStats() {
+        String testDb = "data/test_disha_tc184.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            int beforeEvents = swarm.getTotalEventCount();
+
+            DishaChatbotService.ChatResponse tatkalInfo = disha.processMessage("when does tatkal open");
+            DishaChatbotService.ChatResponse tatkalRules = disha.processMessage("tatkal surcharge rules");
+            DishaChatbotService.ChatResponse luggageResp = disha.processMessage("what is the luggage limit and id proof");
+            DishaChatbotService.ChatResponse statsResp = disha.processMessage("show network stats");
+
+            boolean dishaOk = "TATKAL_RULES".equals(tatkalInfo.intent)
+                    && tatkalInfo.reply.contains("10:00 AM IST")
+                    && "TATKAL_RULES".equals(tatkalRules.intent)
+                    && swarm.getTotalEventCount() == beforeEvents // Informational Tatkal query must NOT trigger swarm!
+                    && "TRAVEL_GUIDELINES".equals(luggageResp.intent)
+                    && luggageResp.reply.contains("70 kg")
+                    && "NETWORK_STATS".equals(statsResp.intent)
+                    && statsResp.reply.contains("% occupied)");
+
+            ts.getTrainByNumber("DEMO101").reserveSeats(25);
+            List<Train> asc = ts.getTrainsSortedByFare(true);
+            List<Train> desc = ts.getTrainsSortedByFare(false);
+            boolean serviceOk = ts.getNetworkOccupancyPercent() > 0
+                    && asc.get(0).getBaseFare() <= asc.get(asc.size() - 1).getBaseFare()
+                    && desc.get(0).getBaseFare() >= desc.get(desc.size() - 1).getBaseFare();
+
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            String segJson = JsonUtil.toScheduleSegmentJson(s101, "SBC", "KPD");
+            String invalidSeg = JsonUtil.toScheduleSegmentJson(s101, "KPD", "SBC");
+            boolean jsonOk = segJson != null
+                    && segJson.contains("\"from\":\"SBC\"")
+                    && segJson.contains("\"to\":\"KPD\"")
+                    && segJson.contains("\"distanceKm\":229")
+                    && segJson.contains("\"stopCount\":4")
+                    && invalidSeg == null
+                    && JsonUtil.toScheduleSegmentJson(null, "SBC", "KPD") == null;
+
+            BookingRequest req = new BookingRequest(" demo101 ", "  Asha  ", 29, 1, TicketClass.AC);
+            req.setQuota("  tq ");
+            req.setDisabilityCard("   ");
+            req.setPreferredSeats(" B1-2 (LB) ");
+            req.normalize();
+            boolean dtoOk = "DEMO101".equals(req.getTrainNumber())
+                    && "Asha".equals(req.getPassengerName())
+                    && "TQ".equals(req.getEffectiveQuota())
+                    && !req.hasDisabilityCard()
+                    && req.hasPreferredSeats();
+
+            assertTrue("Test 184: DISHA Rules, Segment JSON & DTO",
+                    dishaOk && serviceOk && jsonOk && dtoOk,
+                    "Verified DISHA Tatkal rules/guidelines, TrainService occupancy/sort, segment JSON, and BookingRequest");
+        } catch (Exception e) {
+            assertTrue("Test 184: DISHA Rules, Segment JSON & DTO", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }

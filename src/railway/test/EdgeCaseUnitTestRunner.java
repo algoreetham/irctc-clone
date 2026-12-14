@@ -29,8 +29,10 @@ import railway.repository.FileBookingRepository;
 import railway.repository.JdbcBookingRepository;
 import railway.service.BookingService;
 import railway.service.DemoPaymentService;
+import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
 import railway.web.dto.ApiResponse;
+import railway.web.dto.BookingRequest;
 import railway.web.util.JsonUtil;
 
 /**
@@ -55,6 +57,7 @@ public class EdgeCaseUnitTestRunner {
         testRepositoryQueriesAndGuards();
         testAiSwarmAndEventHelpers();
         testPaymentServiceAndApiResponse();
+        testNetworkCatalogTrainServiceAndBookingRequest();
 
         System.out.println("\n================================================================");
         System.out.printf("   EDGE-CASE TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -375,5 +378,32 @@ public class EdgeCaseUnitTestRunner {
 
         check("DemoPaymentService & ApiResponse", payOk && resetOk && apiOk,
                 "Verified payment counters, NaN/negative guards, resetMetrics, and ApiResponse.ok/hasData");
+    }
+
+    private static void testNetworkCatalogTrainServiceAndBookingRequest() {
+        TrainService ts = new TrainService();
+        NetworkCatalogService catalog = new NetworkCatalogService("jdbc:sqlite:data/railway.db", ts);
+
+        boolean catalogOk = catalog.getStationByCode("sbc") != null
+                && catalog.getStationByCode("  ") == null
+                && catalog.hasCatalogTrain("12658")
+                && !catalog.hasCatalogTrain(null);
+
+        BookingRequest req = new BookingRequest();
+        req.setTrainNumber(" vb20607 ");
+        req.setPassengerName("  Vikram ");
+        req.setQuota(null);
+        req.setDisabilityCard(" udid-99 ");
+        req.normalize();
+
+        boolean reqOk = "VB20607".equals(req.getTrainNumber())
+                && "Vikram".equals(req.getPassengerName())
+                && "GENERAL".equals(req.getEffectiveQuota())
+                && req.hasDisabilityCard()
+                && !req.hasPreferredSeats()
+                && ts.getNetworkOccupancyPercent() == 0;
+
+        check("NetworkCatalog & BookingRequest helpers", catalogOk && reqOk,
+                "Verified catalog station/train lookups, BookingRequest.normalize, and TrainService occupancy");
     }
 }
