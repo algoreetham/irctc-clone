@@ -7,7 +7,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-42%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-183%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 [![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
 
 <p align="center">
@@ -98,9 +98,10 @@ A 100% local Natural Language Processing (NLP) conversational assistant with zer
   * *"Explain berth layout codes"* / *"What quotas are supported"* $\rightarrow$ Explains Indian Railways berth codes (`LB`, `MB`, `UB`, `SL`, `SU`, `WS`, `AS`) and reservation quotas.
   * *"Which is the fastest train"* / *"Cheapest train"* / *"Show my bookings summary"* $\rightarrow$ Recommends top services by speed/fare and summarizes active vs cancelled PNRs.
   * *"Show network stats"* / *"How to cancel PNR-1001"* $\rightarrow$ Reports fleet capacity, booking breakdown, net collected revenue, and tiered cancellation guidance.
+  * *"What travel classes are supported"* / *"How does interchange routing work"* $\rightarrow$ Lists `1A–2S` fare multipliers/GST rules and explains 2-leg connecting rail transfers.
   * *"Start Tatkal rush on DEMO101"* $\rightarrow$ Dispatches the AI bot swarm directly from the conversation.
   * *"Explain Senior Citizen concession"* $\rightarrow$ Explains the 40% discount for passengers aged 60+.
-* **Actionable Suggestion Chips:** One-click prompt pills for quick navigation.
+* **Actionable Suggestion Chips & Reset:** One-click prompt pills for quick navigation plus a conversation reset (`↺`) control.
 
 ---
 
@@ -295,7 +296,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive 42-assertion automated test suite (40 test scenarios plus 2 waiting-list pre-checks) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 9-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, and JSON edge cases:
+The repository includes a comprehensive **183-assertion** automated test suite (`AutomatedTestRunner` Tests 1–45 + 2 waiting-list pre-checks, `ExpandedSystemTestSuite` Tests 46–180, and Test 181) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 9-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, and JSON edge cases:
 
 ```bash
 ./compile.sh
@@ -349,9 +350,16 @@ java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 [PASS] Test 38: Ticket Factory, Status & Progress - Verified Ticket.createTicket, BookingStatus/Quota parsing, StationStop/Schedule progress, and Train helpers
 [PASS] Test 39: Repo Fidelity, PNR & Metrics      - Verified PREMIUM_TATKAL CSV round-trip, PNR counter advance, and Train/Booking metrics
 [PASS] Test 40: Disha Stats/Cancel & Live JSON    - Verified DISHA network stats, cancel guide, live stop details, and live/refund JSON fields
+[PASS] Test 41: Coach Layouts, 1A/2A/3E & Geo     - Verified LHB 1A-2S berth counts, AC classes, Tatkal 1A surcharge, and Haversine station distance
+[PASS] Test 42: 8990+ Stations & Interchange      - Verified 8,990+ station catalog, 5,186+ trains, segment search, 1-interchange routing, and Coach JSON
+[PASS] Test 43: Multi-Modal, Vacation & DISHA     - Verified Flight/Bus/Metro/Cab, Vacation Planner (rooms+places+itinerary), and DISHA multi-modal intents
+[PASS] Test 44: Interchange, Coach & Station Helpers - Verified InterchangeRoute formatting/bookable, CoachLayout lookup/quota filter, and StationInfo helpers
+[PASS] Test 45: Schedule, Service & Vacation Helpers - Verified intermediate/overnight stops, TrainService capacity, MultiModal & Vacation helpers
+[PASS] Test 46..180: ExpandedSystemTestSuite      - Verified 135 deep domain, catalog, Metro Dijkstra, Flight/Bus/Cab, Vacation, AI Swarm & JSON assertions
+[PASS] Test 181: DISHA Intents & MultiModal JSON  - Verified DISHA class/interchange intents, live halt/day JSON, and null-safe MultiModalJsonUtil
 
 ================================================================
-   TEST SUMMARY: 42 PASSED, 0 FAILED (TOTAL 42)
+   TEST SUMMARY: 183 PASSED, 0 FAILED (TOTAL 183)
 ================================================================
 ```
 
@@ -368,10 +376,15 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/trains/station?q=...` | Searches trains halting at an intermediate station code or name |
 | `GET` | `/api/trains/fare?trainNumber=...&ticketClass=...&quota=...&age=...&seats=...` | Calculates transparent fare breakdown (GST, concession, surcharge, catering) |
 | `GET` | `/api/trains/{number}` | Retrieves details for a single train |
+| `GET` | `/api/trains/network-search?source=...&destination=...&date=...` | Searches 8,990+ stations and 5,186+ trains for direct segment & 1-interchange connecting routes |
+| `GET` | `/api/trains/{number}/coaches?coachId=...&classCode=...` | Returns LHB coach rake composition and bay-by-bay berth availability map |
 | `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
-| `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress with `currentStop` and `nextStop` metadata |
+| `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress with `currentStop`, `nextStop`, `totalHaltMinutes`, and `journeyDays` |
 | `GET` | `/api/trains/{number}/segment?from=...&to=...` | Retrieves ordered intermediate stops and segment distance (`distanceKm`) between two stations |
 | `GET` | `/api/trains/{number}/waiting-list` | Retrieves FIFO waiting list queue for the train |
+| `GET` | `/api/stations?q=...` | Autocomplete across 8,990+ Indian Railways stations |
+| `GET` | `/api/flights` / `/api/buses` / `/api/metro` / `/api/cab` | Multi-modal search, Dijkstra metro routing (8 cities), and cab fare estimation |
+| `GET` | `/api/vacation` & `/api/multimodal` | Destination trip planner (rooms, attractions, itinerary) and multi-modal booking ledger |
 | `POST` | `/api/bookings` | Reserves a ticket (supports General, Senior Citizen, Divyangjan UDID, Tatkal, and short-code quotas) |
 | `GET` | `/api/bookings?status=...&trainNumber=...` | Retrieves booking audit history (optionally filtered by `CONFIRMED`, `WAITING_LIST`/`WL`, `CANCELLED`, or train number) |
 | `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
