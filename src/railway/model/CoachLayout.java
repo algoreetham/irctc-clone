@@ -101,6 +101,55 @@ public class CoachLayout {
     }
 
     /**
+     * Returns the number of currently occupied/booked seats in this coach.
+     */
+    public int getBookedSeats() {
+        return Math.max(0, totalSeats - availableSeats);
+    }
+
+    /**
+     * Returns coach occupancy percentage in the range {@code [0, 100]}.
+     */
+    public int getOccupancyPercent() {
+        if (totalSeats <= 0) {
+            return 0;
+        }
+        return (int) Math.round((getBookedSeats() * 100.0) / totalSeats);
+    }
+
+    /**
+     * Finds a seat by its 1-based berth/seat number, or {@code null} if not present.
+     */
+    public CoachSeat findSeatByNumber(int seatNumber) {
+        if (seatNumber <= 0) {
+            return null;
+        }
+        for (CoachSeat seat : seats) {
+            if (seat.getSeatNumber() == seatNumber) {
+                return seat;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns all unbooked seats belonging to the specified quota code (e.g., {@code "GN"}, {@code "TQ"}, {@code "SS"}, {@code "HP"}).
+     */
+    public List<CoachSeat> getAvailableSeatsByQuota(String quotaCode) {
+        if (quotaCode == null || quotaCode.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        String target = quotaCode.trim().toUpperCase();
+        List<CoachSeat> matches = new ArrayList<>();
+        for (CoachSeat seat : seats) {
+            if (!seat.isBooked() && target.equalsIgnoreCase(seat.getQuotaCode())) {
+                matches.add(seat);
+            }
+        }
+        return Collections.unmodifiableList(matches);
+    }
+
+    /**
      * Generates an authentic Indian Railways LHB coach seat map with real bay numbering and quota slots.
      *
      * @param coachId        coach designation (e.g. "B1", "A1", "H1", "S1", "C1")

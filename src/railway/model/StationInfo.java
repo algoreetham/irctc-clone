@@ -70,10 +70,40 @@ public class StationInfo {
     }
 
     /**
+     * Returns true if valid non-zero geographic coordinates are available for this station.
+     */
+    public boolean hasCoordinates() {
+        return lat != 0.0 && lng != 0.0;
+    }
+
+    /**
+     * Returns a formatted label combining station name and code (e.g., {@code "KSR Bengaluru (SBC)"}).
+     */
+    public String getDisplayLabel() {
+        if (name.isEmpty()) {
+            return code;
+        }
+        return code.isEmpty() ? name : (name + " (" + code + ")");
+    }
+
+    /**
+     * Returns true if the given query matches the station code, name, or city (case-insensitive).
+     */
+    public boolean matchesQuery(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            return false;
+        }
+        String needle = query.trim().toLowerCase();
+        return code.toLowerCase().equals(needle)
+                || name.toLowerCase().contains(needle)
+                || city.toLowerCase().contains(needle);
+    }
+
+    /**
      * Computes great-circle Haversine distance in km to another station.
      */
     public double distanceKmTo(StationInfo other) {
-        if (other == null || this.lat == 0.0 || this.lng == 0.0 || other.lat == 0.0 || other.lng == 0.0) {
+        if (other == null || !this.hasCoordinates() || !other.hasCoordinates()) {
             return -1.0;
         }
         double r = 6371.0;
