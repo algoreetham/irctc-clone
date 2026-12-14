@@ -282,6 +282,30 @@ public class TrainService {
         return trainList.stream().mapToInt(Train::getAvailableSeats).sum();
     }
 
+    /**
+     * Returns total physical seat capacity summed across all registered trains.
+     */
+    public int getTotalSeatCapacityAcrossNetwork() {
+        return trainList.stream().mapToInt(Train::getTotalSeats).sum();
+    }
+
+    /**
+     * Returns the count of registered train schedules in the schedule index.
+     */
+    public int getScheduleCount() {
+        return scheduleHashtable.size();
+    }
+
+    /**
+     * Returns all registered trains that currently have at least one seat available, sorted by train number.
+     */
+    public List<Train> getTrainsWithAvailableSeats() {
+        return trainList.stream()
+                .filter(t -> t.getAvailableSeats() > 0)
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
     private void validateRoute(String source, String destination) throws InvalidInputException {
         if (source == null || source.trim().isEmpty()) {
             throw new InvalidInputException("Source station cannot be empty or blank.");

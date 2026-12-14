@@ -96,6 +96,28 @@ public class TrainSchedule {
         return Math.max(0, stops.size() - 2);
     }
 
+    /**
+     * Returns an unmodifiable ordered list of intermediate halts (excluding origin and terminal).
+     */
+    public synchronized List<StationStop> getIntermediateStops() {
+        if (stops.size() <= 2) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(new ArrayList<>(stops.subList(1, stops.size() - 1)));
+    }
+
+    /**
+     * Returns the first stop occurring on Day 2 or later, or {@code null} for same-day journeys.
+     */
+    public synchronized StationStop getFirstOvernightStop() {
+        for (StationStop stop : stops) {
+            if (stop.isOvernightStop()) {
+                return stop;
+            }
+        }
+        return null;
+    }
+
     private StationStop findStop(String query) {
         StationStop found = findStopByCode(query);
         return found != null ? found : findStopByName(query);
