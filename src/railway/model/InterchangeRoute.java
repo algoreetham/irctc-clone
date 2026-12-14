@@ -94,6 +94,53 @@ public class InterchangeRoute {
         return Math.round((leg1BaseFare + leg2BaseFare) * 100.0) / 100.0;
     }
 
+    /**
+     * Formats the combined duration of both legs and layover (e.g., {@code "6h 15m"}).
+     */
+    public String getFormattedTotalDuration() {
+        return formatMinutes(getTotalDurationMinutes());
+    }
+
+    /**
+     * Formats the interchange layover wait duration (e.g., {@code "1h 20m"}).
+     */
+    public String getFormattedLayover() {
+        return formatMinutes(layoverMinutes);
+    }
+
+    /**
+     * Returns the bottleneck seat availability across both connecting legs.
+     */
+    public int getMinAvailableSeats() {
+        return Math.max(0, Math.min(leg1AvailableSeats, leg2AvailableSeats));
+    }
+
+    /**
+     * Returns true when both connecting train legs currently have at least one seat available.
+     */
+    public boolean isBookable() {
+        return leg1AvailableSeats > 0 && leg2AvailableSeats > 0;
+    }
+
+    /**
+     * Returns a concise single-line itinerary summary suitable for UI tooltips and logs.
+     */
+    public String getSummaryLine() {
+        return String.format("%s (%s) -> %s -> %s (%s) | %s | %d km",
+                leg1TrainNumber, boardStationCode, deboardStationCode,
+                leg2TrainNumber, arriveStationCode, getFormattedTotalDuration(), getTotalDistanceKm());
+    }
+
+    private static String formatMinutes(int totalMinutes) {
+        int safe = Math.max(0, totalMinutes);
+        int hours = safe / 60;
+        int mins = safe % 60;
+        if (hours == 0) {
+            return mins + "m";
+        }
+        return mins == 0 ? (hours + "h") : (hours + "h " + mins + "m");
+    }
+
     public String getLeg1TrainNumber() { return leg1TrainNumber; }
     public String getLeg1TrainName() { return leg1TrainName; }
     public String getLeg1TrainType() { return leg1TrainType; }
