@@ -7,7 +7,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-183%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-186%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 [![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
 
 <p align="center">
@@ -99,6 +99,7 @@ A 100% local Natural Language Processing (NLP) conversational assistant with zer
   * *"Which is the fastest train"* / *"Cheapest train"* / *"Show my bookings summary"* $\rightarrow$ Recommends top services by speed/fare and summarizes active vs cancelled PNRs.
   * *"Show network stats"* / *"How to cancel PNR-1001"* $\rightarrow$ Reports fleet capacity, booking breakdown, net collected revenue, and tiered cancellation guidance.
   * *"What travel classes are supported"* / *"How does interchange routing work"* $\rightarrow$ Lists `1A–2S` fare multipliers/GST rules and explains 2-leg connecting rail transfers.
+  * *"When does Tatkal open?"* / *"Luggage limit and ID proof"* $\rightarrow$ Explains 10:00 AM AC & 11:00 AM Non-AC Tatkal windows, class-wise baggage limits, and valid boarding IDs without triggering swarm bursts.
   * *"Start Tatkal rush on DEMO101"* $\rightarrow$ Dispatches the AI bot swarm directly from the conversation.
   * *"Explain Senior Citizen concession"* $\rightarrow$ Explains the 40% discount for passengers aged 60+.
 * **Actionable Suggestion Chips & Reset:** One-click prompt pills for quick navigation plus a conversation reset (`↺`) control.
@@ -296,7 +297,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive **183-assertion** automated test suite (`AutomatedTestRunner` Tests 1–45 + 2 waiting-list pre-checks, `ExpandedSystemTestSuite` Tests 46–180, and Test 181) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 9-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, and JSON edge cases:
+The repository includes a comprehensive **186-assertion** automated test suite (`AutomatedTestRunner` Tests 1–45 + 2 waiting-list pre-checks, `ExpandedSystemTestSuite` Tests 46–180, and Tests 181–184) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 10-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, catalog, and JSON edge cases:
 
 ```bash
 ./compile.sh
@@ -357,9 +358,12 @@ java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 [PASS] Test 45: Schedule, Service & Vacation Helpers - Verified intermediate/overnight stops, TrainService capacity, MultiModal & Vacation helpers
 [PASS] Test 46..180: ExpandedSystemTestSuite      - Verified 135 deep domain, catalog, Metro Dijkstra, Flight/Bus/Cab, Vacation, AI Swarm & JSON assertions
 [PASS] Test 181: DISHA Intents & MultiModal JSON  - Verified DISHA class/interchange intents, live halt/day JSON, and null-safe MultiModalJsonUtil
+[PASS] Test 182: Model Prefix, UnitFare & Tatkal  - Verified BerthType/TicketClass coach prefixes, Ticket unit fare/concession, and TatkalTicket surcharge lookup
+[PASS] Test 183: Seat Dedup, Counters & Policy    - Verified preferred-seat deduplication, priority berth check, active/WL counts, and CancellationPolicy helpers
+[PASS] Test 184: DISHA Rules, Segment JSON & DTO  - Verified DISHA Tatkal rules/guidelines, TrainService occupancy/sort, segment JSON, and BookingRequest
 
 ================================================================
-   TEST SUMMARY: 183 PASSED, 0 FAILED (TOTAL 183)
+   TEST SUMMARY: 186 PASSED, 0 FAILED (TOTAL 186)
 ================================================================
 ```
 
@@ -387,6 +391,7 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/vacation` & `/api/multimodal` | Destination trip planner (rooms, attractions, itinerary) and multi-modal booking ledger |
 | `POST` | `/api/bookings` | Reserves a ticket (supports General, Senior Citizen, Divyangjan UDID, Tatkal, and short-code quotas) |
 | `GET` | `/api/bookings?status=...&trainNumber=...` | Retrieves booking audit history (optionally filtered by `CONFIRMED`, `WAITING_LIST`/`WL`, `CANCELLED`, or train number) |
+| `GET` | `/api/bookings/stats` | Returns live booking totals (`total`, `confirmed`, `waitingList`, `cancelled`, `active`) and `netRevenue` |
 | `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
 | `GET` | `/api/bookings/{pnr}/refund-preview?hours=24` | Previews IRCTC tiered cancellation fee, refund percentage, and refundable amount |
 | `POST` | `/api/bookings/{pnr}/cancel?hours=72` | Cancels ticket, records tiered refund, and triggers WL auto-promotion |
