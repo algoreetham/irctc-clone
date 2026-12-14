@@ -112,6 +112,7 @@ public class AutomatedTestRunner {
         testCase42_NetworkCatalogInterchangeAndMultiModalJson();
         testCase43_MultiModalVacationPlannerAndDishaUpgrades();
         testCase44_InterchangeCoachAndStationHelpers();
+        testCase45_ScheduleServiceMultiModalAndVacationHelpers();
         ExpandedSystemTestSuite.runAll(AutomatedTestRunner::assertTrue);
 
         System.out.println("\n================================================================");
@@ -1696,6 +1697,73 @@ public class AutomatedTestRunner {
                     "Verified InterchangeRoute formatting/bookable, CoachLayout lookup/quota filter, and StationInfo helpers");
         } catch (Exception e) {
             assertTrue("Test 44: Interchange, Coach & Station Helpers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase45_ScheduleServiceMultiModalAndVacationHelpers() {
+        try {
+            TrainService ts = new TrainService();
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            List<StationStop> midStops = s101.getIntermediateStops();
+
+            TrainSchedule overnight = new TrainSchedule("OVN901", "Overnight Exp");
+            overnight.addStop(new StationStop(1, "MAS", "Chennai", "--", "10:00 PM", 0, 0, 1));
+            overnight.addStop(new StationStop(2, "BZA", "Vijayawada", "04:00 AM", "04:10 AM", 10, 431, 2));
+            overnight.addStop(new StationStop(3, "HYB", "Hyderabad", "09:30 AM", "--", 0, 790, 2));
+
+            boolean schedOk = midStops.size() == 4
+                    && "KJM".equals(midStops.get(0).getStationCode())
+                    && "AJJ".equals(midStops.get(3).getStationCode())
+                    && s101.getFirstOvernightStop() == null
+                    && overnight.getFirstOvernightStop() != null
+                    && "BZA".equals(overnight.getFirstOvernightStop().getStationCode());
+
+            boolean tsOk = ts.getScheduleCount() >= 5
+                    && ts.getTotalSeatCapacityAcrossNetwork() >= ts.getTotalAvailableSeatsAcrossNetwork()
+                    && ts.getTrainsWithAvailableSeats().size() == ts.getTrainCount();
+
+            MultiModalService.FlightOption fl = new MultiModalService.FlightOption(
+                    "6E-201", "IndiGo", "BLR", "Bengaluru", "MAA", "Chennai",
+                    "07:00", "08:05", 65, 3200.0, 7800.0, 0, "");
+            MultiModalService.BusOption busAvail = new MultiModalService.BusOption(
+                    "BUS-1", "KSRTC", "Volvo", "Bengaluru", "Mysuru",
+                    "06:00", "09:00", 180, 145, 450.0, 12, "AC", "Majestic", "Suburban");
+            MultiModalService.BusOption busFull = new MultiModalService.BusOption(
+                    "BUS-2", "KSRTC", "Volvo", "Bengaluru", "Mysuru",
+                    "07:00", "10:00", 180, 145, 450.0, 0, "AC", "Majestic", "Suburban");
+            MultiModalService.CabEstimate cab = new MultiModalService.CabEstimate(
+                    "SBC", "BLR", "SEDAN", 35.0, 65, 75.0, 630.0, 705.0, "Airport");
+
+            boolean mmOk = fl.isNonStop()
+                    && "1h 5m".equals(fl.getFormattedDuration())
+                    && "45m".equals(MultiModalService.formatDurationMinutes(45))
+                    && "2h".equals(MultiModalService.formatDurationMinutes(120))
+                    && busAvail.isAvailable()
+                    && !busFull.isAvailable()
+                    && Math.abs(cab.getEffectiveRatePerKm() - 18.0) < 0.01;
+
+            VacationPlannerService.HotelOption hotel = new VacationPlannerService.HotelOption(
+                    1, "Heritage Inn", "Mysuru", "Palace Rd", "Palace", 1.2, 4, 4.5, 240,
+                    "Deluxe", 2500.0, 300.0, "WiFi", 5);
+            VacationPlannerService.TouristPlace freePlace = new VacationPlannerService.TouristPlace(
+                    1, "Chamundi Hill", "Mysuru", "Karnataka", "Temple", "Hilltop", 4.7, 1.2, 0, 2.0, "None", "Morning");
+            VacationPlannerService.TouristPlace paidPlace = new VacationPlannerService.TouristPlace(
+                    2, "Mysore Palace", "Mysuru", "Karnataka", "Heritage", "Royal", 4.8, 2.5, 100, 2.5, "None", "Morning");
+
+            VacationPlannerService vac = new VacationPlannerService("jdbc:sqlite:data/railway.db", null, null);
+            VacationPlannerService.VacationPlan plan = vac.planVacation("Bengaluru", "Mysuru", 2, "COMFORT", 2, "2026-12-20");
+
+            boolean vacOk = Math.abs(hotel.getTotalNightlyRate() - 2800.0) < 0.01
+                    && freePlace.isFreeEntry()
+                    && !paidPlace.isFreeEntry()
+                    && plan.getEstimatedTotalCost() > 0.0
+                    && plan.getPerPersonCost() > 0.0;
+
+            assertTrue("Test 45: Schedule, Service & Vacation Helpers",
+                    schedOk && tsOk && mmOk && vacOk,
+                    "Verified intermediate/overnight stops, TrainService capacity, MultiModal & Vacation helpers");
+        } catch (Exception e) {
+            assertTrue("Test 45: Schedule, Service & Vacation Helpers", false, "Exception: " + e.getMessage());
         }
     }
 }
