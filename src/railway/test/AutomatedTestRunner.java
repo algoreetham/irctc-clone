@@ -1,6 +1,7 @@
 package railway.test;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -114,6 +115,7 @@ public class AutomatedTestRunner {
         testCase44_InterchangeCoachAndStationHelpers();
         testCase45_ScheduleServiceMultiModalAndVacationHelpers();
         ExpandedSystemTestSuite.runAll(AutomatedTestRunner::assertTrue);
+        testCase181_DishaNewIntentsAndJsonEdgeCases();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1764,6 +1766,64 @@ public class AutomatedTestRunner {
                     "Verified intermediate/overnight stops, TrainService capacity, MultiModal & Vacation helpers");
         } catch (Exception e) {
             assertTrue("Test 45: Schedule, Service & Vacation Helpers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase181_DishaNewIntentsAndJsonEdgeCases() {
+        String testDb = "data/test_disha_tc181.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            DishaChatbotService.ChatResponse classResp = disha.processMessage("what travel classes are supported");
+            DishaChatbotService.ChatResponse interResp = disha.processMessage("how does interchange routing work");
+
+            boolean dishaOk = "TICKET_CLASS_INFO".equals(classResp.intent)
+                    && classResp.reply.contains("1A")
+                    && classResp.reply.contains("3E")
+                    && "INTERCHANGE_INFO".equals(interResp.intent)
+                    && interResp.reply.contains("45 min");
+
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            String liveJson = JsonUtil.toLiveStatusJson(s101, 45);
+            StationInfo sbc = new StationInfo("SBC", "KSR Bengaluru", "Bengaluru", "Karnataka", "SWR", "", 12.9781, 77.5697, 80, true);
+            String stJson = MultiModalJsonUtil.stationsToJson(Arrays.asList((StationInfo) null, sbc));
+
+            InterchangeRoute ic = new InterchangeRoute(
+                    "12610", "Mysuru Express", "EXPRESS",
+                    "MYS", "Mysuru Jn", "07:00",
+                    "SBC", "KSR Bengaluru", "09:40",
+                    160, 139, 180.0, 10, "2S,SL",
+                    60, true, 0.0,
+                    "12975", "Mysuru Jaipur Exp", "SUPERFAST",
+                    "SBC", "KSR Bengaluru", "10:40",
+                    "JP", "Jaipur Jn", "06:10",
+                    2610, 2180, 780.0, 6, "SL,3A");
+            String icJson = MultiModalJsonUtil.interchangeRoutesToJson(Arrays.asList((InterchangeRoute) null, ic));
+            String coachJson = MultiModalJsonUtil.toJson(CoachLayout.buildForClass("B1", TicketClass.AC, 0.25));
+
+            boolean jsonOk = liveJson.contains("\"totalHaltMinutes\":")
+                    && liveJson.contains("\"journeyDays\":")
+                    && stJson.startsWith("[{\"code\":\"SBC\"")
+                    && icJson.contains("\"formattedTotalDuration\":\"47h 10m\"")
+                    && icJson.contains("\"formattedLayover\":\"1h\"")
+                    && icJson.contains("\"minAvailableSeats\":6")
+                    && icJson.contains("\"bookable\":true")
+                    && coachJson.contains("\"bookedSeats\":")
+                    && coachJson.contains("\"occupancyPercent\":");
+
+            assertTrue("Test 181: DISHA Intents & MultiModal JSON",
+                    dishaOk && jsonOk,
+                    "Verified DISHA class/interchange intents, live halt/day JSON, and null-safe MultiModalJsonUtil");
+        } catch (Exception e) {
+            assertTrue("Test 181: DISHA Intents & MultiModal JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
         }
     }
 }
