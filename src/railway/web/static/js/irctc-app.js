@@ -915,12 +915,21 @@ function closeModal(modalId) {
 // -------------------------------------------------------------
 // TRAIN SCHEDULE & LIVE RUNNING STATUS MODAL
 // -------------------------------------------------------------
+function escapeHtmlText(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
 async function openScheduleModal(trainNumber) {
     const modal = document.getElementById('schedule-modal');
     if (!modal) return;
 
     const titleEl = document.getElementById('schedule-modal-title');
     const subtitleEl = document.getElementById('schedule-modal-subtitle');
+    const summaryPillsEl = document.getElementById('schedule-summary-pills');
     const tbody = document.getElementById('schedule-stops-tbody');
     const slider = document.getElementById('schedule-progress-slider');
     const progressVal = document.getElementById('schedule-progress-val');
@@ -938,13 +947,16 @@ async function openScheduleModal(trainNumber) {
 
     titleEl.textContent = `${trainNumber} - TRAIN TIMETABLE & LIVE STATUS`;
     subtitleEl.textContent = 'Fetching route timetable...';
+    if (summaryPillsEl) summaryPillsEl.innerHTML = '';
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px;">Loading timetable...</td></tr>';
     liveBanner.textContent = 'Fetching live running status...';
 
     if (slider) {
         slider.value = '45';
+        slider.setAttribute('aria-valuenow', '45');
         if (progressVal) progressVal.textContent = '45%';
         slider.oninput = () => {
+            slider.setAttribute('aria-valuenow', String(slider.value));
             if (progressVal) progressVal.textContent = `${slider.value}%`;
             highlightScheduleStopAtProgress(slider.value);
             refreshLiveStatus(trainNumber, slider.value);
@@ -959,8 +971,19 @@ async function openScheduleModal(trainNumber) {
         if (json.success && json.data) {
             const sched = json.data;
             const stops = sched.stops || [];
+            const totalHaltMins = stops.reduce((sum, s) => sum + (Number(s.haltMinutes) || 0), 0);
+            const maxDay = stops.reduce((mx, s) => Math.max(mx, Number(s.dayNumber) || 1), 1);
+
             titleEl.textContent = `${sched.trainNumber} | ${sched.trainName.toUpperCase()}`;
             subtitleEl.textContent = `Total Route Distance: ${sched.totalDistanceKm} km • ${stops.length} Scheduled Stops`;
+            if (summaryPillsEl) {
+                summaryPillsEl.innerHTML = [
+                    `<span class="glass-badge">📏 ${sched.totalDistanceKm} km</span>`,
+                    `<span class="glass-badge">🚉 ${stops.length} Stops</span>`,
+                    `<span class="glass-badge">⏱️ ${totalHaltMins}m Total Halt</span>`,
+                    `<span class="glass-badge">📅 ${maxDay} Day${maxDay > 1 ? 's' : ''}</span>`
+                ].join('');
+            }
 
             tbody.innerHTML = stops.map((stop, idx) => {
                 const roleBadge = idx === 0
@@ -969,10 +992,10 @@ async function openScheduleModal(trainNumber) {
                 return `
                     <tr data-stop-idx="${idx}">
                         <td>${stop.stopNumber}</td>
-                        <td><code>${stop.stationCode}</code></td>
-                        <td><strong>${stop.stationName}</strong> ${roleBadge}</td>
-                        <td>${stop.arrivalTime}</td>
-                        <td>${stop.departureTime}</td>
+                        <td><code>${escapeHtmlText(stop.stationCode)}</code></td>
+                        <td><strong>${escapeHtmlText(stop.stationName)}</strong> ${roleBadge}</td>
+                        <td>${escapeHtmlText(stop.arrivalTime)}</td>
+                        <td>${escapeHtmlText(stop.departureTime)}</td>
                         <td>${stop.haltMinutes > 0 ? stop.haltMinutes + 'm' : '--'}</td>
                         <td>${stop.distanceKm} km</td>
                         <td>Day ${stop.dayNumber}</td>
@@ -984,11 +1007,11 @@ async function openScheduleModal(trainNumber) {
             refreshLiveStatus(trainNumber, slider ? slider.value : 45);
         } else {
             subtitleEl.textContent = 'Timetable unavailable';
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#c62828; padding:16px;">${json.message || 'No schedule found for this train.'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#c62828; padding:16px;">${escapeHtmlText(json.message || 'No schedule found for this train.')}</td></tr>`;
             liveBanner.textContent = 'Live status unavailable without scheduled stops.';
         }
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#c62828; padding:16px;">Failed to load schedule: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#c62828; padding:16px;">Failed to load schedule: ${escapeHtmlText(err.message)}</td></tr>`;
     }
 }
 
@@ -1002,12 +1025,12 @@ async function refreshLiveStatus(trainNumber, progress) {
         if (json.success && json.data) {
             const d = json.data;
             const curBadge = d.currentStop
-                ? `<span class="schedule-live-stop-pill">Current: ${d.currentStop.stationCode} (${d.currentStop.stationName})</span>`
+                ? `<span class="schedule-live-stop-pill">Current: ${escapeHtmlText(d.currentStop.stationCode)} (${escapeHtmlText(d.currentStop.stationName)})</span>`
                 : '';
             const nextBadge = d.nextStop
-                ? `<span class="schedule-live-stop-pill next">Next: ${d.nextStop.stationCode} (${d.nextStop.stationName})</span>`
+                ? `<span class="schedule-live-stop-pill next">Next: ${escapeHtmlText(d.nextStop.stationCode)} (${escapeHtmlText(d.nextStop.stationName)})</span>`
                 : '';
-            liveBanner.innerHTML = `<div>📡 <strong>LIVE STATUS (${d.progress}%):</strong> ${d.status}</div>`
+            liveBanner.innerHTML = `<div>📡 <strong>LIVE STATUS (${d.progress}%):</strong> ${escapeHtmlText(d.status)}</div>`
                 + ((curBadge || nextBadge) ? `<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">${curBadge}${nextBadge}</div>` : '');
             if (d.currentStop && d.currentStop.stopNumber) {
                 highlightScheduleStopAtProgress(d.progress, d.currentStop.stopNumber);
