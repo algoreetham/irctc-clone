@@ -393,6 +393,17 @@ public class BookingService {
         return 0;
     }
 
+    /**
+     * Returns the total number of waitlisted bookings across all trains.
+     */
+    public synchronized int getTotalWaitingListCount() {
+        int total = 0;
+        for (Queue<Booking> queue : trainWaitingQueues.values()) {
+            total += queue.size();
+        }
+        return total;
+    }
+
     public Stack<Booking> getRecentActionsStack() {
         return recentActionsStack;
     }
@@ -436,6 +447,14 @@ public class BookingService {
         return (int) bookingRepository.findAll().stream()
                 .filter(b -> b.getStatus() == status)
                 .count();
+    }
+
+    /**
+     * Returns the count of active (non-cancelled) bookings across the system.
+     */
+    public int getActiveBookingCount() {
+        return getBookingCountByStatus(BookingStatus.CONFIRMED)
+                + getBookingCountByStatus(BookingStatus.WAITING_LIST);
     }
 
     /**
@@ -531,7 +550,8 @@ public class BookingService {
     }
 
     /**
-     * Resolves caller-picked movie-style seats (e.g. "B1-3 (UB), B1-4 (LB)") first, falling back to
+     * Resolves caller-picked movie-style seats (e.g. "B1-3 (UB), B1-4 (LB)") first using
+     * {@link AllocatedSeat#parse(String)}, deduplicating repeated selections and falling back to
      * automatic berth allocation if empty or partial.
      */
     private List<AllocatedSeat> resolveOrAllocateSeats(Train train, Passenger passenger, TicketClass ticketClass,
@@ -540,27 +560,13 @@ public class BookingService {
         if (preferredSeatsCsv != null && !preferredSeatsCsv.trim().isEmpty()) {
             for (String rawToken : preferredSeatsCsv.split(",")) {
                 if (chosen.size() >= seatCount) break;
-                String token = rawToken.trim();
-                if (token.isEmpty()) continue;
-                try {
-                    String mainPart = token;
-                    BerthType berth = BerthType.WINDOW;
-                    int parenIdx = token.indexOf('(');
-                    if (parenIdx > 0 && token.endsWith(")")) {
-                        String code = token.substring(parenIdx + 1, token.length() - 1).trim();
-                        BerthType parsedBerth = BerthType.fromString(code);
-                        if (parsedBerth != null) berth = parsedBerth;
-                        mainPart = token.substring(0, parenIdx).trim();
-                    }
-                    int dashIdx = mainPart.indexOf('-');
-                    if (dashIdx > 0 && dashIdx < mainPart.length() - 1) {
-                        String coach = mainPart.substring(0, dashIdx).trim().toUpperCase();
-                        int seatNum = Integer.parseInt(mainPart.substring(dashIdx + 1).replaceAll("[^0-9]", ""));
-                        if (!coach.isEmpty() && seatNum > 0) {
-                            chosen.add(new AllocatedSeat(coach, seatNum, berth));
-                        }
-                    }
-                } catch (Exception ignored) {
+                AllocatedSeat parsed = AllocatedSeat.parse(rawToken);
+                if (parsed == null) continue;
+                boolean duplicate = chosen.stream().anyMatch(existing ->
+                        existing.getCoach().equals(parsed.getCoach())
+                                && existing.getSeatNumber() == parsed.getSeatNumber());
+                if (!duplicate) {
+                    chosen.add(parsed);
                 }
             }
         }

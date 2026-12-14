@@ -53,9 +53,43 @@ public class CancellationPolicy {
             return Math.round((refundAmount / originalFare) * 10000.0) / 100.0;
         }
 
+        /**
+         * Returns the cancellation fee deduction as a percentage (0.0 to 100.0) of the original fare.
+         */
+        public double getDeductionPercentage() {
+            if (originalFare <= 0.0) {
+                return 0.0;
+            }
+            return Math.round((cancellationFee / originalFare) * 10000.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);
+        }
+    }
+
+    /**
+     * Returns the standard IRCTC flat minimum cancellation charge per berth for a travel class.
+     */
+    public static double getMinimumFlatFeePerSeat(TicketClass ticketClass) {
+        if (ticketClass == null) {
+            return 60.0;
+        }
+        switch (ticketClass) {
+            case FIRST_AC:
+            case SECOND_AC:
+            case AC:
+            case THIRD_ECONOMY:
+            case EXECUTIVE_CHAIR_CAR:
+                return 240.0;
+            case CHAIR_CAR:
+                return 180.0;
+            case SLEEPER:
+                return 120.0;
+            case GENERAL:
+            default:
+                return 60.0;
         }
     }
 
@@ -93,27 +127,7 @@ public class CancellationPolicy {
         }
 
         // 3. Flat Cancellation Minimums based on Class
-        double flatPerSeat;
-        TicketClass tc = booking.getTicketClass();
-        switch (tc) {
-            case FIRST_AC:
-            case SECOND_AC:
-            case AC:
-            case THIRD_ECONOMY:
-            case EXECUTIVE_CHAIR_CAR:
-                flatPerSeat = 240.0;
-                break;
-            case CHAIR_CAR:
-                flatPerSeat = 180.0;
-                break;
-            case SLEEPER:
-                flatPerSeat = 120.0;
-                break;
-            case GENERAL:
-            default:
-                flatPerSeat = 60.0;
-                break;
-        }
+        double flatPerSeat = getMinimumFlatFeePerSeat(booking.getTicketClass());
         double minFlatFee = flatPerSeat * seats;
 
         // 4. Time Window Deduction Tiers
