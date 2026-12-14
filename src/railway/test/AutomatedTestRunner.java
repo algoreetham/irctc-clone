@@ -117,6 +117,7 @@ public class AutomatedTestRunner {
         ExpandedSystemTestSuite.runAll(AutomatedTestRunner::assertTrue);
         testCase181_DishaNewIntentsAndJsonEdgeCases();
         testCase182_ModelCoachPrefixTicketUnitFareAndTatkalLookup();
+        testCase183_BookingDeduplicationCountersAndPolicyHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1871,6 +1872,52 @@ public class AutomatedTestRunner {
                     "Verified BerthType/TicketClass coach prefixes, Ticket unit fare/concession, and TatkalTicket surcharge lookup");
         } catch (Exception e) {
             assertTrue("Test 182: Model Prefix, UnitFare & Tatkal", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase183_BookingDeduplicationCountersAndPolicyHelpers() {
+        String testDb = "data/test_dedup_tc183.csv";
+        new File(testDb).delete();
+
+        try {
+            TrainService ts = new TrainService();
+            FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+            BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+
+            // Duplicate token B1-3 and malformed token should be skipped, auto-allocating or using B1-4
+            Booking dedup = bs.bookTicket("DEMO101", "Ananya", 64, 2, TicketClass.AC,
+                    "GENERAL", null, "B1-3 (UB), B1-3 (UB), invalid-token, B1-4 (LB)");
+            boolean seatsOk = dedup.getAllocatedSeatCount() == 2
+                    && "B1-3 (UB), B1-4 (LB)".equals(dedup.getAllocatedSeatsSummary())
+                    && dedup.isPriorityBerthEligible()
+                    && Math.abs(dedup.getEffectiveSeatFare() - (dedup.getFare() / 2.0)) < 0.01;
+
+            Booking tatkalSenior = bs.bookTicket("DEMO101", "Ramesh", 66, 1, TicketClass.AC, "TATKAL");
+            boolean tatkalPriorityOk = !tatkalSenior.isPriorityBerthEligible();
+
+            // Fill DEMO202 to generate 1 waitlisted booking and verify active + WL counters
+            bs.bookTicket("DEMO202", "Full Cabin", 30, 40, TicketClass.GENERAL);
+            bs.bookTicket("DEMO202", "Waitlist One", 25, 1, TicketClass.GENERAL);
+            boolean countsOk = bs.getTotalWaitingListCount() == 1
+                    && bs.getActiveBookingCount() == 4;
+
+            // Cancel dedup at 24h (fare 750 -> 25% = 187.50, min flat 240*2 = 480 -> fee 480, refund 270 -> deduction 64%)
+            CancellationPolicy.RefundResult rr = CancellationPolicy.calculateRefund(dedup, 24.0);
+            boolean policyOk = Math.abs(CancellationPolicy.getMinimumFlatFeePerSeat(TicketClass.CHAIR_CAR) - 180.0) < 0.01
+                    && Math.abs(CancellationPolicy.getMinimumFlatFeePerSeat(null) - 60.0) < 0.01
+                    && Math.abs(rr.getDeductionPercentage() - 64.0) < 0.01
+                    && Math.abs(rr.getRefundPercentage() - 36.0) < 0.01;
+
+            bs.cancelBooking(dedup.getPnr(), 24.0);
+            boolean afterCancelCount = bs.getActiveBookingCount() == 3;
+
+            assertTrue("Test 183: Seat Dedup, Counters & Policy",
+                    seatsOk && tatkalPriorityOk && countsOk && policyOk && afterCancelCount,
+                    "Verified preferred-seat deduplication, priority berth check, active/WL counts, and CancellationPolicy helpers");
+        } catch (Exception e) {
+            assertTrue("Test 183: Seat Dedup, Counters & Policy", false, "Exception: " + e.getMessage());
+        } finally {
+            new File(testDb).delete();
         }
     }
 }
