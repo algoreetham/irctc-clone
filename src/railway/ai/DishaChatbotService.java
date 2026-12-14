@@ -12,6 +12,7 @@ import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.SeniorPassenger;
 import railway.model.StationStop;
+import railway.model.TatkalTicket;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
@@ -217,7 +218,28 @@ public class DishaChatbotService {
             }
         }
 
-        // 3. TATKAL RUSH / AI SWARM SIMULATION
+        // 3. TATKAL RULES / TIMING vs. AI SWARM SIMULATION
+        boolean isTatkalInfoQuery = msg.contains("timing") || msg.contains("window")
+                || msg.contains("when does tatkal") || msg.contains("what is tatkal")
+                || msg.contains("tatkal rule") || msg.contains("tatkal charge")
+                || msg.contains("tatkal surcharge") || msg.contains("tatkal fee")
+                || msg.contains("how does tqwl");
+        if (isTatkalInfoQuery) {
+            String rulesReply = String.format(
+                "⏰ **IRCTC Tatkal Booking Rules & Timings (`TatkalTicket`):**\n\n" +
+                "- **AC Opening Window:** **10:00 AM IST** (1 day prior to journey date from origin).\n" +
+                "- **Non-AC (`SL`/`2S`) Opening Window:** **11:00 AM IST**.\n" +
+                "- **Per-Berth Surcharges:** `1A` ₹%.0f | `2A`/`EC` ₹%.0f | `3A` ₹%.0f | `3E` ₹%.0f | `CC` ₹%.0f | `SL` ₹%.0f | `2S` ₹%.0f.\n" +
+                "- **Policy:** Maximum 4 passengers per Tatkal PNR, no concessions allowed, and confirmed Tatkal tickets are non-refundable.",
+                TatkalTicket.TATKAL_1A_SURCHARGE, TatkalTicket.TATKAL_2A_SURCHARGE,
+                TatkalTicket.TATKAL_AC_SURCHARGE, TatkalTicket.TATKAL_3E_SURCHARGE,
+                TatkalTicket.TATKAL_CC_SURCHARGE, TatkalTicket.TATKAL_SL_SURCHARGE,
+                TatkalTicket.TATKAL_GEN_SURCHARGE
+            );
+            return new ChatResponse(rulesReply, "TATKAL_RULES", null, null,
+                Arrays.asList("Trigger Tatkal Rush on DEMO101", "What quotas are supported", "Refund policy"));
+        }
+
         if (msg.contains("tatkal") || msg.contains("rush") || msg.contains("swarm") || msg.contains("bots") || msg.contains("simulate") || msg.contains("compete")) {
             // Find train number if specified
             String targetTrain = "DEMO101";
@@ -760,6 +782,21 @@ public class DishaChatbotService {
             );
         }
 
+        // 6F. LUGGAGE ALLOWANCE & BOARDING ID PROOF GUIDELINES
+        if (msg.contains("luggage") || msg.contains("baggage") || msg.contains("id proof")
+                || msg.contains("aadhaar") || msg.contains("passport") || msg.contains("documents")) {
+            return new ChatResponse(
+                "🧳 **Indian Railways Boarding ID & Luggage Guidelines:**\n\n" +
+                "- **Accepted Original IDs:** Aadhaar / mAadhaar, DigiLocker, Passport, Driving Licence, Voter ID, or PAN Card.\n" +
+                "- **Free Luggage Allowance:** `1A` **70 kg** | `2A` **50 kg** | `3A`/`3E`/`CC`/`SL` **40 kg** | `2S` **35 kg**.\n" +
+                "- **Concession Proofs:** Senior Citizens (60+) carry age proof; Divyangjan passengers carry their valid **UDID / Disability Certificate**.",
+                "TRAVEL_GUIDELINES",
+                null,
+                null,
+                Arrays.asList("Divyangjan concession", "Senior Citizen Concession", "Tatkal timing and rules")
+            );
+        }
+
         // 7. WAITING LIST & AUTO-PROMOTION EXPLANATION
         if (msg.contains("waiting list") || msg.contains("wl") || msg.contains("rac") || msg.contains("promotion") || msg.contains("cancellation")) {
             return new ChatResponse(
@@ -828,6 +865,7 @@ public class DishaChatbotService {
         if (msg.contains("network stats") || msg.contains("system stats") || msg.contains("total seats") || msg.contains("dashboard stats")) {
             int trainCount = trainService.getTrainCount();
             int totalAvail = trainService.getTotalAvailableSeatsAcrossNetwork();
+            int occupancyPct = trainService.getNetworkOccupancyPercent();
             int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
             int waitlisted = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
             int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
@@ -836,10 +874,10 @@ public class DishaChatbotService {
             String reply = String.format(
                 "📈 **Indian Railways Network Telemetry:**\n\n" +
                 "- **Active Trains:** %d services\n" +
-                "- **Available Berths Across Network:** %d seats\n" +
+                "- **Available Berths Across Network:** %d seats (%d%% occupied)\n" +
                 "- **Bookings:** %d Confirmed | %d Waitlisted | %d Cancelled\n" +
                 "- **Net Collected Fare:** ₹%.2f",
-                trainCount, totalAvail, confirmed, waitlisted, cancelled, netRevenue
+                trainCount, totalAvail, occupancyPct, confirmed, waitlisted, cancelled, netRevenue
             );
             return new ChatResponse(reply, "NETWORK_STATS", null, null,
                 Arrays.asList("Show all trains", "Show my bookings summary", "Fastest train"));
