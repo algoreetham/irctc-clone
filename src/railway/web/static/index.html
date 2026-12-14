@@ -1049,10 +1049,13 @@
                     <span>Multi-Modal Local NLP Concierge</span>
                 </div>
             </div>
-            <button type="button" id="disha-close" class="disha-close-btn" aria-label="Close Ask DISHA">&times;</button>
+            <div class="disha-header-actions">
+                <button type="button" id="disha-clear" class="disha-close-btn disha-clear-btn" aria-label="Reset Ask DISHA conversation" title="Reset conversation">↺</button>
+                <button type="button" id="disha-close" class="disha-close-btn" aria-label="Close Ask DISHA">&times;</button>
+            </div>
         </div>
         <div id="disha-messages" class="disha-messages-area" aria-live="polite"></div>
-        <div id="disha-suggestions" class="disha-suggestions-row"></div>
+        <div id="disha-suggestions" class="disha-suggestions-row" aria-label="Suggested quick prompts"></div>
         <div class="disha-input-row">
             <input type="text" id="disha-input" aria-label="Ask DISHA message input" placeholder="Ask routes, interchange, PNR, metro, vacation..." autocomplete="off">
             <button type="button" id="disha-send" class="disha-send-btn" aria-label="Send message to Ask DISHA">↗</button>

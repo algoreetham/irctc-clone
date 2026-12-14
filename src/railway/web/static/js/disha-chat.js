@@ -4,6 +4,7 @@
  */
 
 let dishaInitialized = false;
+let dishaRequestInFlight = false;
 
 document.addEventListener('DOMContentLoaded', () => {
     initDishaChat();
@@ -13,6 +14,7 @@ function initDishaChat() {
     const trigger = document.getElementById('disha-trigger');
     const dialog = document.getElementById('disha-dialog');
     const closeBtn = document.getElementById('disha-close');
+    const clearBtn = document.getElementById('disha-clear');
     const sendBtn = document.getElementById('disha-send');
     const input = document.getElementById('disha-input');
 
@@ -43,6 +45,13 @@ function initDishaChat() {
         });
     }
 
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            resetDishaConversation();
+            if (input) input.focus();
+        });
+    }
+
     if (sendBtn && input) {
         sendBtn.addEventListener('click', () => submitDishaUserMessage());
         input.addEventListener('keydown', (e) => {
@@ -69,9 +78,18 @@ function openDisha() {
     }
 }
 
+function resetDishaConversation() {
+    const messagesArea = document.getElementById('disha-messages');
+    const suggRow = document.getElementById('disha-suggestions');
+    if (messagesArea) messagesArea.innerHTML = '';
+    if (suggRow) suggRow.innerHTML = '';
+    dishaInitialized = true;
+    sendToDisha("");
+}
+
 function submitDishaUserMessage() {
     const input = document.getElementById('disha-input');
-    if (!input) return;
+    if (!input || dishaRequestInFlight) return;
     const msg = input.value.trim();
     if (!msg) return;
 
@@ -83,6 +101,8 @@ function submitDishaUserMessage() {
 
 async function sendToDisha(message) {
     const messagesArea = document.getElementById('disha-messages');
+    if (!messagesArea) return;
+    dishaRequestInFlight = true;
     
     // Add typing indicator
     const typingElem = document.createElement('div');
@@ -118,6 +138,8 @@ async function sendToDisha(message) {
     } catch (err) {
         typingElem.remove();
         appendDishaMessage("Unable to connect to local DISHA service. Please ensure WebServer is running.", 'bot');
+    } finally {
+        dishaRequestInFlight = false;
     }
 }
 

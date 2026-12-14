@@ -2453,6 +2453,12 @@ select:focus {
     color: var(--sky-accent);
 }
 
+.disha-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .disha-close-btn {
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid var(--glass-border);
@@ -2462,6 +2468,20 @@ select:focus {
     border-radius: 50%;
     cursor: pointer;
     font-size: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.disha-clear-btn {
+    font-size: 14px;
+}
+
+.disha-close-btn:hover,
+.disha-close-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.18);
+    outline: 2px solid var(--sky-accent);
+    outline-offset: 2px;
 }
 
 .disha-messages-area {
@@ -2512,9 +2532,12 @@ select:focus {
     cursor: pointer;
 }
 
-.disha-pill-btn:hover {
+.disha-pill-btn:hover,
+.disha-pill-btn:focus-visible {
     background: rgba(244, 114, 30, 0.24);
     color: #fff;
+    outline: 2px solid var(--sky-accent);
+    outline-offset: 1px;
 }
 
 .disha-input-row {
