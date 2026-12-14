@@ -101,8 +101,10 @@ function submitDishaUserMessage() {
 
 async function sendToDisha(message) {
     const messagesArea = document.getElementById('disha-messages');
+    const sendBtn = document.getElementById('disha-send');
     if (!messagesArea) return;
     dishaRequestInFlight = true;
+    if (sendBtn) sendBtn.disabled = true;
     
     // Add typing indicator
     const typingElem = document.createElement('div');
@@ -140,6 +142,7 @@ async function sendToDisha(message) {
         appendDishaMessage("Unable to connect to local DISHA service. Please ensure WebServer is running.", 'bot');
     } finally {
         dishaRequestInFlight = false;
+        if (sendBtn) sendBtn.disabled = false;
     }
 }
 
@@ -180,6 +183,7 @@ function renderDishaSuggestions(suggestions) {
         btn.className = 'disha-pill-btn';
         btn.textContent = s;
         btn.onclick = () => {
+            if (dishaRequestInFlight) return;
             appendDishaMessage(s, 'user');
             sendToDisha(s);
         };

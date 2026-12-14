@@ -1102,11 +1102,11 @@ function displayErsTicket(booking) {
         tbody.innerHTML = `
             <tr>
                 <td>1</td>
-                <td><strong>${booking.passenger.name}</strong></td>
+                <td><strong>${escapeHtmlText(booking.passenger.name)}</strong></td>
                 <td>${booking.passenger.age}</td>
-                <td>${booking.passenger.category}</td>
-                <td><span style="color:${booking.status === 'WAITING_LIST' ? '#e65100' : '#0f8a3c'}; font-weight:800;">${berthStatus}</span></td>
-                <td>${concessionLabel}</td>
+                <td>${escapeHtmlText(booking.passenger.category)}</td>
+                <td><span style="color:${booking.status === 'WAITING_LIST' ? '#e65100' : '#0f8a3c'}; font-weight:800;">${escapeHtmlText(berthStatus)}</span></td>
+                <td>${isDivyang ? `<span style="color:#1b5e20; font-weight:700;">50% Divyangjan (${escapeHtmlText(booking.passenger.disabilityCardNumber || 'UDID')})</span>` : concessionLabel}</td>
             </tr>
         `;
     }
@@ -1167,24 +1167,24 @@ async function lookupPnr(pnr) {
                     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px; margin-bottom:12px;">
                         <div>
                             <span class="card-kicker">PNR NUMBER</span>
-                            <h3 style="color:#E9D9CA; font-family:'JetBrains Mono',monospace;">${b.pnr}</h3>
+                            <h3 style="color:#E9D9CA; font-family:'JetBrains Mono',monospace;">${escapeHtmlText(b.pnr)}</h3>
                         </div>
                         <div>
                             <span class="avail-status-pill ${isConfirmed ? 'available' : (isWl ? 'waiting' : '')}" style="font-size:13px;">
-                                ${b.statusLabel || b.status}
+                                ${escapeHtmlText(b.statusLabel || b.status)}
                             </span>
                         </div>
                     </div>
 
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:13px; margin-bottom:16px;">
-                        <div><strong>Passenger:</strong> ${b.passenger.name} (${b.passenger.age} yrs, ${b.passenger.category})</div>
-                        <div><strong>Train:</strong> ${b.train.number} - ${b.train.name}</div>
-                        <div><strong>Route:</strong> ${b.train.source} ➔ ${b.train.destination}</div>
-                        <div><strong>Class / Seats:</strong> ${b.classDisplayName} (${b.seatCount} seat(s))</div>
-                        <div><strong>Quota / Concession:</strong> ${b.quota || 'GENERAL'} (${b.concessionSummary || 'Standard Fare'})</div>
-                        <div><strong>Berth / Coach:</strong> ${b.allocatedSeats || b.statusLabel || b.status}</div>
+                        <div><strong>Passenger:</strong> ${escapeHtmlText(b.passenger.name)} (${b.passenger.age} yrs, ${escapeHtmlText(b.passenger.category)})</div>
+                        <div><strong>Train:</strong> ${escapeHtmlText(b.train.number)} - ${escapeHtmlText(b.train.name)}</div>
+                        <div><strong>Route:</strong> ${escapeHtmlText(b.train.source)} ➔ ${escapeHtmlText(b.train.destination)}</div>
+                        <div><strong>Class / Seats:</strong> ${escapeHtmlText(b.classDisplayName)} (${b.seatCount} seat(s))</div>
+                        <div><strong>Quota / Concession:</strong> ${escapeHtmlText(b.quota || 'GENERAL')} (${escapeHtmlText(b.concessionSummary || 'Standard Fare')})</div>
+                        <div><strong>Berth / Coach:</strong> ${escapeHtmlText(b.allocatedSeats || b.statusLabel || b.status)}</div>
                         <div><strong>Total Fare:</strong> ₹${b.fare.toFixed(2)}</div>
-                        <div><strong>Booked At:</strong> ${b.bookingTime}</div>
+                        <div><strong>Booked At:</strong> ${escapeHtmlText(b.bookingTime)}</div>
                         ${b.status === 'CANCELLED' ? `<div><strong>Refund Credited:</strong> <span style="color:#34d399; font-weight:700;">₹${(b.refundAmount || 0).toFixed(2)}</span> (Fee: ₹${(b.cancellationFee || 0).toFixed(2)})</div>` : ''}
                     </div>
 
@@ -1470,8 +1470,8 @@ function renderBookingHistoryRows(rows, queryText = '') {
 
     if (!rows || rows.length === 0) {
         const filterLabel = activeHistoryFilter === 'ALL' ? '' : activeHistoryFilter.replace('_', ' ').toLowerCase() + ' ';
-        const querySuffix = queryText ? ` matching "${queryText}"` : '';
-        container.innerHTML = `<div class="glass-empty-box">No ${filterLabel}reservations found${querySuffix}.</div>`;
+        const querySuffix = queryText ? ` matching "${escapeHtmlText(queryText)}"` : '';
+        container.innerHTML = `<div class="glass-empty-box">No ${escapeHtmlText(filterLabel)}reservations found${querySuffix}.</div>`;
         return;
     }
 
@@ -1500,19 +1500,20 @@ function renderBookingHistoryRows(rows, queryText = '') {
         const refundNote = b.status === 'CANCELLED' && b.refundAmount > 0
             ? `<br><span class="history-meta-tag" style="color:#0f8a3c;">Refund: ₹${b.refundAmount.toFixed(2)}</span>`
             : '';
+        const safePnr = escapeHtmlText(b.pnr);
 
         html += `
             <tr>
-                <td><code>${b.pnr}</code></td>
-                <td><span class="avail-status-pill ${statusClass}">${b.statusLabel || b.status}</span></td>
-                <td>${b.passenger.name} (${b.passenger.age}y${badges})</td>
-                <td>${b.train.number} - ${b.train.name}</td>
-                <td>${b.train.source} ➔ ${b.train.destination}</td>
-                <td>${b.classDisplayName} (${b.seatCount})<br><span class="history-meta-tag">${b.quota || 'GENERAL'} • ${b.allocatedSeats || b.statusLabel || b.status}</span></td>
+                <td><code>${safePnr}</code></td>
+                <td><span class="avail-status-pill ${statusClass}">${escapeHtmlText(b.statusLabel || b.status)}</span></td>
+                <td>${escapeHtmlText(b.passenger.name)} (${b.passenger.age}y${badges})</td>
+                <td>${escapeHtmlText(b.train.number)} - ${escapeHtmlText(b.train.name)}</td>
+                <td>${escapeHtmlText(b.train.source)} ➔ ${escapeHtmlText(b.train.destination)}</td>
+                <td>${escapeHtmlText(b.classDisplayName)} (${b.seatCount})<br><span class="history-meta-tag">${escapeHtmlText(b.quota || 'GENERAL')} • ${escapeHtmlText(b.allocatedSeats || b.statusLabel || b.status)}</span></td>
                 <td>₹${b.fare.toFixed(2)}${refundNote}</td>
                 <td>
-                    <button class="btn-card-schedule" style="padding:5px 10px; font-size:11px;" onclick='displayErsTicket(${JSON.stringify(b)})'>View E-Ticket</button>
-                    ${b.status !== 'CANCELLED' ? `<button class="btn-card-rush" style="padding:5px 10px; font-size:11px;" onclick="cancelBookingAction('${b.pnr}')">Cancel</button>` : ''}
+                    <button type="button" class="btn-card-schedule" style="padding:5px 10px; font-size:11px;" onclick="openHistoryErs('${safePnr}')">View E-Ticket</button>
+                    ${b.status !== 'CANCELLED' ? `<button type="button" class="btn-card-rush" style="padding:5px 10px; font-size:11px;" onclick="cancelBookingAction('${safePnr}')">Cancel</button>` : ''}
                 </td>
             </tr>
         `;
@@ -1520,6 +1521,16 @@ function renderBookingHistoryRows(rows, queryText = '') {
 
     html += '</tbody></table>';
     container.innerHTML = html;
+}
+
+function openHistoryErs(pnr) {
+    const match = allBookingsCache.find(b => b.pnr === pnr)
+        || allBookingsFilteredCache.find(b => b.pnr === pnr);
+    if (match) {
+        displayErsTicket(match);
+    } else {
+        showToast(`Could not locate ticket ${pnr}`, 'error');
+    }
 }
 
 // -------------------------------------------------------------
