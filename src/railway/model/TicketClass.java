@@ -44,6 +44,30 @@ public enum TicketClass {
     }
 
     /**
+     * Returns true if this travel class is a sitting Chair Car service ({@code CC} or {@code EC}).
+     */
+    public boolean isChairCarClass() {
+        return this == CHAIR_CAR || this == EXECUTIVE_CHAIR_CAR;
+    }
+
+    /**
+     * Returns the standard Indian Railways LHB/ICF coach prefix letter for this travel class.
+     */
+    public String getCoachPrefix() {
+        switch (this) {
+            case FIRST_AC: return "H";
+            case SECOND_AC: return "A";
+            case AC: return "B";
+            case THIRD_ECONOMY: return "M";
+            case CHAIR_CAR: return "C";
+            case EXECUTIVE_CHAIR_CAR: return "E";
+            case SLEEPER: return "S";
+            case GENERAL:
+            default: return "D";
+        }
+    }
+
+    /**
      * Parses a travel class from either its enum constant name or IRCTC short code (e.g. "3A", "SL", "CC").
      *
      * @param text input class name or code

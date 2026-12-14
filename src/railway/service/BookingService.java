@@ -495,18 +495,7 @@ public class BookingService {
      */
     public List<AllocatedSeat> allocateSeats(Train train, Passenger passenger, TicketClass ticketClass, int seatCount) {
         List<AllocatedSeat> list = new ArrayList<>();
-        String coachPrefix;
-        switch (ticketClass) {
-            case FIRST_AC: coachPrefix = "H"; break;
-            case SECOND_AC: coachPrefix = "A"; break;
-            case AC: coachPrefix = "B"; break;
-            case THIRD_ECONOMY: coachPrefix = "M"; break;
-            case CHAIR_CAR: coachPrefix = "C"; break;
-            case EXECUTIVE_CHAIR_CAR: coachPrefix = "E"; break;
-            case SLEEPER: coachPrefix = "S"; break;
-            case GENERAL:
-            default: coachPrefix = "D"; break;
-        }
+        String coachPrefix = ticketClass.getCoachPrefix();
 
         int coachNum = 1 + (Math.abs(train.getNumber().hashCode()) % 3);
         String coach = coachPrefix + coachNum;
@@ -521,7 +510,7 @@ public class BookingService {
         for (int i = 0; i < seatCount; i++) {
             int seatNum = ((startSeat + i - 1) % 72) + 1;
             BerthType berth;
-            if (ticketClass == TicketClass.CHAIR_CAR || ticketClass == TicketClass.EXECUTIVE_CHAIR_CAR) {
+            if (ticketClass.isChairCarClass()) {
                 berth = (seatNum % 3 == 0) ? BerthType.WINDOW : BerthType.AISLE;
             } else if (isSeniorOrDivyang && i == 0) {
                 // Senior Citizens and Divyangjan are prioritized for Lower Berths

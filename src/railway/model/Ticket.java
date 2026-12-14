@@ -105,6 +105,20 @@ public abstract class Ticket {
      */
     public abstract double calculateFare();
 
+    /**
+     * Returns the rounded per-seat effective fare for this ticket.
+     */
+    public double getEffectiveUnitFare() {
+        return Math.round((calculateFare() / seatCount) * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns true if this ticket is issued to a passenger eligible for a fare concession.
+     */
+    public boolean isConcessionTicket() {
+        return passenger.hasConcession();
+    }
+
     public void printSummary() {
         System.out.println("PNR: " + pnr);
         System.out.println("Passenger: " + passenger.getName() + " (" + passenger.getCategory() + ")");
