@@ -116,6 +116,7 @@ public class AutomatedTestRunner {
         testCase45_ScheduleServiceMultiModalAndVacationHelpers();
         ExpandedSystemTestSuite.runAll(AutomatedTestRunner::assertTrue);
         testCase181_DishaNewIntentsAndJsonEdgeCases();
+        testCase182_ModelCoachPrefixTicketUnitFareAndTatkalLookup();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1824,6 +1825,52 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase182_ModelCoachPrefixTicketUnitFareAndTatkalLookup() {
+        try {
+            boolean berthOk = BerthType.WINDOW.isWindowOrAisle()
+                    && BerthType.AISLE.isWindowOrAisle()
+                    && !BerthType.WINDOW.isBerth()
+                    && BerthType.LOWER.isBerth()
+                    && BerthType.SIDE_UPPER.isBerth()
+                    && !BerthType.LOWER.isWindowOrAisle();
+
+            boolean classOk = TicketClass.CHAIR_CAR.isChairCarClass()
+                    && TicketClass.EXECUTIVE_CHAIR_CAR.isChairCarClass()
+                    && !TicketClass.AC.isChairCarClass()
+                    && "H".equals(TicketClass.FIRST_AC.getCoachPrefix())
+                    && "M".equals(TicketClass.THIRD_ECONOMY.getCoachPrefix())
+                    && "S".equals(TicketClass.SLEEPER.getCoachPrefix())
+                    && "D".equals(TicketClass.GENERAL.getCoachPrefix())
+                    && TicketClass.fromCoachPrefix("H1") == TicketClass.FIRST_AC
+                    && TicketClass.fromCoachPrefix("b2") == TicketClass.AC
+                    && TicketClass.fromCoachPrefix("  ") == TicketClass.GENERAL;
+
+            TrainService ts = new TrainService();
+            Train demo101 = ts.getTrainByNumber("DEMO101"); // base 250
+            Passenger adult = new Passenger("Karan", 30);
+            SeniorPassenger senior = new SeniorPassenger("Lakshmi", 65);
+
+            ACTicket adultAc = new ACTicket("PNR-T182A", adult, demo101, 2, TicketClass.AC); // 250 * 2.5 = 625/seat
+            ACTicket seniorAc = new ACTicket("PNR-T182S", senior, demo101, 2, TicketClass.AC); // 625 * 0.6 = 375/seat
+            TatkalTicket tatkal3e = new TatkalTicket("PNR-T182T", adult, demo101, 2, TicketClass.THIRD_ECONOMY);
+
+            boolean ticketOk = !adultAc.isConcessionTicket()
+                    && seniorAc.isConcessionTicket()
+                    && Math.abs(adultAc.getEffectiveUnitFare() - 625.0) < 0.01
+                    && Math.abs(seniorAc.getEffectiveUnitFare() - 375.0) < 0.01
+                    && Math.abs(TatkalTicket.getSurchargePerSeat(TicketClass.THIRD_ECONOMY) - 275.0) < 0.01
+                    && Math.abs(TatkalTicket.getSurchargePerSeat(null) - 50.0) < 0.01
+                    && Math.abs(tatkal3e.getSurchargePerSeat() - 275.0) < 0.01
+                    && Math.abs(tatkal3e.getTatkalSurcharge() - 550.0) < 0.01;
+
+            assertTrue("Test 182: Model Prefix, UnitFare & Tatkal",
+                    berthOk && classOk && ticketOk,
+                    "Verified BerthType/TicketClass coach prefixes, Ticket unit fare/concession, and TatkalTicket surcharge lookup");
+        } catch (Exception e) {
+            assertTrue("Test 182: Model Prefix, UnitFare & Tatkal", false, "Exception: " + e.getMessage());
         }
     }
 }
