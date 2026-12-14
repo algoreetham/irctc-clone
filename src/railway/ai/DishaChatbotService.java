@@ -492,16 +492,16 @@ public class DishaChatbotService {
                     String reply = String.format(
                             "🔁 **No direct train found — Showing %d Alternate Connecting Route(s):**\n\n" +
                             "1. **Board** `%s %s` at **%s (%s)** at `%s`\n" +
-                            "2. **Deboard** at **%s (%s)** at `%s` *(Layover: %dh %dm)*\n" +
+                            "2. **Deboard** at **%s (%s)** at `%s` *(Layover: %s)*\n" +
                             "3. **Board** `%s %s` at **%s (%s)** at `%s` ➔ **Arrive %s (%s)** at `%s`\n\n" +
-                            "Combined Base Fare: **₹%.0f** | Total Distance: **%d km**",
+                            "Combined Base Fare: **₹%.0f** | Total Duration: **%s** | Distance: **%d km**",
                             inter.size(),
                             ic.getLeg1TrainNumber(), ic.getLeg1TrainName(), ic.getBoardStationName(), ic.getBoardStationCode(), ic.getBoardDeparture24h(),
                             ic.getDeboardStationName(), ic.getDeboardStationCode(), ic.getDeboardArrival24h(),
-                            ic.getLayoverMinutes() / 60, ic.getLayoverMinutes() % 60,
+                            ic.getFormattedLayover(),
                             ic.getLeg2TrainNumber(), ic.getLeg2TrainName(), ic.getReboardStationName(), ic.getReboardStationCode(), ic.getReboardDeparture24h(),
                             ic.getArriveStationName(), ic.getArriveStationCode(), ic.getArriveArrival24h(),
-                            ic.getTotalBaseFare(), ic.getTotalDistanceKm()
+                            ic.getTotalBaseFare(), ic.getFormattedTotalDuration(), ic.getTotalDistanceKm()
                     );
                     String payload = String.format("{\"source\":\"%s\",\"destination\":\"%s\"}", qSrc, qDst);
                     return new ChatResponse(reply, "INTERCHANGE_SEARCH", "APPLY_SEARCH", payload,
@@ -729,6 +729,34 @@ public class DishaChatbotService {
                 null,
                 null,
                 Arrays.asList("Show all trains", "Senior Citizen Concession", "Divyangjan concession")
+            );
+        }
+
+        // 6D. TRAVEL CLASS GUIDE (1A, 2A, 3A, 3E, SL, CC, EC, 2S)
+        if (msg.contains("travel class") || msg.contains("ticket class") || msg.contains("coach class")
+                || msg.contains("ac class") || msg.contains("3e") || msg.contains("2a") || msg.contains("1a")
+                || msg.contains("chair car")) {
+            StringBuilder cb = new StringBuilder("🚃 **Indian Railways Travel Classes (`TicketClass`):**\n\n");
+            for (TicketClass tc : TicketClass.values()) {
+                cb.append(String.format("- **`%s` — %s**: **%.1fx** base fare%s\n",
+                        tc.getShortCode(), tc.getDisplayName(), tc.getFareMultiplier(),
+                        tc.isAcClass() ? " (+5% AC GST)" : " (No GST)"));
+            }
+            return new ChatResponse(cb.toString(), "TICKET_CLASS_INFO", null, null,
+                Arrays.asList("Fare on DEMO101", "Explain berth layout codes", "What quotas are supported"));
+        }
+
+        // 6E. INTERCHANGE / CONNECTING ROUTES HELP
+        if (msg.contains("interchange") || msg.contains("connecting train") || msg.contains("alternate route")) {
+            return new ChatResponse(
+                "🔁 **1-Interchange Connecting Rail Routing:**\n\n" +
+                "- When no direct train connects two stations across our **8,990+ station** network, the engine automatically searches 2-leg connecting journeys.\n" +
+                "- **Layover Window:** Matches feasible transfers between **45 min and 8 hrs**, including nearby same-city station hubs.\n" +
+                "- Try asking: *\"Trains from Mysuru to Jaipur\"* to see live connecting routes!",
+                "INTERCHANGE_INFO",
+                null,
+                null,
+                Arrays.asList("Trains from Mysuru to Jaipur", "Bengaluru to Chennai trains", "Open Flights")
             );
         }
 
