@@ -98,4 +98,36 @@ public class BookingRequest {
     public void setSimulateFailure(boolean simulateFailure) {
         this.simulateFailure = simulateFailure;
     }
+
+    /**
+     * Returns true if a non-blank UDID / disability card number was provided.
+     */
+    public boolean hasDisabilityCard() {
+        return disabilityCard != null && !disabilityCard.trim().isEmpty();
+    }
+
+    /**
+     * Returns true if caller-picked seat tokens were provided.
+     */
+    public boolean hasPreferredSeats() {
+        return preferredSeats != null && !preferredSeats.trim().isEmpty();
+    }
+
+    /**
+     * Returns the normalized uppercase quota string, defaulting to {@code "GENERAL"} if blank.
+     */
+    public String getEffectiveQuota() {
+        return (quota != null && !quota.trim().isEmpty()) ? quota.trim().toUpperCase() : "GENERAL";
+    }
+
+    /**
+     * Trims and normalizes string fields on this request in place.
+     */
+    public void normalize() {
+        if (trainNumber != null) trainNumber = trainNumber.trim().toUpperCase();
+        if (passengerName != null) passengerName = passengerName.trim();
+        if (disabilityCard != null) disabilityCard = disabilityCard.trim();
+        if (preferredSeats != null) preferredSeats = preferredSeats.trim();
+        quota = getEffectiveQuota();
+    }
 }

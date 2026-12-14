@@ -132,6 +132,30 @@ public class JsonUtil {
     }
 
     /**
+     * Serializes a valid station-to-station segment of a {@link TrainSchedule}, returning
+     * {@code null} if the schedule is null or the {@code from -> to} segment is invalid or reversed.
+     */
+    public static String toScheduleSegmentJson(TrainSchedule s, String from, String to) {
+        if (s == null) return null;
+        int distanceKm = s.getDistanceBetween(from, to);
+        List<StationStop> segmentStops = s.getStopsBetween(from, to);
+        if (distanceKm < 0 || segmentStops.isEmpty()) {
+            return null;
+        }
+        String fromCode = segmentStops.get(0).getStationCode();
+        String toCode = segmentStops.get(segmentStops.size() - 1).getStationCode();
+        return String.format(Locale.ROOT,
+                "{\"trainNumber\":\"%s\",\"from\":\"%s\",\"to\":\"%s\",\"distanceKm\":%d,\"stopCount\":%d,\"stops\":%s}",
+                escape(s.getTrainNumber()),
+                escape(fromCode),
+                escape(toCode),
+                distanceKm,
+                segmentStops.size(),
+                toStationStopsJson(segmentStops)
+        );
+    }
+
+    /**
      * Serializes a train's live running status including resolved {@code currentStop} and {@code nextStop}.
      */
     public static String toLiveStatusJson(TrainSchedule s, int progress) {
