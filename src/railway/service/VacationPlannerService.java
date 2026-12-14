@@ -56,6 +56,13 @@ public class VacationPlannerService {
             this.amenities = amenities;
             this.availableRooms = availableRooms;
         }
+
+        /**
+         * Returns the nightly room tariff inclusive of applicable taxes.
+         */
+        public double getTotalNightlyRate() {
+            return Math.round((pricePerNight + tax) * 100.0) / 100.0;
+        }
     }
 
     public static class TouristPlace {
@@ -87,6 +94,13 @@ public class VacationPlannerService {
             this.visitHours = visitHours;
             this.weeklyOff = weeklyOff;
             this.bestTime = bestTime;
+        }
+
+        /**
+         * Returns true if this attraction has free public entry.
+         */
+        public boolean isFreeEntry() {
+            return entryFeeInr <= 0;
         }
     }
 
@@ -141,6 +155,28 @@ public class VacationPlannerService {
             this.localFoodTips = localFoodTips;
             this.budgetBreakdown = budgetBreakdown;
             this.transportSummary = transportSummary;
+        }
+
+        /**
+         * Returns the total estimated trip budget in INR, or {@code 0.0} if unavailable.
+         */
+        public double getEstimatedTotalCost() {
+            return readBudgetValue("totalCost");
+        }
+
+        /**
+         * Returns the per-traveler estimated cost in INR, or {@code 0.0} if unavailable.
+         */
+        public double getPerPersonCost() {
+            return readBudgetValue("perPersonCost");
+        }
+
+        private double readBudgetValue(String key) {
+            if (budgetBreakdown == null) {
+                return 0.0;
+            }
+            Object val = budgetBreakdown.get(key);
+            return (val instanceof Number) ? ((Number) val).doubleValue() : 0.0;
         }
     }
 

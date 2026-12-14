@@ -65,6 +65,20 @@ public class MultiModalService {
             this.stops = stops;
             this.viaIata = viaIata;
         }
+
+        /**
+         * Returns true if this flight operates non-stop between origin and destination.
+         */
+        public boolean isNonStop() {
+            return stops == 0;
+        }
+
+        /**
+         * Formats flight duration as a readable string (e.g., {@code "2h 15m"}).
+         */
+        public String getFormattedDuration() {
+            return formatDurationMinutes(durationMinutes);
+        }
     }
 
     public static class BusOption {
@@ -100,6 +114,13 @@ public class MultiModalService {
             this.amenities = amenities;
             this.boardingPoints = boardingPoints;
             this.droppingPoints = droppingPoints;
+        }
+
+        /**
+         * Returns true if at least one seat or berth is currently available on this bus.
+         */
+        public boolean isAvailable() {
+            return availableSeats > 0;
         }
     }
 
@@ -170,6 +191,16 @@ public class MultiModalService {
             this.distanceCharge = distanceCharge;
             this.totalFare = totalFare;
             this.pickupType = pickupType;
+        }
+
+        /**
+         * Returns the effective per-kilometer distance rate charged for this cab trip.
+         */
+        public double getEffectiveRatePerKm() {
+            if (distanceKm <= 0.0) {
+                return 0.0;
+            }
+            return Math.round((distanceCharge / distanceKm) * 100.0) / 100.0;
         }
     }
 
@@ -767,6 +798,16 @@ public class MultiModalService {
         if (low.equals("mao")) return "Goa";
         if (low.equals("mnr")) return "Munnar";
         return s;
+    }
+
+    public static String formatDurationMinutes(int totalMinutes) {
+        int safe = Math.max(0, totalMinutes);
+        int hours = safe / 60;
+        int mins = safe % 60;
+        if (hours == 0) {
+            return mins + "m";
+        }
+        return mins == 0 ? (hours + "h") : (hours + "h " + mins + "m");
     }
 
     private static String addMinutes24h(String hhmm, int addMin) {
