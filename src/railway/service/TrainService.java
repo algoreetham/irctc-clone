@@ -306,6 +306,31 @@ public class TrainService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Returns overall network seat occupancy percentage (0 to 100) across all registered trains.
+     */
+    public int getNetworkOccupancyPercent() {
+        int totalCap = getTotalSeatCapacityAcrossNetwork();
+        if (totalCap <= 0) {
+            return 0;
+        }
+        int booked = Math.max(0, totalCap - getTotalAvailableSeatsAcrossNetwork());
+        return (int) Math.round((booked * 100.0) / totalCap);
+    }
+
+    /**
+     * Returns an unmodifiable list of all registered trains sorted by base fare.
+     */
+    public List<Train> getTrainsSortedByFare(boolean ascending) {
+        Comparator<Train> cmp = Comparator.comparingDouble(Train::getBaseFare);
+        if (!ascending) {
+            cmp = cmp.reversed();
+        }
+        return trainList.stream()
+                .sorted(cmp.thenComparing(Train::getNumber))
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
+    }
+
     private void validateRoute(String source, String destination) throws InvalidInputException {
         if (source == null || source.trim().isEmpty()) {
             throw new InvalidInputException("Source station cannot be empty or blank.");

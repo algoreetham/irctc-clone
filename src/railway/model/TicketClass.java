@@ -68,6 +68,23 @@ public enum TicketClass {
     }
 
     /**
+     * Resolves a travel class from an Indian Railways coach ID or prefix (e.g. {@code "B1"} -> {@code AC},
+     * {@code "H1"} -> {@code FIRST_AC}, {@code "S4"} -> {@code SLEEPER}), defaulting to {@code GENERAL}.
+     */
+    public static TicketClass fromCoachPrefix(String coachId) {
+        if (coachId == null || coachId.trim().isEmpty()) {
+            return GENERAL;
+        }
+        String prefix = String.valueOf(Character.toUpperCase(coachId.trim().charAt(0)));
+        for (TicketClass tc : values()) {
+            if (tc.getCoachPrefix().equals(prefix)) {
+                return tc;
+            }
+        }
+        return GENERAL;
+    }
+
+    /**
      * Parses a travel class from either its enum constant name or IRCTC short code (e.g. "3A", "SL", "CC").
      *
      * @param text input class name or code

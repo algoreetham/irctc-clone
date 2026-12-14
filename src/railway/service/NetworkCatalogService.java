@@ -260,6 +260,26 @@ public class NetworkCatalogService {
         return stationsByCode.size();
     }
 
+    /**
+     * Looks up a station in the loaded catalog by its station code (case-insensitive), or null if absent.
+     */
+    public StationInfo getStationByCode(String code) {
+        if (code == null || code.trim().isEmpty()) {
+            return null;
+        }
+        return stationsByCode.get(code.trim().toUpperCase());
+    }
+
+    /**
+     * Returns true if a train exists in the loaded SQLite network catalog.
+     */
+    public boolean hasCatalogTrain(String trainNumber) {
+        if (trainNumber == null || trainNumber.trim().isEmpty()) {
+            return false;
+        }
+        return trainsByNumber.containsKey(trainNumber.trim().toUpperCase());
+    }
+
     public int getTrainCatalogCount() {
         return trainsByNumber.size();
     }
@@ -680,16 +700,8 @@ public class NetworkCatalogService {
             occ = 0.28;
         }
         TicketClass tc = TicketClass.fromString(classCode);
-        if (tc == null && coachId != null && !coachId.isEmpty()) {
-            char p = Character.toUpperCase(coachId.charAt(0));
-            if (p == 'H') tc = TicketClass.FIRST_AC;
-            else if (p == 'A') tc = TicketClass.SECOND_AC;
-            else if (p == 'B') tc = TicketClass.AC;
-            else if (p == 'M') tc = TicketClass.THIRD_ECONOMY;
-            else if (p == 'C') tc = TicketClass.CHAIR_CAR;
-            else if (p == 'E') tc = TicketClass.EXECUTIVE_CHAIR_CAR;
-            else if (p == 'S') tc = TicketClass.SLEEPER;
-            else tc = TicketClass.GENERAL;
+        if (tc == null) {
+            tc = TicketClass.fromCoachPrefix(coachId);
         }
         return CoachLayout.buildForClass(coachId, tc, occ);
     }
