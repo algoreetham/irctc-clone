@@ -19,9 +19,11 @@ public class MultiModalJsonUtil {
     public static String stationsToJson(List<StationInfo> list) {
         if (list == null || list.isEmpty()) return "[]";
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < list.size(); i++) {
-            StationInfo s = list.get(i);
-            if (i > 0) sb.append(",");
+        boolean first = true;
+        for (StationInfo s : list) {
+            if (s == null) continue;
+            if (!first) sb.append(",");
+            first = false;
             sb.append(String.format(Locale.ROOT,
                     "{\"code\":\"%s\",\"name\":\"%s\",\"city\":\"%s\",\"state\":\"%s\",\"zone\":\"%s\"," +
                     "\"lat\":%.5f,\"lng\":%.5f,\"haltCount\":%d,\"major\":%b}",
@@ -66,30 +68,34 @@ public class MultiModalJsonUtil {
     public static String interchangeRoutesToJson(List<InterchangeRoute> list) {
         if (list == null || list.isEmpty()) return "[]";
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < list.size(); i++) {
-            InterchangeRoute r = list.get(i);
-            if (i > 0) sb.append(",");
+        boolean first = true;
+        for (InterchangeRoute r : list) {
+            if (r == null) continue;
+            if (!first) sb.append(",");
+            first = false;
             sb.append(String.format(Locale.ROOT,
                     "{\"leg1TrainNumber\":\"%s\",\"leg1TrainName\":\"%s\",\"leg1TrainType\":\"%s\"," +
                     "\"boardCode\":\"%s\",\"boardName\":\"%s\",\"boardDep24h\":\"%s\"," +
                     "\"deboardCode\":\"%s\",\"deboardName\":\"%s\",\"deboardArr24h\":\"%s\"," +
                     "\"leg1DurationMinutes\":%d,\"leg1DistanceKm\":%d,\"leg1BaseFare\":%.2f,\"leg1AvailableSeats\":%d,\"leg1Classes\":\"%s\"," +
-                    "\"layoverMinutes\":%d,\"sameCityTransfer\":%b,\"transferDistanceKm\":%.1f," +
+                    "\"layoverMinutes\":%d,\"formattedLayover\":\"%s\",\"sameCityTransfer\":%b,\"transferDistanceKm\":%.1f," +
                     "\"leg2TrainNumber\":\"%s\",\"leg2TrainName\":\"%s\",\"leg2TrainType\":\"%s\"," +
                     "\"reboardCode\":\"%s\",\"reboardName\":\"%s\",\"reboardDep24h\":\"%s\"," +
                     "\"arriveCode\":\"%s\",\"arriveName\":\"%s\",\"arriveArr24h\":\"%s\"," +
                     "\"leg2DurationMinutes\":%d,\"leg2DistanceKm\":%d,\"leg2BaseFare\":%.2f,\"leg2AvailableSeats\":%d,\"leg2Classes\":\"%s\"," +
-                    "\"totalDurationMinutes\":%d,\"totalDistanceKm\":%d,\"totalBaseFare\":%.2f}",
+                    "\"totalDurationMinutes\":%d,\"formattedTotalDuration\":\"%s\",\"totalDistanceKm\":%d,\"totalBaseFare\":%.2f," +
+                    "\"minAvailableSeats\":%d,\"bookable\":%b}",
                     JsonUtil.escape(r.getLeg1TrainNumber()), JsonUtil.escape(r.getLeg1TrainName()), JsonUtil.escape(r.getLeg1TrainType()),
                     JsonUtil.escape(r.getBoardStationCode()), JsonUtil.escape(r.getBoardStationName()), JsonUtil.escape(r.getBoardDeparture24h()),
                     JsonUtil.escape(r.getDeboardStationCode()), JsonUtil.escape(r.getDeboardStationName()), JsonUtil.escape(r.getDeboardArrival24h()),
                     r.getLeg1DurationMinutes(), r.getLeg1DistanceKm(), r.getLeg1BaseFare(), r.getLeg1AvailableSeats(), JsonUtil.escape(r.getLeg1Classes()),
-                    r.getLayoverMinutes(), r.isSameCityTransfer(), r.getTransferDistanceKm(),
+                    r.getLayoverMinutes(), JsonUtil.escape(r.getFormattedLayover()), r.isSameCityTransfer(), r.getTransferDistanceKm(),
                     JsonUtil.escape(r.getLeg2TrainNumber()), JsonUtil.escape(r.getLeg2TrainName()), JsonUtil.escape(r.getLeg2TrainType()),
                     JsonUtil.escape(r.getReboardStationCode()), JsonUtil.escape(r.getReboardStationName()), JsonUtil.escape(r.getReboardDeparture24h()),
                     JsonUtil.escape(r.getArriveStationCode()), JsonUtil.escape(r.getArriveStationName()), JsonUtil.escape(r.getArriveArrival24h()),
                     r.getLeg2DurationMinutes(), r.getLeg2DistanceKm(), r.getLeg2BaseFare(), r.getLeg2AvailableSeats(), JsonUtil.escape(r.getLeg2Classes()),
-                    r.getTotalDurationMinutes(), r.getTotalDistanceKm(), r.getTotalBaseFare()));
+                    r.getTotalDurationMinutes(), JsonUtil.escape(r.getFormattedTotalDuration()), r.getTotalDistanceKm(), r.getTotalBaseFare(),
+                    r.getMinAvailableSeats(), r.isBookable()));
         }
         return sb.append("]").toString();
     }
@@ -124,30 +130,34 @@ public class MultiModalJsonUtil {
         seatsSb.append("]");
         return String.format(Locale.ROOT,
                 "{\"coachId\":\"%s\",\"classCode\":\"%s\",\"className\":\"%s\",\"rakeType\":\"%s\"," +
-                "\"totalSeats\":%d,\"availableSeats\":%d,\"layoutDescription\":\"%s\",\"seats\":%s}",
+                "\"totalSeats\":%d,\"availableSeats\":%d,\"bookedSeats\":%d,\"occupancyPercent\":%d,\"layoutDescription\":\"%s\",\"seats\":%s}",
                 JsonUtil.escape(layout.getCoachId()),
                 JsonUtil.escape(layout.getTicketClass().getShortCode()),
                 JsonUtil.escape(layout.getTicketClass().getDisplayName()),
                 JsonUtil.escape(layout.getRakeType()),
                 layout.getTotalSeats(), layout.getAvailableSeats(),
+                layout.getBookedSeats(), layout.getOccupancyPercent(),
                 JsonUtil.escape(layout.getLayoutDescription()), seatsSb);
     }
 
     public static String flightsToJson(List<MultiModalService.FlightOption> list) {
         if (list == null || list.isEmpty()) return "[]";
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < list.size(); i++) {
-            MultiModalService.FlightOption f = list.get(i);
-            if (i > 0) sb.append(",");
+        boolean first = true;
+        for (MultiModalService.FlightOption f : list) {
+            if (f == null) continue;
+            if (!first) sb.append(",");
+            first = false;
             sb.append(String.format(Locale.ROOT,
                     "{\"flightCode\":\"%s\",\"airlineName\":\"%s\",\"sourceIata\":\"%s\",\"sourceCity\":\"%s\"," +
                     "\"destIata\":\"%s\",\"destCity\":\"%s\",\"departure24h\":\"%s\",\"arrival24h\":\"%s\"," +
-                    "\"durationMinutes\":%d,\"economyFare\":%.2f,\"businessFare\":%.2f,\"stops\":%d,\"viaIata\":\"%s\"}",
+                    "\"durationMinutes\":%d,\"formattedDuration\":\"%s\",\"economyFare\":%.2f,\"businessFare\":%.2f,\"stops\":%d,\"nonStop\":%b,\"viaIata\":\"%s\"}",
                     JsonUtil.escape(f.flightCode), JsonUtil.escape(f.airlineName),
                     JsonUtil.escape(f.sourceIata), JsonUtil.escape(f.sourceCity),
                     JsonUtil.escape(f.destIata), JsonUtil.escape(f.destCity),
                     JsonUtil.escape(f.departure24h), JsonUtil.escape(f.arrival24h),
-                    f.durationMinutes, f.economyFare, f.businessFare, f.stops, JsonUtil.escape(f.viaIata)));
+                    f.durationMinutes, JsonUtil.escape(f.getFormattedDuration()),
+                    f.economyFare, f.businessFare, f.stops, f.isNonStop(), JsonUtil.escape(f.viaIata)));
         }
         return sb.append("]").toString();
     }
@@ -155,17 +165,19 @@ public class MultiModalJsonUtil {
     public static String busesToJson(List<MultiModalService.BusOption> list) {
         if (list == null || list.isEmpty()) return "[]";
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < list.size(); i++) {
-            MultiModalService.BusOption b = list.get(i);
-            if (i > 0) sb.append(",");
+        boolean first = true;
+        for (MultiModalService.BusOption b : list) {
+            if (b == null) continue;
+            if (!first) sb.append(",");
+            first = false;
             sb.append(String.format(Locale.ROOT,
                     "{\"busId\":\"%s\",\"operator\":\"%s\",\"busType\":\"%s\",\"sourceCity\":\"%s\",\"destCity\":\"%s\"," +
                     "\"departure24h\":\"%s\",\"arrival24h\":\"%s\",\"durationMinutes\":%d,\"distanceKm\":%d," +
-                    "\"fare\":%.2f,\"availableSeats\":%d,\"amenities\":\"%s\",\"boardingPoints\":\"%s\",\"droppingPoints\":\"%s\"}",
+                    "\"fare\":%.2f,\"availableSeats\":%d,\"available\":%b,\"amenities\":\"%s\",\"boardingPoints\":\"%s\",\"droppingPoints\":\"%s\"}",
                     JsonUtil.escape(b.busId), JsonUtil.escape(b.operator), JsonUtil.escape(b.busType),
                     JsonUtil.escape(b.sourceCity), JsonUtil.escape(b.destCity),
                     JsonUtil.escape(b.departure24h), JsonUtil.escape(b.arrival24h),
-                    b.durationMinutes, b.distanceKm, b.fare, b.availableSeats,
+                    b.durationMinutes, b.distanceKm, b.fare, b.availableSeats, b.isAvailable(),
                     JsonUtil.escape(b.amenities), JsonUtil.escape(b.boardingPoints), JsonUtil.escape(b.droppingPoints)));
         }
         return sb.append("]").toString();

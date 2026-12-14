@@ -141,11 +141,14 @@ public class JsonUtil {
         StationStop nextStop = s.getNextStopAfter(clamped);
         return String.format(Locale.ROOT,
                 "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stopCount\":%d," +
+                "\"totalHaltMinutes\":%d,\"journeyDays\":%d," +
                 "\"status\":\"%s\",\"progress\":%d,\"currentStop\":%s,\"nextStop\":%s}",
                 escape(s.getTrainNumber()),
                 escape(s.getTrainName()),
                 s.getTotalDistanceKm(),
                 s.getStopCount(),
+                s.getTotalHaltMinutes(),
+                s.getJourneyDays(),
                 escape(s.getLiveRunningStatus(clamped)),
                 clamped,
                 toJson(currentStop),
