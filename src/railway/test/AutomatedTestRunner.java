@@ -111,6 +111,7 @@ public class AutomatedTestRunner {
         testCase41_CoachLayoutsAcClassesAndStationInfo();
         testCase42_NetworkCatalogInterchangeAndMultiModalJson();
         testCase43_MultiModalVacationPlannerAndDishaUpgrades();
+        testCase44_InterchangeCoachAndStationHelpers();
         ExpandedSystemTestSuite.runAll(AutomatedTestRunner::assertTrue);
 
         System.out.println("\n================================================================");
@@ -1636,6 +1637,65 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase44_InterchangeCoachAndStationHelpers() {
+        try {
+            InterchangeRoute ic = new InterchangeRoute(
+                    "12610", "Mysuru Express", "EXPRESS",
+                    "MYS", "Mysuru Jn", "07:00",
+                    "SBC", "KSR Bengaluru", "09:40",
+                    160, 139, 180.0, 12, "2S,SL,3A",
+                    95, true, 0.0,
+                    "12975", "Mysuru Jaipur Exp", "SUPERFAST",
+                    "SBC", "KSR Bengaluru", "11:15",
+                    "JP", "Jaipur Jn", "06:45",
+                    2610, 2180, 780.0, 8, "SL,3A,2A");
+
+            boolean icValid = "47h 45m".equals(ic.getFormattedTotalDuration())
+                    && "1h 35m".equals(ic.getFormattedLayover())
+                    && ic.getMinAvailableSeats() == 8
+                    && ic.isBookable()
+                    && ic.getSummaryLine().contains("12610 (MYS) -> SBC -> 12975 (JP)");
+
+            InterchangeRoute soldOut = new InterchangeRoute(
+                    "12610", "Mysuru Express", "EXPRESS",
+                    "MYS", "Mysuru Jn", "07:00",
+                    "SBC", "KSR Bengaluru", "09:40",
+                    160, 139, 180.0, 0, "2S,SL",
+                    45, true, 0.0,
+                    "12975", "Mysuru Jaipur Exp", "SUPERFAST",
+                    "SBC", "KSR Bengaluru", "10:25",
+                    "JP", "Jaipur Jn", "06:00",
+                    2610, 2180, 780.0, 5, "SL,3A");
+            boolean soldOutValid = !soldOut.isBookable() && soldOut.getMinAvailableSeats() == 0;
+
+            CoachLayout b1 = CoachLayout.buildForClass("B1", TicketClass.AC, 0.25);
+            CoachLayout.CoachSeat seat1 = b1.findSeatByNumber(1);
+            boolean coachValid = b1.getBookedSeats() == (b1.getTotalSeats() - b1.getAvailableSeats())
+                    && b1.getOccupancyPercent() >= 0 && b1.getOccupancyPercent() <= 100
+                    && seat1 != null && seat1.getSeatNumber() == 1
+                    && b1.findSeatByNumber(0) == null
+                    && b1.findSeatByNumber(999) == null
+                    && !b1.getAvailableSeatsByQuota("gn").isEmpty()
+                    && b1.getAvailableSeatsByQuota("").isEmpty();
+
+            StationInfo sbc = new StationInfo("SBC", "KSR Bengaluru", "Bengaluru", "Karnataka", "SWR", "", 12.9781, 77.5697, 80, true);
+            StationInfo blankCoord = new StationInfo("TST", "Test Halt", "TestCity", "KA", "SWR", "", 0.0, 0.0, 1, false);
+            boolean stationValid = sbc.hasCoordinates()
+                    && !blankCoord.hasCoordinates()
+                    && "KSR Bengaluru (SBC)".equals(sbc.getDisplayLabel())
+                    && sbc.matchesQuery("sbc")
+                    && sbc.matchesQuery("Bengaluru")
+                    && !sbc.matchesQuery("Chennai")
+                    && sbc.distanceKmTo(blankCoord) < 0;
+
+            assertTrue("Test 44: Interchange, Coach & Station Helpers",
+                    icValid && soldOutValid && coachValid && stationValid,
+                    "Verified InterchangeRoute formatting/bookable, CoachLayout lookup/quota filter, and StationInfo helpers");
+        } catch (Exception e) {
+            assertTrue("Test 44: Interchange, Coach & Station Helpers", false, "Exception: " + e.getMessage());
         }
     }
 }
