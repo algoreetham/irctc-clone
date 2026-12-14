@@ -38,7 +38,11 @@ public class BookingApiController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Booking>> createBooking(@RequestBody BookingRequest req) {
+    public ResponseEntity<ApiResponse<Booking>> createBooking(@RequestBody(required = false) BookingRequest req) {
+        if (req == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Booking request body is required."));
+        }
+        req.normalize();
         try {
             paymentService.setSimulateFailure(req.isSimulateFailure());
             Booking booking = bookingService.bookTicket(
@@ -47,7 +51,7 @@ public class BookingApiController {
                     req.getPassengerAge(),
                     req.getSeatCount(),
                     req.getTicketClass(),
-                    req.getQuota(),
+                    req.getEffectiveQuota(),
                     req.getDisabilityCard(),
                     req.getPreferredSeats()
             );

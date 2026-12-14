@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import railway.ai.AiSwarmManager;
@@ -325,6 +326,30 @@ public class WebServer {
                 } else {
                     sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "No schedule found for " + trainNum, null));
                 }
+            } else if (path.endsWith("/segment")) {
+                // /api/trains/{number}/segment?from=...&to=...
+                String trainNum = extractTrainNumberFromSubPath(path);
+                if (trainNum == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid segment URL", null));
+                    return;
+                }
+                String from = query.get("from");
+                String to = query.get("to");
+                if (from == null || from.trim().isEmpty() || to == null || to.trim().isEmpty()) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Query parameters 'from' and 'to' are required.", null));
+                    return;
+                }
+                TrainSchedule schedule = trainService.getTrainSchedule(trainNum);
+                if (schedule == null) {
+                    sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "No schedule found for " + trainNum, null));
+                    return;
+                }
+                String segmentJson = JsonUtil.toScheduleSegmentJson(schedule, from, to);
+                if (segmentJson == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid or reversed station segment: " + from + " -> " + to, null));
+                    return;
+                }
+                sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Schedule segment", segmentJson));
             } else if (path.endsWith("/waiting-list")) {
                 // /api/trains/{number}/waiting-list
                 String trainNum = extractTrainNumberFromSubPath(path);
@@ -471,6 +496,17 @@ public class WebServer {
                         results = bookingService.getBookingHistory();
                     }
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking history", JsonUtil.bookingsToJson(results)));
+                } else if (path.equals("/api/bookings/stats")) {
+                    int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
+                    int wl = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
+                    int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
+                    int active = bookingService.getActiveBookingCount();
+                    int total = confirmed + wl + cancelled;
+                    double netRevenue = bookingService.getTotalCollectedRevenue();
+                    String statsJson = String.format(Locale.ROOT,
+                            "{\"total\":%d,\"confirmed\":%d,\"waitingList\":%d,\"cancelled\":%d,\"active\":%d,\"netRevenue\":%.2f}",
+                            total, confirmed, wl, cancelled, active, netRevenue);
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking stats", statsJson));
                 } else if (path.endsWith("/refund-preview")) {
                     String[] parts = path.split("/");
                     if (parts.length < 5) {
