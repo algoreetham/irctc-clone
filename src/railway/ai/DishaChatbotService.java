@@ -421,29 +421,6 @@ public class DishaChatbotService {
             }
         }
 
-        // 3D. INTERMEDIATE STATION STOP SEARCH
-        String stationQuery = extractStationQuery(msg);
-        if (stationQuery != null) {
-            List<Train> stationTrains = trainService.searchTrainsByStation(stationQuery);
-            if (!stationTrains.isEmpty()) {
-                StringBuilder sb = new StringBuilder();
-                sb.append(String.format("🚉 **Trains halting at `%s` (%d found):**\n\n",
-                        stationQuery.toUpperCase(), stationTrains.size()));
-                for (Train t : stationTrains) {
-                    TrainSchedule sched = trainService.getTrainSchedule(t.getNumber());
-                    StationStop stop = sched != null ? (sched.findStopByCode(stationQuery) != null ? sched.findStopByCode(stationQuery) : sched.findStopByName(stationQuery)) : null;
-                    String timing = stop != null
-                            ? String.format("Arr: `%s` / Dep: `%s` (%d km)", stop.getArrivalTime(), stop.getDepartureTime(), stop.getDistanceKm())
-                            : String.format("%s ➔ %s", t.getSource(), t.getDestination());
-                    sb.append(String.format("- **%s | %s** — %s | Seats: **%d**\n",
-                            t.getNumber(), t.getName(), timing, t.getAvailableSeats()));
-                }
-                return new ChatResponse(sb.toString(), "STATION_STOP_SEARCH", "SHOW_SCHEDULE",
-                    "{\"trainNumber\":\"" + stationTrains.get(0).getNumber() + "\"}",
-                    Arrays.asList("Schedule of " + stationTrains.get(0).getNumber(), "Fare on " + stationTrains.get(0).getNumber(), "Show all trains"));
-            }
-        }
-
         // 3D-2. INTERMEDIATE CORRIDOR STOP SEARCH (e.g. "corridor between SBC and KPD")
         Pattern corridorPattern = Pattern.compile("(?:corridor|stopping between|trains between)\\s+(?:between\\s+)?([a-zA-Z0-9]{2,15})\\s+(?:and|to|->)\\s+([a-zA-Z0-9]{2,15})");
         Matcher cm = corridorPattern.matcher(msg);
@@ -465,6 +442,29 @@ public class DishaChatbotService {
                 return new ChatResponse(sb.toString(), "CORRIDOR_SEARCH", "SHOW_SCHEDULE",
                     "{\"trainNumber\":\"" + corridorTrains.get(0).getNumber() + "\"}",
                     Arrays.asList("Schedule of " + corridorTrains.get(0).getNumber(), "Fare on " + corridorTrains.get(0).getNumber(), "Show all trains"));
+            }
+        }
+
+        // 3D. INTERMEDIATE STATION STOP SEARCH
+        String stationQuery = extractStationQuery(msg);
+        if (stationQuery != null) {
+            List<Train> stationTrains = trainService.searchTrainsByStation(stationQuery);
+            if (!stationTrains.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("🚉 **Trains halting at `%s` (%d found):**\n\n",
+                        stationQuery.toUpperCase(), stationTrains.size()));
+                for (Train t : stationTrains) {
+                    TrainSchedule sched = trainService.getTrainSchedule(t.getNumber());
+                    StationStop stop = sched != null ? (sched.findStopByCode(stationQuery) != null ? sched.findStopByCode(stationQuery) : sched.findStopByName(stationQuery)) : null;
+                    String timing = stop != null
+                            ? String.format("Arr: `%s` / Dep: `%s` (%d km)", stop.getArrivalTime(), stop.getDepartureTime(), stop.getDistanceKm())
+                            : String.format("%s ➔ %s", t.getSource(), t.getDestination());
+                    sb.append(String.format("- **%s | %s** — %s | Seats: **%d**\n",
+                            t.getNumber(), t.getName(), timing, t.getAvailableSeats()));
+                }
+                return new ChatResponse(sb.toString(), "STATION_STOP_SEARCH", "SHOW_SCHEDULE",
+                    "{\"trainNumber\":\"" + stationTrains.get(0).getNumber() + "\"}",
+                    Arrays.asList("Schedule of " + stationTrains.get(0).getNumber(), "Fare on " + stationTrains.get(0).getNumber(), "Show all trains"));
             }
         }
 

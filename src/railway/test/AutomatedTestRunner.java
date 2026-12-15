@@ -121,6 +121,7 @@ public class AutomatedTestRunner {
         testCase183_BookingDeduplicationCountersAndPolicyHelpers();
         testCase184_DishaTatkalRulesLuggageSegmentJsonAndNetworkStats();
         testCase185_ModelHelpersCoachScheduleInterchangeQuotaSeat();
+        testCase186_FarePolicyServiceLookupsAndDishaCorridorLatest();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2063,6 +2064,80 @@ public class AutomatedTestRunner {
                     "Verified CoachLayout, StationStop, TrainSchedule, InterchangeRoute, Quota, AllocatedSeat, VandeBharat, and Divyang helpers");
         } catch (Exception e) {
             assertTrue("Test 185: Model Helpers (Coach/Stop/VB/UDID)", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase186_FarePolicyServiceLookupsAndDishaCorridorLatest() {
+        String testDb = "data/test_tc186.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            FareCalculatorService calc = new FareCalculatorService();
+            Train vb = ts.getTrainByNumber("VB20607");
+            Train demo = ts.getTrainByNumber("DEMO101");
+            Passenger guest = new Passenger("Sita", 29);
+            FareCalculatorService.FareBreakdown vbFb = calc.calculateFare(vb, guest, TicketClass.CHAIR_CAR, Quota.GENERAL, 1);
+            FareCalculatorService.FareBreakdown slFb = calc.calculateFare(demo, guest, TicketClass.SLEEPER, Quota.GENERAL, 1);
+
+            boolean fareOk = vbFb.hasCateringCharge()
+                    && vbFb.getTaxAndCateringTotal() > VandeBharatTicket.getCateringCharges()
+                    && !slFb.hasCateringCharge()
+                    && Math.abs(slFb.getTaxAndCateringTotal()) < 0.01;
+
+            boolean tierThrew = false;
+            try {
+                CancellationPolicy.getTimeTierLabel(-1.0);
+            } catch (IllegalArgumentException ex) {
+                tierThrew = true;
+            }
+            boolean tierOk = tierThrew
+                    && "FLAT_CLERKAGE".equals(CancellationPolicy.getTimeTierLabel(72.0))
+                    && "TIER_25_PERCENT".equals(CancellationPolicy.getTimeTierLabel(24.0))
+                    && "TIER_50_PERCENT".equals(CancellationPolicy.getTimeTierLabel(8.0))
+                    && "CHART_PREPARED_NO_REFUND".equals(CancellationPolicy.getTimeTierLabel(2.0));
+
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            DishaChatbotService.ChatResponse emptyLatest = disha.processMessage("check latest booking");
+            boolean emptyOk = bs.getLatestBooking() == null
+                    && "LATEST_BOOKING_EMPTY".equals(emptyLatest.intent);
+
+            Booking first = bs.bookTicket("DEMO101", "Arjun", 65, 1, TicketClass.AC, "SENIOR_CITIZEN");
+            Booking second = bs.bookTicket("DEMO101", "Kavya", 28, 1, TicketClass.SLEEPER, "TATKAL");
+            CancellationPolicy.RefundResult forfeitRes = CancellationPolicy.calculateRefund(first, 2.0);
+            CancellationPolicy.RefundResult normalRes = CancellationPolicy.calculateRefund(first, 72.0);
+
+            boolean serviceOk = bs.getLatestBooking() != null
+                    && second.getPnr().equals(bs.getLatestBooking().getPnr())
+                    && bs.getBookingCountByQuota(Quota.SENIOR_CITIZEN) == 1
+                    && bs.getBookingCountByQuota(Quota.TATKAL) == 1
+                    && bs.getBookingCountByQuota(null) == 0
+                    && forfeitRes.isFullForfeit()
+                    && !normalRes.isFullForfeit()
+                    && ts.searchTrainsStoppingBetween("SBC", "KPD").size() >= 2
+                    && ts.searchTrainsStoppingBetween("KPD", "SBC").isEmpty()
+                    && ts.searchTrainsStoppingBetween("SBC", "SBC").isEmpty();
+
+            DishaChatbotService.ChatResponse latestResp = disha.processMessage("check latest booking");
+            DishaChatbotService.ChatResponse corridorResp = disha.processMessage("corridor between SBC and KPD");
+            boolean dishaOk = "LATEST_BOOKING".equals(latestResp.intent)
+                    && "SHOW_PNR".equals(latestResp.actionType)
+                    && latestResp.reply.contains(second.getPnr())
+                    && "CORRIDOR_SEARCH".equals(corridorResp.intent)
+                    && corridorResp.reply.contains("DEMO101")
+                    && corridorResp.reply.contains("229 km");
+
+            assertTrue("Test 186: Fare/Policy/Corridor/Latest",
+                    fareOk && tierOk && emptyOk && serviceOk && dishaOk,
+                    "Verified FareBreakdown helpers, CancellationPolicy tiers, quota/corridor lookups, and DISHA intents");
+        } catch (Exception e) {
+            assertTrue("Test 186: Fare/Policy/Corridor/Latest", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
         }
     }
 }
