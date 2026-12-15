@@ -41,6 +41,24 @@ public class DivyangPassenger extends Passenger {
         return quota == null || quota.isConcessionAllowed();
     }
 
+    /**
+     * Validates that a raw UDID / disability certificate string has at least 4 alphanumeric or hyphen characters.
+     */
+    public static boolean isValidUdidFormat(String cardNumber) {
+        if (cardNumber == null) {
+            return false;
+        }
+        String trimmed = cardNumber.trim();
+        return trimmed.length() >= 4 && trimmed.matches("[A-Za-z0-9-]+");
+    }
+
+    /**
+     * Returns a concise concession label with the masked UDID card number.
+     */
+    public String getConcessionSummaryLabel() {
+        return "50% Divyangjan Concession (UDID: " + getMaskedDisabilityCardNumber() + ")";
+    }
+
     @Override
     public double getFareDiscountFactor() {
         return DIVYANG_DISCOUNT_FACTOR;

@@ -36,6 +36,27 @@ public class VandeBharatTicket extends Ticket {
     }
 
     /**
+     * Returns true when dynamic occupancy surge pricing (&gt; 1.0x) is active on the train.
+     */
+    public boolean isSurgeActive() {
+        return getOccupancySurgeMultiplier() > 1.0;
+    }
+
+    /**
+     * Returns a descriptive tier label for the active dynamic occupancy surge.
+     */
+    public String getSurgeTierLabel() {
+        double mult = getOccupancySurgeMultiplier();
+        if (mult >= 1.25) {
+            return "HIGH_DEMAND_25";
+        }
+        if (mult >= 1.15) {
+            return "MODERATE_15";
+        }
+        return "BASE";
+    }
+
+    /**
      * Calculates fare with dynamic surge pricing:
      * - Base train fare * class multiplier * passenger concession
      * - Dynamic occupancy surge: +15% if >50% full, +25% if >80% full
