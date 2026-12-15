@@ -188,6 +188,34 @@ public class TrainSchedule {
         return findStopByCode(query) != null || findStopByName(query) != null;
     }
 
+    /**
+     * Returns an unmodifiable list of scheduled stops that have a non-zero halt duration.
+     */
+    public synchronized List<StationStop> getHaltingStops() {
+        List<StationStop> halting = new ArrayList<>();
+        for (StationStop stop : stops) {
+            if (stop.hasHalt()) {
+                halting.add(stop);
+            }
+        }
+        return Collections.unmodifiableList(halting);
+    }
+
+    /**
+     * Estimates the distance covered in kilometers at the given journey progress percentage (0-100).
+     */
+    public synchronized int getDistanceCoveredAtProgress(int progressPercent) {
+        int clamped = Math.max(0, Math.min(100, progressPercent));
+        int totalKm = getTotalDistanceKm();
+        if (totalKm <= 0 || clamped == 0) {
+            return 0;
+        }
+        if (clamped >= 100) {
+            return totalKm;
+        }
+        return (int) Math.round((clamped / 100.0) * totalKm);
+    }
+
     private int resolveProgressIndex(int progressPercent) {
         int clamped = Math.max(0, Math.min(100, progressPercent));
         if (stops.size() <= 1 || clamped <= 0) {

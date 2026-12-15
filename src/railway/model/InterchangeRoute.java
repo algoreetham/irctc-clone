@@ -131,6 +131,27 @@ public class InterchangeRoute {
                 leg2TrainNumber, arriveStationCode, getFormattedTotalDuration(), getTotalDistanceKm());
     }
 
+    /**
+     * Returns true when the passenger must transfer to a different station in the interchange city.
+     */
+    public boolean requiresStationChange() {
+        if (!sameCityTransfer) {
+            return false;
+        }
+        return deboardStationCode != null && reboardStationCode != null
+                && !deboardStationCode.equalsIgnoreCase(reboardStationCode);
+    }
+
+    /**
+     * Returns a concise hub label such as {@code "SBC"} or {@code "SBC -> YPR"} for cross-station transfers.
+     */
+    public String getHubLabel() {
+        if (requiresStationChange()) {
+            return deboardStationCode + " -> " + reboardStationCode;
+        }
+        return deboardStationCode != null ? deboardStationCode : "";
+    }
+
     private static String formatMinutes(int totalMinutes) {
         int safe = Math.max(0, totalMinutes);
         int hours = safe / 60;
