@@ -120,6 +120,7 @@ public class AutomatedTestRunner {
         testCase182_ModelCoachPrefixTicketUnitFareAndTatkalLookup();
         testCase183_BookingDeduplicationCountersAndPolicyHelpers();
         testCase184_DishaTatkalRulesLuggageSegmentJsonAndNetworkStats();
+        testCase185_ModelHelpersCoachScheduleInterchangeQuotaSeat();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -1986,6 +1987,82 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase185_ModelHelpersCoachScheduleInterchangeQuotaSeat() {
+        try {
+            CoachLayout openCoach = CoachLayout.buildForClass("B1", TicketClass.AC, 0.0);
+            CoachLayout fullCoach = CoachLayout.buildForClass("B2", TicketClass.AC, 1.0);
+            boolean coachOk = !openCoach.isFull()
+                    && openCoach.getAvailableCountByBerthType(BerthType.LOWER) > 0
+                    && openCoach.getAvailableCountByBerthType(null) == 0
+                    && fullCoach.isFull()
+                    && fullCoach.getAvailableCountByBerthType(BerthType.LOWER) == 0;
+
+            StationStop origin = new StationStop(1, "SBC", "KSR Bengaluru", "--", "06:00", 0, 0, 1);
+            StationStop halt = new StationStop(2, "KPD", "Katpadi Jn", "09:10", "09:15", 5, 229, 1);
+            StationStop pass = new StationStop(3, "AJJ", "Arakkonam Jn", "10:08", "10:08", 0, 290, 1);
+            StationStop term = new StationStop(4, "MAS", "Chennai Central", "11:30", "--", 0, 362, 1);
+            boolean stopOk = "Origin".equals(origin.getHaltSummary())
+                    && "5m halt".equals(halt.getHaltSummary())
+                    && "Pass-through".equals(pass.getHaltSummary())
+                    && "Terminal".equals(term.getHaltSummary());
+
+            TrainService ts = new TrainService();
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            boolean schedOk = s101 != null
+                    && s101.getHaltingStops().size() == 4
+                    && s101.getDistanceCoveredAtProgress(0) == 0
+                    && s101.getDistanceCoveredAtProgress(50) == 181
+                    && s101.getDistanceCoveredAtProgress(100) == 362;
+
+            InterchangeRoute sameHub = new InterchangeRoute(
+                    "12610", "Mysuru Exp", "EXPRESS", "MYS", "Mysuru", "07:00", "SBC", "Bengaluru", "09:40",
+                    160, 139, 180.0, 10, "SL", 60, true, 0.0,
+                    "12975", "Jaipur Exp", "SUPERFAST", "SBC", "Bengaluru", "10:40", "JP", "Jaipur", "06:10",
+                    2610, 2180, 780.0, 8, "3A");
+            InterchangeRoute crossHub = new InterchangeRoute(
+                    "12610", "Mysuru Exp", "EXPRESS", "MYS", "Mysuru", "07:00", "SBC", "Bengaluru", "09:40",
+                    160, 139, 180.0, 10, "SL", 90, true, 12.0,
+                    "12975", "Jaipur Exp", "SUPERFAST", "YPR", "Yesvantpur", "11:10", "JP", "Jaipur", "06:40",
+                    2610, 2180, 780.0, 8, "3A");
+            boolean interOk = !sameHub.requiresStationChange()
+                    && "SBC".equals(sameHub.getHubLabel())
+                    && crossHub.requiresStationChange()
+                    && "SBC -> YPR".equals(crossHub.getHubLabel());
+
+            AllocatedSeat berthSeat = new AllocatedSeat("B1", 12, BerthType.LOWER);
+            AllocatedSeat chairSeat = new AllocatedSeat("C1", 4, BerthType.WINDOW);
+            boolean quotaSeatOk = Quota.SENIOR_CITIZEN.hasLowerBerthPriority()
+                    && Quota.DIVYANGJAN.hasLowerBerthPriority()
+                    && !Quota.TATKAL.hasLowerBerthPriority()
+                    && Quota.TATKAL.isNonRefundableWhenConfirmed()
+                    && !Quota.GENERAL.isNonRefundableWhenConfirmed()
+                    && "B1-12".equals(berthSeat.toCompactCode())
+                    && berthSeat.isSleepingBerth()
+                    && "C1-4".equals(chairSeat.toCompactCode())
+                    && !chairSeat.isSleepingBerth();
+
+            Train vbTrain = new Train("VB901", "Vande Bharat", "SBC", "MAS", "06:00", "11:00", 10, 1000.0);
+            VandeBharatTicket vbTicket = new VandeBharatTicket("PNR-VB901", new Passenger("Diya", 28), vbTrain, 1, TicketClass.CHAIR_CAR);
+            boolean vbBase = !vbTicket.isSurgeActive() && "BASE".equals(vbTicket.getSurgeTierLabel());
+            vbTrain.reserveSeats(6);
+            boolean vbMid = vbTicket.isSurgeActive() && "MODERATE_15".equals(vbTicket.getSurgeTierLabel());
+            vbTrain.reserveSeats(2);
+            boolean vbHigh = "HIGH_DEMAND_25".equals(vbTicket.getSurgeTierLabel());
+
+            DivyangPassenger divyang = new DivyangPassenger("Karthik", 31, "UDID-9988");
+            boolean divyangOk = DivyangPassenger.isValidUdidFormat("UDID-9988")
+                    && !DivyangPassenger.isValidUdidFormat("ab")
+                    && !DivyangPassenger.isValidUdidFormat("bad id!")
+                    && divyang.getConcessionSummaryLabel().contains("*9988");
+
+            assertTrue("Test 185: Model Helpers (Coach/Stop/VB/UDID)",
+                    coachOk && stopOk && schedOk && interOk && quotaSeatOk && vbBase && vbMid && vbHigh && divyangOk,
+                    "Verified CoachLayout, StationStop, TrainSchedule, InterchangeRoute, Quota, AllocatedSeat, VandeBharat, and Divyang helpers");
+        } catch (Exception e) {
+            assertTrue("Test 185: Model Helpers (Coach/Stop/VB/UDID)", false, "Exception: " + e.getMessage());
         }
     }
 }
