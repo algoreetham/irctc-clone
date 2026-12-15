@@ -48,6 +48,20 @@ public enum Quota {
     }
 
     /**
+     * Returns true when passengers under this quota receive lower-berth allocation priority.
+     */
+    public boolean hasLowerBerthPriority() {
+        return this == SENIOR_CITIZEN || this == DIVYANGJAN || this == LADIES;
+    }
+
+    /**
+     * Returns true if confirmed tickets booked under this quota are non-refundable per IRCTC rules.
+     */
+    public boolean isNonRefundableWhenConfirmed() {
+        return isTatkalFamily();
+    }
+
+    /**
      * Returns the fare multiplier applied under this quota (e.g. 1.0 for General, 1.30 for Tatkal).
      */
     public double getSurgeMultiplier() {

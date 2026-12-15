@@ -37,6 +37,20 @@ public class AllocatedSeat {
     }
 
     /**
+     * Returns a compact coach-and-seat identifier without the berth code (e.g. {@code "B1-12"}).
+     */
+    public String toCompactCode() {
+        return coach + "-" + seatNumber;
+    }
+
+    /**
+     * Returns true if this allocation is a sleeping berth rather than a chair-car seat.
+     */
+    public boolean isSleepingBerth() {
+        return berthType.isBerth();
+    }
+
+    /**
      * Returns true if this allocation is a lower-level or window seat (LB, SL, or WS).
      */
     public boolean isPreferredLowerOrWindow() {
