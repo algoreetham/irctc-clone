@@ -136,6 +136,20 @@ public class StationStop {
         return !"--".equals(departureTime) ? departureTime : arrivalTime;
     }
 
+    /**
+     * Returns a concise halt description such as {@code "Origin"}, {@code "Terminal"},
+     * {@code "Pass-through"}, or {@code "5m halt"}.
+     */
+    public String getHaltSummary() {
+        if (isOrigin()) {
+            return "Origin";
+        }
+        if (isTerminal()) {
+            return "Terminal";
+        }
+        return haltMinutes > 0 ? (haltMinutes + "m halt") : "Pass-through";
+    }
+
     @Override
     public String toString() {
         return String.format("#%d [%s] %-22s Arr: %s | Dep: %s | Halt: %dm | %d km",

@@ -150,6 +150,29 @@ public class CoachLayout {
     }
 
     /**
+     * Returns true when every seat/berth in this coach is currently booked.
+     */
+    public boolean isFull() {
+        return availableSeats <= 0;
+    }
+
+    /**
+     * Counts unbooked seats in this coach matching the given {@link BerthType}.
+     */
+    public int getAvailableCountByBerthType(BerthType berthType) {
+        if (berthType == null) {
+            return 0;
+        }
+        int count = 0;
+        for (CoachSeat seat : seats) {
+            if (!seat.isBooked() && seat.getBerthType() == berthType) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
      * Generates an authentic Indian Railways LHB coach seat map with real bay numbering and quota slots.
      *
      * @param coachId        coach designation (e.g. "B1", "A1", "H1", "S1", "C1")
