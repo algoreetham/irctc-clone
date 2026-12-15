@@ -120,6 +120,36 @@ public class DishaChatbotService {
             );
         }
 
+        // 2A. LATEST BOOKING SHORTCUT
+        if (msg.contains("latest booking") || msg.contains("last booking")
+                || msg.contains("latest pnr") || msg.contains("recent pnr")) {
+            Booking latest = bookingService.getLatestBooking();
+            if (latest == null) {
+                return new ChatResponse(
+                    "📭 No reservations have been recorded yet. Search trains to book your first ticket!",
+                    "LATEST_BOOKING_EMPTY",
+                    null,
+                    null,
+                    Arrays.asList("Bengaluru to Chennai trains", "Show all trains", "Trigger Tatkal Rush on DEMO101")
+                );
+            }
+            String reply = String.format(
+                "🎫 **Latest Reservation: `%s`**\n\n" +
+                "- **Passenger:** %s (Age: %d)\n" +
+                "- **Train:** %s - %s (%s ➔ %s)\n" +
+                "- **Status:** %s | **Quota:** %s | **Fare:** ₹%.2f\n" +
+                "- **Allocated Seats:** %s",
+                latest.getPnr(), latest.getPassenger().getName(), latest.getPassenger().getAge(),
+                latest.getTrain().getNumber(), latest.getTrain().getName(),
+                latest.getTrain().getSource(), latest.getTrain().getDestination(),
+                latest.getStatusLabel(), latest.getQuota(), latest.getFare(),
+                latest.getAllocatedSeatsSummary()
+            );
+            return new ChatResponse(reply, "LATEST_BOOKING", "SHOW_PNR",
+                "{\"pnr\":\"" + latest.getPnr() + "\"}",
+                Arrays.asList("Refund for " + latest.getPnr(), "How to cancel " + latest.getPnr(), "Show my bookings summary"));
+        }
+
         // 2. PNR STATUS LOOKUP
         Pattern pnrPattern = Pattern.compile("(pnr[- ]?\\d{4,6})", Pattern.CASE_INSENSITIVE);
         Matcher pnrMatcher = pnrPattern.matcher(msg);
@@ -411,6 +441,30 @@ public class DishaChatbotService {
                 return new ChatResponse(sb.toString(), "STATION_STOP_SEARCH", "SHOW_SCHEDULE",
                     "{\"trainNumber\":\"" + stationTrains.get(0).getNumber() + "\"}",
                     Arrays.asList("Schedule of " + stationTrains.get(0).getNumber(), "Fare on " + stationTrains.get(0).getNumber(), "Show all trains"));
+            }
+        }
+
+        // 3D-2. INTERMEDIATE CORRIDOR STOP SEARCH (e.g. "corridor between SBC and KPD")
+        Pattern corridorPattern = Pattern.compile("(?:corridor|stopping between|trains between)\\s+(?:between\\s+)?([a-zA-Z0-9]{2,15})\\s+(?:and|to|->)\\s+([a-zA-Z0-9]{2,15})");
+        Matcher cm = corridorPattern.matcher(msg);
+        if (cm.find() && !msg.contains("distance")) {
+            String fromStop = cm.group(1).trim();
+            String toStop = cm.group(2).trim();
+            List<Train> corridorTrains = trainService.searchTrainsStoppingBetween(fromStop, toStop);
+            if (!corridorTrains.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("🛤️ **Corridor Trains Stopping `%s` ➔ `%s` (%d found):**\n\n",
+                        fromStop.toUpperCase(), toStop.toUpperCase(), corridorTrains.size()));
+                for (Train t : corridorTrains) {
+                    TrainSchedule sched = trainService.getTrainSchedule(t.getNumber());
+                    int segKm = sched != null ? sched.getDistanceBetween(fromStop, toStop) : -1;
+                    String distNote = segKm >= 0 ? segKm + " km" : "Scheduled";
+                    sb.append(String.format("- **%s | %s** — %s | Seats: **%d** | Base: ₹%.2f\n",
+                            t.getNumber(), t.getName(), distNote, t.getAvailableSeats(), t.getBaseFare()));
+                }
+                return new ChatResponse(sb.toString(), "CORRIDOR_SEARCH", "SHOW_SCHEDULE",
+                    "{\"trainNumber\":\"" + corridorTrains.get(0).getNumber() + "\"}",
+                    Arrays.asList("Schedule of " + corridorTrains.get(0).getNumber(), "Fare on " + corridorTrains.get(0).getNumber(), "Show all trains"));
             }
         }
 
