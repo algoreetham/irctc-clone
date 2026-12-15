@@ -458,6 +458,26 @@ public class BookingService {
     }
 
     /**
+     * Returns the count of bookings reserved under the given {@link Quota}.
+     */
+    public int getBookingCountByQuota(Quota quota) {
+        if (quota == null) {
+            return 0;
+        }
+        return (int) bookingRepository.findAll().stream()
+                .filter(b -> Quota.fromString(b.getQuota()) == quota)
+                .count();
+    }
+
+    /**
+     * Returns the most recently created booking in history, or {@code null} if none exist.
+     */
+    public Booking getLatestBooking() {
+        List<Booking> all = bookingRepository.findAll();
+        return all.isEmpty() ? null : all.get(all.size() - 1);
+    }
+
+    /**
      * Returns total net fare collected across all bookings (gross fares minus processed refunds).
      */
     public double getTotalCollectedRevenue() {

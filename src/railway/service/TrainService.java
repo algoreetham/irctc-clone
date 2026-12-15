@@ -248,6 +248,26 @@ public class TrainService {
     }
 
     /**
+     * Finds registered trains whose schedule connects {@code fromStation} to {@code toStation}
+     * in forward itinerary order (including intermediate corridors).
+     */
+    public List<Train> searchTrainsStoppingBetween(String fromStation, String toStation) {
+        if (fromStation == null || fromStation.trim().isEmpty()
+                || toStation == null || toStation.trim().isEmpty()
+                || fromStation.trim().equalsIgnoreCase(toStation.trim())) {
+            return Collections.emptyList();
+        }
+        String from = fromStation.trim();
+        String to = toStation.trim();
+        return scheduleHashtable.values().stream()
+                .filter(s -> s.getStopsBetween(from, to).size() >= 2)
+                .map(s -> getTrainByNumber(s.getTrainNumber()))
+                .filter(t -> t != null)
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Returns remaining seats for a train number, or -1 if train does not exist.
      */
     public int getRemainingSeats(String trainNumber) {
