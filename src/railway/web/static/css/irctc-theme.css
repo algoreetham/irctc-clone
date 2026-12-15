@@ -2179,6 +2179,12 @@ select:focus {
     line-height: 1;
 }
 
+.modal-close-btn:focus-visible,
+.btn-glass-subtle:focus-visible {
+    outline: 2px solid var(--sky-accent);
+    outline-offset: 2px;
+}
+
 .glass-alert {
     border-radius: var(--radius-sm);
     padding: 10px 12px;
@@ -2321,6 +2327,12 @@ select:focus {
     background: rgba(244, 114, 30, 0.18);
     color: var(--sky-accent);
     border-color: rgba(233, 217, 202, 0.35);
+}
+
+.schedule-live-stop-pill.distance {
+    background: rgba(56, 189, 248, 0.16);
+    color: #bae6fd;
+    border-color: rgba(56, 189, 248, 0.35);
 }
 
 .pnr-refund-box {

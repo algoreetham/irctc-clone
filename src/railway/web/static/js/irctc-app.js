@@ -835,7 +835,7 @@ function initBookingForm() {
             showToast('Network error during booking: ' + err.message, 'error');
         } finally {
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Pay & Confirm Reservation';
+            submitBtn.textContent = 'Confirm Trial Booking ↗';
         }
     });
 }
@@ -1030,8 +1030,13 @@ async function refreshLiveStatus(trainNumber, progress) {
             const nextBadge = d.nextStop
                 ? `<span class="schedule-live-stop-pill next">Next: ${escapeHtmlText(d.nextStop.stationCode)} (${escapeHtmlText(d.nextStop.stationName)})</span>`
                 : '';
+            const totalKm = Number(d.totalDistanceKm) || 0;
+            const coveredKm = totalKm > 0 ? Math.round((Number(d.progress || 0) / 100) * totalKm) : 0;
+            const distBadge = totalKm > 0
+                ? `<span class="schedule-live-stop-pill distance">Covered: ${coveredKm} / ${totalKm} km</span>`
+                : '';
             liveBanner.innerHTML = `<div>📡 <strong>LIVE STATUS (${d.progress}%):</strong> ${escapeHtmlText(d.status)}</div>`
-                + ((curBadge || nextBadge) ? `<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">${curBadge}${nextBadge}</div>` : '');
+                + ((curBadge || nextBadge || distBadge) ? `<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">${curBadge}${nextBadge}${distBadge}</div>` : '');
             if (d.currentStop && d.currentStop.stopNumber) {
                 highlightScheduleStopAtProgress(d.progress, d.currentStop.stopNumber);
             }
@@ -1125,9 +1130,17 @@ function printErsTicket() {
 async function copyPnrToClipboard(pnr) {
     const clean = (pnr || '').trim();
     if (!clean) return;
+    const copyBtn = document.getElementById('ers-copy-pnr-btn');
     try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(clean);
+        }
+        if (copyBtn) {
+            copyBtn.textContent = '✓ Copied';
+            clearTimeout(copyBtn._resetTimer);
+            copyBtn._resetTimer = setTimeout(() => {
+                copyBtn.textContent = '📋 Copy PNR';
+            }, 1800);
         }
         showToast(`📋 Copied ${clean} to clipboard!`, 'success');
     } catch (err) {
