@@ -44,6 +44,13 @@ public class CancellationPolicy {
         }
 
         /**
+         * Returns true when zero refund is granted (100% fare forfeited).
+         */
+        public boolean isFullForfeit() {
+            return refundAmount <= 0.0;
+        }
+
+        /**
          * Returns the refundable portion as a percentage (0.0 to 100.0) of the original fare.
          */
         public double getRefundPercentage() {
@@ -91,6 +98,25 @@ public class CancellationPolicy {
             default:
                 return 60.0;
         }
+    }
+
+    /**
+     * Returns the IRCTC cancellation time-window tier identifier for the given hours before departure.
+     */
+    public static String getTimeTierLabel(double hoursBeforeDeparture) {
+        if (Double.isNaN(hoursBeforeDeparture) || hoursBeforeDeparture < 0) {
+            throw new IllegalArgumentException("Hours before departure cannot be negative or NaN.");
+        }
+        if (hoursBeforeDeparture >= 48.0) {
+            return "FLAT_CLERKAGE";
+        }
+        if (hoursBeforeDeparture >= 12.0) {
+            return "TIER_25_PERCENT";
+        }
+        if (hoursBeforeDeparture >= 4.0) {
+            return "TIER_50_PERCENT";
+        }
+        return "CHART_PREPARED_NO_REFUND";
     }
 
     /**

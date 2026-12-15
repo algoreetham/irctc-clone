@@ -76,6 +76,20 @@ public class FareCalculatorService {
             return Math.round(Math.max(0.0, totalFare - gstAmount - cateringCharge) * 100.0) / 100.0;
         }
 
+        /**
+         * Returns true if onboard catering charges (e.g. Vande Bharat meals) were included.
+         */
+        public boolean hasCateringCharge() {
+            return cateringCharge > 0.0;
+        }
+
+        /**
+         * Returns the combined GST and onboard catering charges included in the total fare.
+         */
+        public double getTaxAndCateringTotal() {
+            return Math.round((gstAmount + cateringCharge) * 100.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format(
