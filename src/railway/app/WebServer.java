@@ -249,6 +249,21 @@ public class WebServer {
                 }
                 List<Train> results = trainService.searchTrainsByStation(stationQuery);
                 sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Found " + results.size() + " train(s) halting at " + stationQuery.trim(), JsonUtil.trainsToJson(results)));
+            } else if (path.equals("/api/trains/corridor")) {
+                String from = query.get("from");
+                String to = query.get("to");
+                if (from == null || from.trim().isEmpty() || to == null || to.trim().isEmpty()) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Query parameters 'from' and 'to' are required.", null));
+                    return;
+                }
+                if (from.trim().equalsIgnoreCase(to.trim())) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Origin and destination corridor stations cannot be identical.", null));
+                    return;
+                }
+                List<Train> results = trainService.searchTrainsStoppingBetween(from, to);
+                sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true,
+                        "Found " + results.size() + " corridor train(s) between " + from.trim() + " and " + to.trim(),
+                        JsonUtil.trainsToJson(results)));
             } else if (path.equals("/api/trains/fare")) {
                 String trainNumber = query.get("trainNumber");
                 if (trainNumber == null || trainNumber.trim().isEmpty()) {
@@ -502,10 +517,18 @@ public class WebServer {
                     int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
                     int active = bookingService.getActiveBookingCount();
                     int total = confirmed + wl + cancelled;
+                    int tatkalCount = bookingService.getBookingCountByQuota(Quota.TATKAL)
+                            + bookingService.getBookingCountByQuota(Quota.PREMIUM_TATKAL);
+                    int seniorCount = bookingService.getBookingCountByQuota(Quota.SENIOR_CITIZEN);
+                    int divyangCount = bookingService.getBookingCountByQuota(Quota.DIVYANGJAN);
+                    Booking latest = bookingService.getLatestBooking();
+                    String latestPnr = latest != null ? JsonUtil.escape(latest.getPnr()) : "";
                     double netRevenue = bookingService.getTotalCollectedRevenue();
                     String statsJson = String.format(Locale.ROOT,
-                            "{\"total\":%d,\"confirmed\":%d,\"waitingList\":%d,\"cancelled\":%d,\"active\":%d,\"netRevenue\":%.2f}",
-                            total, confirmed, wl, cancelled, active, netRevenue);
+                            "{\"total\":%d,\"confirmed\":%d,\"waitingList\":%d,\"cancelled\":%d,\"active\":%d,"
+                            + "\"tatkalCount\":%d,\"seniorCount\":%d,\"divyangCount\":%d,\"latestPnr\":\"%s\",\"netRevenue\":%.2f}",
+                            total, confirmed, wl, cancelled, active,
+                            tatkalCount, seniorCount, divyangCount, latestPnr, netRevenue);
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking stats", statsJson));
                 } else if (path.endsWith("/refund-preview")) {
                     String[] parts = path.split("/");
