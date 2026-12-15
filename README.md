@@ -297,7 +297,7 @@ chmod +x run.sh
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive **186-assertion** automated test suite (`AutomatedTestRunner` Tests 1–45 + 2 waiting-list pre-checks, `ExpandedSystemTestSuite` Tests 46–180, and Tests 181–184) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 10-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, catalog, and JSON edge cases:
+The repository includes a comprehensive **188-assertion** automated test suite (`AutomatedTestRunner` Tests 1–45 + 2 waiting-list pre-checks, `ExpandedSystemTestSuite` Tests 46–180, and Tests 181–186) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 10-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, catalog, and JSON edge cases:
 
 ```bash
 ./compile.sh
@@ -361,9 +361,11 @@ java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 [PASS] Test 182: Model Prefix, UnitFare & Tatkal  - Verified BerthType/TicketClass coach prefixes, Ticket unit fare/concession, and TatkalTicket surcharge lookup
 [PASS] Test 183: Seat Dedup, Counters & Policy    - Verified preferred-seat deduplication, priority berth check, active/WL counts, and CancellationPolicy helpers
 [PASS] Test 184: DISHA Rules, Segment JSON & DTO  - Verified DISHA Tatkal rules/guidelines, TrainService occupancy/sort, segment JSON, and BookingRequest
+[PASS] Test 185: Model Helpers (Coach/Stop/VB/UDID) - Verified CoachLayout, StationStop, TrainSchedule, InterchangeRoute, Quota, AllocatedSeat, VandeBharat, and Divyang helpers
+[PASS] Test 186: Fare/Policy/Corridor/Latest      - Verified FareBreakdown helpers, CancellationPolicy tiers, quota/corridor lookups, and DISHA intents
 
 ================================================================
-   TEST SUMMARY: 186 PASSED, 0 FAILED (TOTAL 186)
+   TEST SUMMARY: 188 PASSED, 0 FAILED (TOTAL 188)
 ================================================================
 ```
 
@@ -378,6 +380,7 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/trains?type=...&availableOnly=true` | Retrieves all trains (optionally filtered by `TrainType` name/label and seat availability) with occupancy metrics |
 | `GET` | `/api/trains/search?source=...&destination=...` | Filters timetable for matching routes |
 | `GET` | `/api/trains/station?q=...` | Searches trains halting at an intermediate station code or name |
+| `GET` | `/api/trains/corridor?from=...&to=...` | Searches trains connecting two stations in forward itinerary order |
 | `GET` | `/api/trains/fare?trainNumber=...&ticketClass=...&quota=...&age=...&seats=...` | Calculates transparent fare breakdown (GST, concession, surcharge, catering) |
 | `GET` | `/api/trains/{number}` | Retrieves details for a single train |
 | `GET` | `/api/trains/network-search?source=...&destination=...&date=...` | Searches 8,990+ stations and 5,186+ trains for direct segment & 1-interchange connecting routes |
@@ -391,7 +394,7 @@ The server exposes clean, RESTful JSON endpoints on port `8080`:
 | `GET` | `/api/vacation` & `/api/multimodal` | Destination trip planner (rooms, attractions, itinerary) and multi-modal booking ledger |
 | `POST` | `/api/bookings` | Reserves a ticket (supports General, Senior Citizen, Divyangjan UDID, Tatkal, and short-code quotas) |
 | `GET` | `/api/bookings?status=...&trainNumber=...` | Retrieves booking audit history (optionally filtered by `CONFIRMED`, `WAITING_LIST`/`WL`, `CANCELLED`, or train number) |
-| `GET` | `/api/bookings/stats` | Returns live booking totals (`total`, `confirmed`, `waitingList`, `cancelled`, `active`) and `netRevenue` |
+| `GET` | `/api/bookings/stats` | Returns live booking totals (`total`, `confirmed`, `waitingList`, `cancelled`, `active`), quota counts (`tatkalCount`, `seniorCount`, `divyangCount`), `latestPnr`, and `netRevenue` |
 | `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
 | `GET` | `/api/bookings/{pnr}/refund-preview?hours=24` | Previews IRCTC tiered cancellation fee, refund percentage, and refundable amount |
 | `POST` | `/api/bookings/{pnr}/cancel?hours=72` | Cancels ticket, records tiered refund, and triggers WL auto-promotion |
