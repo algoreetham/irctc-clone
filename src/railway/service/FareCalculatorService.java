@@ -1,5 +1,7 @@
 package railway.service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import railway.model.Passenger;
 import railway.model.Quota;
 import railway.model.TicketClass;
@@ -90,6 +92,27 @@ public class FareCalculatorService {
             return Math.round((gstAmount + cateringCharge) * 100.0) / 100.0;
         }
 
+        /**
+         * Returns the average per-seat fare for a booking of {@code seatCount} seats.
+         */
+        public double getPerSeatTotal(int seatCount) {
+            if (seatCount <= 0) {
+                throw new IllegalArgumentException("Seat count must be positive.");
+            }
+            return Math.round((totalFare / seatCount) * 100.0) / 100.0;
+        }
+
+        /**
+         * Returns the effective GST rate percentage applied on the net pre-tax fare.
+         */
+        public double getEffectiveTaxRatePercent() {
+            double netPreTax = getNetFareBeforeTaxAndCatering();
+            if (gstAmount <= 0.0 || netPreTax <= 0.0) {
+                return 0.0;
+            }
+            return Math.round((gstAmount / netPreTax) * 10000.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format(
@@ -140,5 +163,30 @@ public class FareCalculatorService {
                 Math.round(cateringPerSeat * seatCount * 100.0) / 100.0,
                 Math.round(gstPerSeat * seatCount * 100.0) / 100.0,
                 grandTotal);
+    }
+
+    /**
+     * Convenience overload calculating the fare breakdown for a single passenger seat.
+     */
+    public FareBreakdown calculateSingleSeatFare(Train train, Passenger passenger, TicketClass ticketClass, Quota quota) {
+        return calculateFare(train, passenger, ticketClass, quota, 1);
+    }
+
+    /**
+     * Computes fare breakdowns across all applicable travel classes for the given train and quota.
+     */
+    public Map<TicketClass, FareBreakdown> calculateClassMatrix(Train train, Passenger passenger, Quota quota, int seatCount) {
+        if (train == null || passenger == null || seatCount <= 0) {
+            throw new IllegalArgumentException("Train, passenger, and positive seat count are required.");
+        }
+        TicketClass[] classes = train.getTrainType().isChairCarService()
+                ? new TicketClass[]{TicketClass.CHAIR_CAR, TicketClass.EXECUTIVE_CHAIR_CAR, TicketClass.GENERAL}
+                : new TicketClass[]{TicketClass.GENERAL, TicketClass.SLEEPER, TicketClass.THIRD_ECONOMY,
+                        TicketClass.AC, TicketClass.SECOND_AC, TicketClass.FIRST_AC};
+        Map<TicketClass, FareBreakdown> matrix = new LinkedHashMap<>();
+        for (TicketClass tc : classes) {
+            matrix.put(tc, calculateFare(train, passenger, tc, quota, seatCount));
+        }
+        return matrix;
     }
 }
