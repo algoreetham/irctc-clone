@@ -3,6 +3,7 @@ package railway.ai;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import railway.model.Booking;
@@ -350,6 +351,34 @@ public class DishaChatbotService {
             }
         }
 
+        // 3C-0. CLASS FARE MATRIX COMPARISON
+        if (msg.contains("compare class") || msg.contains("compare fare")
+                || msg.contains("fare matrix") || msg.contains("all classes on")) {
+            Train targetTrain = findMentionedTrain(msg);
+            if (targetTrain == null) {
+                targetTrain = trainService.getTrainByNumber("DEMO101");
+            }
+            if (targetTrain != null) {
+                FareCalculatorService calc = new FareCalculatorService();
+                Map<TicketClass, FareCalculatorService.FareBreakdown> matrix =
+                        calc.calculateClassMatrix(targetTrain, new Passenger("Guest", 30), Quota.GENERAL, 1);
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("🧾 **All-Class Fare Matrix for %s | %s** (%s ➔ %s):\n\n",
+                        targetTrain.getNumber(), targetTrain.getName(),
+                        targetTrain.getSource(), targetTrain.getDestination()));
+                for (Map.Entry<TicketClass, FareCalculatorService.FareBreakdown> entry : matrix.entrySet()) {
+                    TicketClass tc = entry.getKey();
+                    FareCalculatorService.FareBreakdown fb = entry.getValue();
+                    sb.append(String.format("- **`%s` (%s):** **₹%.2f**%s\n",
+                            tc.getShortCode(), tc.getDisplayName(), fb.getTotalFare(),
+                            fb.hasCateringCharge() ? " *(incl. catering)*" : ""));
+                }
+                return new ChatResponse(sb.toString(), "FARE_MATRIX", "SELECT_TRAIN",
+                        "{\"trainNumber\":\"" + targetTrain.getNumber() + "\"}",
+                        Arrays.asList("Book on " + targetTrain.getNumber(), "Fare on " + targetTrain.getNumber(), "Schedule of " + targetTrain.getNumber()));
+            }
+        }
+
         // 3C. FARE BREAKDOWN QUERY
         if (msg.contains("fare") || msg.contains("price") || msg.contains("cost") || msg.contains("how much")) {
             Train targetTrain = findMentionedTrain(msg);
@@ -418,6 +447,39 @@ public class DishaChatbotService {
                             Arrays.asList("Schedule of " + distTrain.getNumber(), "Fare on " + distTrain.getNumber(), "Show all trains"));
                     }
                 }
+            }
+        }
+
+        // 3C-3. JOURNEY DURATION & HALT SUMMARY QUERY
+        if ((msg.contains("duration") || msg.contains("how long") || msg.contains("travel time"))
+                && !msg.contains("metro") && !msg.contains("flight") && !msg.contains("bus") && !msg.contains("cab")) {
+            Train durTrain = findMentionedTrain(msg);
+            if (durTrain == null) {
+                durTrain = msg.contains("vande")
+                        ? trainService.getTrainByNumber("VB20607")
+                        : trainService.getTrainByNumber("DEMO101");
+            }
+            if (durTrain != null) {
+                TrainSchedule sched = trainService.getTrainSchedule(durTrain.getNumber());
+                int distanceKm = (sched != null && sched.getTotalDistanceKm() > 0) ? sched.getTotalDistanceKm() : 360;
+                int stops = sched != null ? sched.getStopCount() : 2;
+                int halts = sched != null ? sched.getTotalHaltMinutes() : 0;
+                int days = sched != null ? sched.getJourneyDays() : 1;
+                String estDuration = durTrain.getTrainType().formatEstimatedDuration(distanceKm);
+                String reply = String.format(
+                    "⏱️ **Journey Duration & Halt Profile: %s | %s**\n\n" +
+                    "- **Route:** %s (%s) ➔ %s (%s)\n" +
+                    "- **Distance & Stops:** **%d km** across **%d stops** (%d min total halts, Day %d arrival)\n" +
+                    "- **Service Category:** %s %s — Est. Run Time: **%s**",
+                    durTrain.getNumber(), durTrain.getName(),
+                    durTrain.getSource(), durTrain.getDepartureTime(),
+                    durTrain.getDestination(), durTrain.getArrivalTime(),
+                    distanceKm, stops, halts, days,
+                    durTrain.getTrainType().getBadge(), durTrain.getTrainType().getDisplayName(), estDuration
+                );
+                return new ChatResponse(reply, "TRAIN_DURATION", "SHOW_SCHEDULE",
+                        "{\"trainNumber\":\"" + durTrain.getNumber() + "\"}",
+                        Arrays.asList("Schedule of " + durTrain.getNumber(), "Compare classes on " + durTrain.getNumber(), "Book on " + durTrain.getNumber()));
             }
         }
 
