@@ -2,11 +2,13 @@ package railway.web.util;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.DivyangPassenger;
 import railway.model.SeniorPassenger;
 import railway.model.StationStop;
+import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
 import railway.service.CancellationPolicy;
@@ -261,6 +263,37 @@ public class JsonUtil {
                 fb.getGstAmount(),
                 fb.getTotalFare()
         );
+    }
+
+    /**
+     * Serializes an all-class fare matrix for a train into a structured JSON object.
+     */
+    public static String toFareMatrixJson(Train train, Map<TicketClass, FareCalculatorService.FareBreakdown> matrix) {
+        if (train == null) return "null";
+        StringBuilder classesJson = new StringBuilder("[");
+        if (matrix != null && !matrix.isEmpty()) {
+            boolean first = true;
+            for (Map.Entry<TicketClass, FareCalculatorService.FareBreakdown> entry : matrix.entrySet()) {
+                TicketClass tc = entry.getKey();
+                FareCalculatorService.FareBreakdown fb = entry.getValue();
+                if (tc == null || fb == null) continue;
+                if (!first) classesJson.append(",");
+                classesJson.append(String.format(Locale.ROOT,
+                        "{\"ticketClass\":\"%s\",\"shortCode\":\"%s\",\"displayName\":\"%s\",\"acClass\":%b,\"breakdown\":%s}",
+                        escape(tc.name()),
+                        escape(tc.getShortCode()),
+                        escape(tc.getDisplayName()),
+                        tc.isAcClass(),
+                        toJson(fb)));
+                first = false;
+            }
+        }
+        classesJson.append("]");
+        return String.format(Locale.ROOT,
+                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"classes\":%s}",
+                escape(train.getNumber()),
+                escape(train.getName()),
+                classesJson.toString());
     }
 
     public static String toJson(CancellationPolicy.RefundResult rr) {

@@ -365,6 +365,43 @@ public class WebServer {
                     return;
                 }
                 sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Schedule segment", segmentJson));
+            } else if (path.endsWith("/fare-matrix")) {
+                // /api/trains/{number}/fare-matrix?quota=...&age=...&seats=...&disabilityCard=...
+                String trainNum = extractTrainNumberFromSubPath(path);
+                if (trainNum == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid fare-matrix URL", null));
+                    return;
+                }
+                Train train = trainService.getTrainByNumber(trainNum);
+                if (train == null) {
+                    sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "Train not found: " + trainNum, null));
+                    return;
+                }
+                Quota quota = Quota.fromString(query.get("quota"));
+                int age = 30;
+                int seats = 1;
+                try {
+                    if (query.get("age") != null && !query.get("age").trim().isEmpty()) {
+                        age = Integer.parseInt(query.get("age").trim());
+                    }
+                    if (query.get("seats") != null && !query.get("seats").trim().isEmpty()) {
+                        seats = Integer.parseInt(query.get("seats").trim());
+                    }
+                } catch (NumberFormatException ex) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid numeric age or seats parameter.", null));
+                    return;
+                }
+                if (age <= 0 || age > 120 || seats <= 0) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Age must be 1-120 and seats must be positive.", null));
+                    return;
+                }
+                try {
+                    java.util.Map<TicketClass, FareCalculatorService.FareBreakdown> matrix =
+                            bookingService.estimateFareMatrix(trainNum, age, quota, seats, query.get("disabilityCard"));
+                    sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Fare matrix", JsonUtil.toFareMatrixJson(train, matrix)));
+                } catch (RailwayException ex) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
+                }
             } else if (path.endsWith("/waiting-list")) {
                 // /api/trains/{number}/waiting-list
                 String trainNum = extractTrainNumberFromSubPath(path);

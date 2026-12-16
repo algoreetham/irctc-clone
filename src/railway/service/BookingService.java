@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -516,16 +517,39 @@ public class BookingService {
         if (train == null) {
             throw new InvalidInputException("No train found with number: " + trainNumber);
         }
-        int safeAge = Math.max(1, Math.min(120, passengerAge));
-        Passenger passenger;
-        if (disabilityCardNumber != null && !disabilityCardNumber.trim().isEmpty()) {
-            passenger = new DivyangPassenger("Prospective Passenger", safeAge, disabilityCardNumber);
-        } else if (safeAge >= SeniorPassenger.MIN_SENIOR_AGE) {
-            passenger = new SeniorPassenger("Prospective Passenger", safeAge);
-        } else {
-            passenger = new Passenger("Prospective Passenger", safeAge);
-        }
+        Passenger passenger = buildProspectivePassenger(passengerAge, disabilityCardNumber);
         return new FareCalculatorService().calculateFare(train, passenger, ticketClass, quota, seatCount);
+    }
+
+    /**
+     * Computes fare breakdowns across all applicable travel classes for a prospective booking.
+     */
+    public Map<TicketClass, FareCalculatorService.FareBreakdown> estimateFareMatrix(
+            String trainNumber, int passengerAge, Quota quota, int seatCount, String disabilityCardNumber)
+            throws InvalidInputException {
+        if (trainNumber == null || trainNumber.trim().isEmpty()) {
+            throw new InvalidInputException("Train number cannot be blank.");
+        }
+        if (seatCount <= 0) {
+            throw new InvalidInputException("Seat count must be positive.");
+        }
+        Train train = trainService.getTrainByNumber(trainNumber);
+        if (train == null) {
+            throw new InvalidInputException("No train found with number: " + trainNumber);
+        }
+        Passenger passenger = buildProspectivePassenger(passengerAge, disabilityCardNumber);
+        return new LinkedHashMap<>(new FareCalculatorService().calculateClassMatrix(train, passenger, quota, seatCount));
+    }
+
+    private Passenger buildProspectivePassenger(int passengerAge, String disabilityCardNumber) {
+        int safeAge = Math.max(1, Math.min(120, passengerAge));
+        if (disabilityCardNumber != null && !disabilityCardNumber.trim().isEmpty()) {
+            return new DivyangPassenger("Prospective Passenger", safeAge, disabilityCardNumber);
+        }
+        if (safeAge >= SeniorPassenger.MIN_SENIOR_AGE) {
+            return new SeniorPassenger("Prospective Passenger", safeAge);
+        }
+        return new Passenger("Prospective Passenger", safeAge);
     }
 
     /**
