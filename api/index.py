@@ -1193,12 +1193,12 @@ class handler(BaseHTTPRequestHandler):
                     self._send(200, True, "Booking details", format_booking_row(conn, r))
                 return
 
-            if path == "/api/flights":
+            if path in ("/api/flights", "/api/flights/search"):
                 res = search_flights(conn, q.get("source", ""), q.get("destination", ""))
                 self._send(200, True, f"Found {len(res)} flight(s)", res)
                 return
 
-            if path == "/api/buses":
+            if path in ("/api/buses", "/api/buses/search"):
                 res = search_buses(conn, q.get("source", ""), q.get("destination", ""))
                 self._send(200, True, f"Found {len(res)} bus(es)", res)
                 return

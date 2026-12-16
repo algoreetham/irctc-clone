@@ -1,171 +1,155 @@
-# 🚆 IRCTC Next Generation e-Ticketing System Clone
+# 🚆 IRCTC Next-Generation Multi-Modal Transit Portal & 3D LHB Coach Studio
 
 <div align="center">
 
-[![Java Version](https://img.shields.io/badge/Java-21%20LTS-007396?style=for-the-badge&logo=openjdk&logoColor=white)](https://www.oracle.com/java/)
-[![Three.js](https://img.shields.io/badge/Three.js-3D%20WebGL-black?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![SQLite](https://img.shields.io/badge/Database-SQLite%20JDBC-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Concurrency](https://img.shields.io/badge/Concurrency-Multithreaded%20Swarm-E65100?style=for-the-badge&logo=apache-airflow&logoColor=white)](#-autonomous-ai-passenger-swarm--tatkal-rush)
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-186%20PASSED%20%2F%200%20FAILED-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
-[![Alliance University](https://img.shields.io/badge/Alliance%20Univ-E1CSA25306-172b53?style=for-the-badge)](https://www.alliance.edu.in/)
+[![Live on Vercel](https://img.shields.io/badge/Live%20Portal-Vercel%20Production-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://irctcclone.vercel.app)
+[![Java 21 LTS](https://img.shields.io/badge/Java-21%20LTS-007396?style=for-the-badge&logo=openjdk&logoColor=white)](https://www.oracle.com/java/)
+[![Python 3.12 Serverless](https://img.shields.io/badge/Python-3.12%20Vercel%20API-3776AB?style=for-the-badge&logo=python&logoColor=white)](api/index.py)
+[![Three.js glTF 2.0](https://img.shields.io/badge/3D%20Coaches-Three.js%20%2B%20GLB%20PBR-F4721E?style=for-the-badge&logo=three.js&logoColor=white)](https://irctcclone.vercel.app/coach-3d-preview.html?v=4)
+[![SQLite Network](https://img.shields.io/badge/Catalog-8%2C990%20Stations%20%7C%205%2C186%20Trains-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](data/railway.db)
+[![Test Suite](https://img.shields.io/badge/Automated%20Tests-188%20%2B%2010%20EdgeCase%20PASS-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 
 <p align="center">
-  <strong>A high-fidelity full-stack clone of the Indian Railways official portal (<code>irctc.co.in</code>), powered by an interactive 3D WebGL railway diorama, an autonomous local AI passenger swarm ("Tatkal Rush" simulator), an interactive 3D coach berth visualizer, 3D holographic ticket flipping, and the Ask DISHA 2.0 local conversational NLP assistant.</strong>
+  <strong>An all-India multi-modal travel &amp; e-ticketing platform featuring 8,990+ railway stations, 5,186+ scheduled trains, sub-100ms 1-interchange rail routing, sculpted first-person 3D LHB coach interiors (<code>.glb</code> PBR), flights, upper/lower-deck buses, Dijkstra metro routing across 8 cities, area-zoned OpenStreetMap/OSRM cabs, an end-to-end Vacation Studio, and Ask DISHA 2.0 — deployed live on Vercel and backed locally by Java 21 / Spring Boot 3.3.</strong>
 </p>
 
-[Explore Features](#-key-features--innovations) • [Architecture](#-system-architecture) • [Quick Start](#-quick-start--installation) • [API Reference](#-rest-api-documentation) • [Academic Rubrics](#-academic-course-outcomes-e1csa25306)
+[Live Portal ↗](https://irctcclone.vercel.app) • [3D Coach Studio ↗](https://irctcclone.vercel.app/coach-3d-preview.html?v=4) • [Architecture](#-system-architecture) • [3D GLB Coaches](#-first-person-3d-lhb-coach-walk-through--glb-studio) • [Multi-Modal Suite](#-6-mode-transit--vacation-suite) • [Quick Start](#-quick-start--deployment) • [API Reference](#-rest-api-documentation)
 
 </div>
 
 ---
 
 > [!NOTE]  
-> **Educational Simulation Notice:**  
-> This project is built strictly for academic coursework, competitive engineering showcases, and portfolio demonstration under **Alliance University B.Tech Computer Science & Engineering (Course Code: `E1CSA25306 - Programming in Java`)**. It simulates Indian Railways booking mechanics, multithreaded seat contention, waiting list promotion, and Tatkal surcharges without connecting to live railway servers or processing real payments.
+> **Academic & Engineering Simulation Notice:**  
+> Originally built for **Alliance University B.Tech Computer Science & Engineering (`E1CSA25306 — Programming in Java`)** and expanded into a full-stack multi-modal transit portal. Simulates real-world Indian Railways schedules, berth layouts, Tatkal queue contention, multi-modal seat maps, and dynamic vacation itineraries using curated open-source datasets without processing live payments.
 
 ---
 
 ## 📑 Table of Contents
-1. [Key Features & Innovations](#-key-features--innovations)
-   - [Interactive 3D WebGL Railway Diorama](#1-interactive-3d-webgl-railway-diorama)
-   - [Interactive 3D Coach & Berth Visualizer](#2-interactive-3d-coach--berth-visualizer)
-   - [Autonomous AI Passenger Swarm & Tatkal Rush](#3-autonomous-ai-passenger-swarm--tatkal-rush)
-   - [Ask DISHA 2.0 Local Conversational AI](#4-ask-disha-20-local-conversational-ai)
-   - [3D Holographic Flip Ticket (ERS)](#5-3d-holographic-flip-ticket-ers)
-   - [Native Web Audio Synthesizer](#6-native-web-audio-synthesizer)
-2. [System Architecture](#-system-architecture)
-3. [Object-Oriented Domain Design](#-object-oriented-domain-design)
-4. [Quick Start & Installation](#-quick-start--installation)
-5. [Automated Verification Suite](#-automated-verification-suite)
-6. [REST API Documentation](#-rest-api-documentation)
-7. [Academic Course Outcomes (E1CSA25306)](#-academic-course-outcomes-e1csa25306)
-8. [Author & Contributions](#-author--contributions)
+1. [Recent Major Upgrades](#-recent-major-upgrades)
+2. [First-Person 3D LHB Coach Walk-Through & GLB Studio](#-first-person-3d-lhb-coach-walk-through--glb-studio)
+3. [6-Mode Transit & Vacation Suite](#-6-mode-transit--vacation-suite)
+4. [All-India Multi-Modal SQLite Dataset](#-all-india-multi-modal-sqlite-dataset)
+5. [System Architecture](#-system-architecture)
+6. [Object-Oriented Domain Design](#-object-oriented-domain-design)
+7. [Repository Structure](#-repository-structure)
+8. [Quick Start & Deployment](#-quick-start--deployment)
+9. [Automated Verification Suite](#-automated-verification-suite)
+10. [REST API Documentation](#-rest-api-documentation)
+11. [Academic Course Outcomes (`E1CSA25306`)](#-academic-course-outcomes-e1csa25306)
+12. [Author & License](#-author--license)
 
 ---
 
-## 🌟 Key Features & Innovations
+## ✨ Recent Major Upgrades
 
-### 1. Interactive 3D WebGL Railway Diorama
-Built with **Three.js** and procedural WebGL rendering (with automatic native Canvas fallback):
-* **Procedural Vande Bharat Express Engine:** Aerodynamic wedge nose cone, dark-tinted windshield, deep-blue livery stripe, glowing passenger cabin windows, and rooftop pantograph.
-* **Continuous Rail Environment:** Parallel steel metallic rails, wooden railroad ties (sleepers), gravel ballast terrain, and overhead catenary (OHE) electrical masts scrolling in real time to simulate high-speed forward motion.
-* **Interactive Camera Orbit:** Click and drag with mouse or touch to rotate the camera 360° around the train; mouse wheel to zoom in and out.
-* **Day / Sunset / Night Lighting Switcher:**
-  * ☀️ **Day:** Bright sun with realistic blue-sky ambient illumination.
-  * 🌅 **Sunset:** Warm golden amber horizon and dramatic sun angles.
-  * 🌙 **Night:** Midnight navy sky with blazing forward spotlights illuminating the tracks.
-* **⚡ Speed Boost:** Dynamically accelerates the train to 180 km/h with an authentic train horn chord!
+* **Clear-Glass Editorial Redesign & Two-Slide Flow:** Replaced heavy landing-page 3D scenes with a sleek Cream (`#E9D9CA`), Slate (`#4D6080`), and Vivid Orange (`#F4721E`) clear-glass interface. Every travel mode separates clean **Slide 1 (Search)** from **Slide 2 (Dedicated Live Results)**, keeping `0` WebGL canvases on the landing screen.
+* **Production Vercel Serverless + Static CDN Deployment:** Added [`api/index.py`](api/index.py) (zero-dependency Python 3.12 stdlib HTTP handler querying `data/railway.db`) and [`vercel.json`](vercel.json) so the entire multi-modal portal and binary `.glb` 3D coach models run live at **[irctcclone.vercel.app](https://irctcclone.vercel.app)**.
+* **Sculpted 3D LHB Coach Interior `.glb` Pipeline:** Replaced flat geometric blocks with six procedural **glTF 2.0 (`.glb`)** coach bay assemblies (`1A`, `2A`, `3A`, `SL`, `CC`, `GS`) featuring embedded procedural PBR textures, `2.24m` true-scale compartment partitions flush with padded backrests, solid-capped beveled cushions, open barred windows vs. sealed AC glass, pleated curtains, spinning caged ceiling fans, and click-in-3D raycasting.
+* **All-India 8,990-Station & 5,186-Train Timetable Network:** Upgraded from 4 demo trains to a normalized 13 MB SQLite graph (`data/railway.db`) with strict running-day schedule checks, 24-hour IRCTC timings, corridor/segment filtering, and automatic **1-Interchange (2-leg)** train discovery when direct trains are scarce.
+* **Isolated Background AI Lab Console (`AI Live`):** Moved Tatkal Rush Swarm telemetry, live Seat Availability grid, Waiting List monitor, PNR inspector, Booking History, and Academic Rubrics cleanly behind the top-bar **`AI Live`** pill so passenger booking workflows stay distraction-free.
+* **188-Assertion System Suite + 10-Group Edge-Case Runner:** Expanded [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java), [`ExpandedSystemTestSuite`](src/railway/test/ExpandedSystemTestSuite.java), and [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) to verify every new model helper, quota rule, corridor API, multi-modal router, and DISHA intent.
 
 ---
 
-### 2. Interactive 3D Coach & Berth Visualizer
-Click **`💺 3D Coach View`** on any train card to open the interactive compartment layout:
-* **Authentic Indian Railways Compartment Bays:** Displays Lower Berth (`LB`), Middle Berth (`MB`), Upper Berth (`UB`), and Side Berths (`SL`, `SU`).
-* **Coach Class Switcher:** Toggle between **AC 3-Tier (B1)**, **Sleeper (S4)**, and **Second Sitting (D2)**.
-* **Real-Time Color-Coded Berth Occupancy:**
-  * 🟢 **Available:** Ready for instant reservation.
-  * 🔴 **Reserved by AI Swarm:** Occupied by autonomous AI passenger threads.
-  * ⚡ **Tatkal Quota Berths:** Highlighted with dynamic amber pulsing borders.
-  * 🟣 **Senior Citizen Berths:** Concession bookings (40% discount).
-* **Live Swarm Contention:** Launch the Tatkal swarm and watch berths switch from green to red in real-time right inside the 3D compartment!
+## 🚋 First-Person 3D LHB Coach Walk-Through & GLB Studio
+
+Clicking **`🎟️ Select Seats`** on any train card opens a synchronized **split-screen booking workspace**: a continuous `#1..#N` coach carriage floorplan on the left and a live **Three.js PBR (`GLTFLoader` + `RoomEnvironment` + `ACESFilmicToneMapping` + `PCFSoftShadowMap`)** first-person walk-through on the right.
+
+* **Standalone 3D Studio Preview:** Inspect every class in 360° orbit, corridor view, or bay eye-level at **[`/coach-3d-preview.html?v=4`](https://irctcclone.vercel.app/coach-3d-preview.html?v=4)** or download the raw `.glb` assets directly.
+* **Class-Accurate Interior Models (`src/railway/web/static/assets/models/`):**
+
+| Class | Asset File | Seats / Coach | Architectural Interior Highlights |
+| :--- | :--- | :---: | :--- |
+| **`1A` First AC** | [`lhb_1a.glb`](src/railway/web/static/assets/models/lhb_1a.glb) | `24` | Private teak-wood laminate coupe pocket doorway, vanity mirror, pleated orange silk curtains, burgundy diamond-quilted 2-tier berths + white pillows, gooseneck reading lamps, bottle cages & snack tables |
+| **`2A` Second AC** | [`lhb_2a.glb`](src/railway/web/static/assets/models/lhb_2a.glb) | `52` | Royal sapphire quilted 2-tier main & side berths, pleated aisle and window privacy curtains under aluminum cornices, sealed tinted AC windows with roller blinds, no middle berth |
+| **`3A` / `3E` 3-Tier AC** | [`lhb_3a.glb`](src/railway/web/static/assets/models/lhb_3a.glb) | `72` / `80` | Cobalt pebbled rexine 3-tier berths (`LB`/`MB`/`UB`/`SL`/`SU`) flush against `2.24m` bulkhead walls, diagonal chrome suspension straps, tubular ladders, socket/USB boxes & ceiling LED coves |
+| **`SL` Sleeper** | [`lhb_sl.glb`](src/railway/web/static/assets/models/lhb_sl.glb) | `80` | Non-AC open **4-bar stainless steel security windows** with top storm louvers, spinning wire-caged Imperial ceiling fans, padded daytime backrests & emergency alarm chain pull handles |
+| **`CC` / `EC` Chair Car** | [`lhb_cc.glb`](src/railway/web/static/assets/models/lhb_cc.glb) | `78` / `56` | Vande Bharat / Shatabdi `3+2` / `2+2` ergonomic reclining seats, crisp white antimacassar headrest covers, seatback folded trays & enclosed overhead aircraft baggage bins |
+| **`GS` Unreserved** | [`lhb_gs.glb`](src/railway/web/static/assets/models/lhb_gs.glb) | `108` (`2S`/`GS`) | **Zero sleeper bunks** — facing `3+2` steel-slate cushioned commuter benches, continuous tubular chrome overhead luggage racks, ceiling grab straps, 4-bar windows & locked walk-in seat selection |
 
 ---
 
-### 3. Autonomous AI Passenger Swarm & Tatkal Rush
-Simulates the high-concurrency rush of official railway booking windows (such as 10:00 AM AC Tatkal opening):
-* **Dynamic Concurrency Formula:**
-  $$\text{Bot Count} = \max\left(16, \lceil \text{Available Seats} / 2 \rceil\right)$$
-  * For 40 available seats $\rightarrow$ **20 concurrent AI bots** are dispatched simultaneously (strictly $>15$ bots guaranteed).
-  * For 50 available seats $\rightarrow$ **25 concurrent AI bots** are dispatched.
-  * If seats drop low, the minimum limit of **16 bots** is strictly enforced to guarantee intense contention.
-* **Realistic Sub-Second Jitter:** 15ms–450ms microsecond thread latency simulating concurrent network requests across India.
-* **Polymorphic [`TatkalTicket`](src/railway/model/TatkalTicket.java):**
-  * Dynamic surcharges: $+₹300$ for AC, $+₹150$ for Sleeper, $+₹50$ for Second Sitting.
-  * Disallows senior concessions under official Indian Railways Tatkal rules.
-* **Authentic [`TQWL`](src/railway/model/Booking.java) Waitlisting:**
-  * When Tatkal berths are fully booked in milliseconds, subsequent bots receive authentic **`TQWL-1`**, **`TQWL-2`**, **`TQWL-3`** (Tatkal Quota Waiting List) statuses.
+## 🌐 6-Mode Transit & Vacation Suite
+
+1. **🚆 Trains (`search-tab`):** Station autocomplete across `8,990+` stations, strict journey-date `running_days` filtering, direct + **1-Interchange** hub routing (showing exact board/deboard stations & layover duration), continuous 2D + 3D coach picker, Senior Citizen (`40%`), Divyangjan UDID (`50%`), Ladies, and Tatkal quotas, plus 3D Holographic ERS flip-tickets.
+2. **🚌 Buses (`buses-tab`):** Intercity & hill-station operators featuring realistic **Upper & Lower Deck sleeper (`2+1`) and seater (`2+2`)** interactive coach seat maps with boarding/dropping points.
+3. **✈️ Flights (`flights-tab`):** Search across **121 Indian airports** & **1,373 flight corridors** (direct + 1-stop hub connections via DEL/BOM/BLR/HYD/MAA/CCU) paired with an aircraft fuselage **Business (`2+2`) & Economy (`3+3`)** interactive cabin seat map.
+4. **🚇 Metro (`metro-tab`):** Real **Dijkstra shortest-path graph solver** across **8 Indian Metro networks** (*Bengaluru Namma Metro Purple/Green/Yellow lines, Delhi DMRC, Chennai, Hyderabad, Mumbai, Kolkata, Kochi, Pune*) with line-change penalties, station paths, fares, and instant QR pass issuance.
+5. **🚕 Cabs (`cabs-tab`):** Area-zoned urban dispatch across **10 active cities** (*Bengaluru, Delhi NCR, Mumbai, Chennai, Hyderabad, Kolkata, Pune, Goa, Mysuru, Jaipur*) rendered live on **OpenStreetMap + Leaflet + OSRM** road polylines with Auto, Mini, EV, Sedan, SUV categories and Uber dispatch estimates.
+6. **🌴 Vacation Planner (`vacation-tab`):** Dedicated `A ➔ B` end-to-end trip builder combining synced inbound rail/flight/bus legs, real destination hotels & IRCTC retiring rooms, top tourist landmarks, day-by-day itineraries, and Backpacker / Comfort / Luxury budget calculators.
+7. **🤖 AI Lab & Ask DISHA 2.0 (`AI Live`):** Concurrent Tatkal Rush simulation, real-time feed, FIFO Waiting List auto-promoter daemon, PNR refund-preview analyzer, and local NLP chatbot supporting train search, corridor/distance queries, PNR lookup, quotas, and direct mode navigation.
 
 ---
 
-### 4. Ask DISHA 2.0 Local Conversational AI
-A 100% local Natural Language Processing (NLP) conversational assistant with zero external cloud API dependencies:
-* **3D Hologram Orb Avatar:** Levitating widget in the bottom-right corner with dual counter-rotating gyroscopic rings (`orb-ring-outer` and `orb-ring-inner`), a glowing radial core, and breathing animations.
-* **Intelligent Query Understanding:**
-  * *"Find trains from Bengaluru to Chennai"* $\rightarrow$ Searches timetable and pre-populates search cards.
-  * *"Check status of PNR-1001"* $\rightarrow$ Fetches passenger status, quota, allocated berth, and confirmation level.
-  * *"Distance between SBC and KPD on DEMO101"* $\rightarrow$ Computes segment distance (`229 km`) and opens the interactive timetable.
-  * *"Explain berth layout codes"* / *"What quotas are supported"* $\rightarrow$ Explains Indian Railways berth codes (`LB`, `MB`, `UB`, `SL`, `SU`, `WS`, `AS`) and reservation quotas.
-  * *"Which is the fastest train"* / *"Cheapest train"* / *"Show my bookings summary"* $\rightarrow$ Recommends top services by speed/fare and summarizes active vs cancelled PNRs.
-  * *"Show network stats"* / *"How to cancel PNR-1001"* $\rightarrow$ Reports fleet capacity, booking breakdown, net collected revenue, and tiered cancellation guidance.
-  * *"What travel classes are supported"* / *"How does interchange routing work"* $\rightarrow$ Lists `1A–2S` fare multipliers/GST rules and explains 2-leg connecting rail transfers.
-  * *"When does Tatkal open?"* / *"Luggage limit and ID proof"* $\rightarrow$ Explains 10:00 AM AC & 11:00 AM Non-AC Tatkal windows, class-wise baggage limits, and valid boarding IDs without triggering swarm bursts.
-  * *"Start Tatkal rush on DEMO101"* $\rightarrow$ Dispatches the AI bot swarm directly from the conversation.
-  * *"Explain Senior Citizen concession"* $\rightarrow$ Explains the 40% discount for passengers aged 60+.
-* **Actionable Suggestion Chips & Reset:** One-click prompt pills for quick navigation plus a conversation reset (`↺`) control.
+## 🗄️ All-India Multi-Modal SQLite Dataset
 
----
+Unified inside [`data/railway.db`](data/railway.db) (`13 MB`, indexed for sub-50ms Java JDBC and Python `sqlite3` serverless lookups):
 
-### 5. 3D Holographic Flip Ticket (ERS)
-An authentic replica of the official **Electronic Reservation Slip (ERS)**:
-* **Interactive 180° 3D Flip Card:** Click **`🔄 3D Flip Ticket`** to inspect the reverse side with realistic paper audio.
-* **Front Face:** Shimmering rainbow holographic IRCTC security seal, PNR number, coach/berth allocation, passenger age, concession factor, and fare breakdown.
-* **Back Face:** 3D barcode strip, QR code scanner simulation, cancellation and refund matrix, and Alliance University Course Code verification seal.
-* **One-Click Printable:** Clean print CSS formatting matching authentic railway slips.
-
----
-
-### 6. Native Web Audio Synthesizer
-Zero external MP3 or audio asset dependencies. Generated on-the-fly using the browser's native **Web Audio API** (`AudioContext`):
-* 🚆 **Train Horn/Whistle:** Dual-tone harmonic chord (311Hz D#4 + 370Hz F#4).
-* ⚡ **Tatkal Rush Charge:** High-frequency rising saw-tooth power sweep (140Hz ➔ 880Hz).
-* 🔔 **Booking Confirmation:** Triumphant 3-note ascending major arpeggio (C5 ➔ E5 ➔ G5).
-* 🚫 **Payment Failure Buzzer:** 160Hz square-wave warning sound.
-* 📄 **3D Ticket Flip:** Subtle frequency whoosh.
-* 🔊 **Mute Control:** Instant toggle in the top super-header with state persisted in `localStorage`.
+| Domain Table | Record Count | Purpose |
+| :--- | :---: | :--- |
+| `stations` | `8,990` | Station codes, names, cities, states, zones, coordinates & halt importance |
+| `trains_catalog` | `5,186` | Real train metadata, 24h departures/arrivals, running-day bitmasks & LHB rakes |
+| `train_stops` | `104,078` | Ordered stop-by-stop schedules, halt durations, cumulative km & day numbers |
+| `airports` / `flight_routes` | `121` / `1,373` | Domestic aviation hubs, IATA codes, Economy/Business fares & durations |
+| `bus_routes` | `120+` | Intercity RTC/Volvo schedules plus dynamic Haversine corridor synthesis |
+| `metro_stations` / `metro_edges` | `359` / `712` | Multi-city metro graph topology across 8 metro systems |
+| `hotels` | `699` | Destination hotels & station retiring rooms with pricing & amenities |
+| `tourist_places` | `333` | Destination attractions, ratings, visiting hours & entry fees |
+| `bookings` / `multimodal_bookings` | `10,000+` seeded | Historical reservations for realistic load testing, WL queues & PNR lookup |
 
 ---
 
 ## 🏗️ System Architecture
 
 ```mermaid
-graph TD
-    subgraph Browser ["Frontend Client (Browser)"]
-        UI["IRCTC Portal UI (HTML5 / Modern CSS)"]
-        ThreeJS["Three.js 3D WebGL Diorama"]
-        Coach3D["3D Isometric Coach Visualizer"]
-        DishaUI["Ask DISHA 2.0 3D Hologram Orb"]
-        WebAudio["Native Web Audio API Synthesizer"]
+flowchart TD
+    subgraph Client ["Browser Client (Clear-Glass Web UI)"]
+        UI["IRCTC Portal (index.html + Two-Slide Search/Results)"]
+        CoachUI["Coach Modal: 2D Floorplan + Three.js GLB Walk-Through"]
+        StudioUI["Standalone 3D Studio (/coach-3d-preview.html)"]
+        MapUI["Cab Sector Map (Leaflet + OpenStreetMap + OSRM)"]
+        DishaUI["Ask DISHA 2.0 Hologram Orb + Web Audio Synth"]
     end
 
-    subgraph Server ["Java Backend Application Layer"]
-        HttpServer["Lightweight HTTP Server (Port 8080)"]
-        SpringBoot["Optional Spring Boot 3.3 Runner"]
-        TrainService["TrainService (Hashtable & Streams)"]
-        BookingService["BookingService (Synchronized Berths)"]
-        SwarmManager["AiSwarmManager (48-Thread Worker Pool)"]
-        DishaService["DishaChatbotService (Local NLP Engine)"]
-        WLWorker["WaitingListWorker (Daemon Thread wait/notifyAll)"]
+    subgraph VercelEdge ["Vercel Production Runtime"]
+        CDN["Vercel Global CDN (Static HTML/CSS/JS + 6 .glb PBR Models)"]
+        PyAPI["Python 3.12 Fluid Serverless API (api/index.py)"]
     end
 
-    subgraph Storage ["Persistence Layer"]
-        SQLite[("SQLite Database (jdbc:sqlite:railway.db)")]
-        CSV[("Flat-File CSV (data/bookings.csv)")]
+    subgraph JavaRuntime ["Local Java 21 / Spring Boot 3.3 Runtime"]
+        HttpSrv["Built-in HttpServer (:8080) & Spring Boot Controllers"]
+        Catalog["NetworkCatalogService (8,990 Stations / Interchange Engine)"]
+        MultiSvc["MultiModalService & VacationPlannerService (Dijkstra Metro)"]
+        BookingSvc["BookingService (Synchronized Seat Allocator)"]
+        Swarm["AiSwarmManager (Thread Pool) & WaitingListWorker Daemon"]
+        DishaSvc["DishaChatbotService (Local NLP)"]
     end
 
-    UI -->|REST / JSON| HttpServer
-    DishaUI -->|POST /api/ai/disha| HttpServer
-    HttpServer --> TrainService
-    HttpServer --> BookingService
-    HttpServer --> SwarmManager
-    HttpServer --> DishaService
-    SwarmManager -->|Concurrent Requests| BookingService
-    BookingService -->|Atomic Transaction| SQLite
-    BookingService -->|Backup Storage| CSV
-    WLWorker -->|Auto-Promote on Cancel| BookingService
-    ThreeJS -.->|Render State| UI
-    Coach3D -.->|Real-time Occupancy| UI
-    WebAudio -.->|Sound Feedback| UI
+    subgraph DataLayer ["Unified Persistence & 3D Asset Builders"]
+        SQLite[("SQLite Catalog (data/railway.db • 13 MB)")]
+        CSV[("CSV Backup (data/bookings.csv)")]
+        GlbGen["3D Sculptors (build_lhb_coach_glb.py / blender_lhb_coach_studio.py)"]
+    end
+
+    UI -->|"Production /api/*"| PyAPI
+    UI -->|"Localhost :8080 /api/*"| HttpSrv
+    CoachUI -->|"GLTFLoader model/gltf-binary"| CDN
+    StudioUI -->|"GLTFLoader + OrbitControls"| CDN
+    MapUI -.->|"Road Polylines"| UI
+    DishaUI -->|"POST /api/ai/disha"| PyAPI
+    DishaUI -->|"POST /api/ai/disha"| HttpSrv
+
+    PyAPI -->|"Read-Only Bundle + /tmp Writes"| SQLite
+    HttpSrv --> Catalog
+    HttpSrv --> MultiSvc
+    HttpSrv --> BookingSvc
+    HttpSrv --> Swarm
+    HttpSrv --> DishaSvc
+    Swarm -->|"Concurrent Rush"| BookingSvc
+    BookingSvc -->|"ACID Transactions"| SQLite
+    BookingSvc -->|"Audit Fallback"| CSV
+    GlbGen -.->|"Compiles Binary .glb + Textures"| CDN
 ```
 
 ---
@@ -180,9 +164,8 @@ classDiagram
         #Passenger passenger
         #String quota
         +abstract double calculateFare()
-        +double getBaseFare()
-        +Passenger getPassenger()
-        +String getQuota()
+        +double getUnitFare()
+        +double getConcessionAmount()
     }
 
     class GeneralTicket {
@@ -203,6 +186,12 @@ classDiagram
         +double getTatkalSurcharge()
     }
 
+    class VandeBharatTicket {
+        -boolean executiveClass
+        +double getSurgeMultiplier()
+        +double calculateFare()
+    }
+
     class Passenger {
         -String name
         -int age
@@ -214,6 +203,12 @@ classDiagram
     class SeniorPassenger {
         +double getDiscountFactor()
         +String getCategory()
+    }
+
+    class DivyangPassenger {
+        -String disabilityCardNumber
+        +double getDiscountFactor()
+        +String getMaskedCardNumber()
     }
 
     class Train {
@@ -231,16 +226,26 @@ classDiagram
         -Passenger passenger
         -Ticket ticket
         -BookingStatus status
-        -int waitingListRank
+        -int waitingListNumber
         +String getStatusLabel()
         +boolean isTatkal()
+    }
+
+    class CoachLayout {
+        -String coachId
+        -TicketClass ticketClass
+        -List~CoachSeat~ seats
+        +int countByBerthType(BerthType)
+        +boolean isFullyBooked()
     }
 
     Ticket <|-- GeneralTicket
     Ticket <|-- SleeperTicket
     Ticket <|-- ACTicket
     Ticket <|-- TatkalTicket
+    Ticket <|-- VandeBharatTicket
     Passenger <|-- SeniorPassenger
+    Passenger <|-- DivyangPassenger
     Booking o-- Train
     Booking o-- Passenger
     Booking o-- Ticket
@@ -248,56 +253,84 @@ classDiagram
 
 ---
 
-## 🚀 Quick Start & Installation
+## 📁 Repository Structure
 
-### Prerequisites
-* **Java JDK 21+** (e.g. Eclipse Temurin 21, OpenJDK 21, or Oracle JDK 21).
-* **Git** installed on your terminal.
-
-```bash
-# Verify your Java installation
-java -version
+```text
+irctc-clone/
+├── api/
+│   └── index.py                        # Zero-dependency Python 3.12 Vercel Serverless API (SQLite + /tmp writes)
+├── data/
+│   ├── railway.db                      # Unified 13 MB multi-modal catalog + seeded bookings
+│   └── bookings.csv                    # CSV booking audit fallback
+├── scripts/
+│   ├── build_lhb_coach_glb.py          # Procedural glTF 2.0 (.glb) 3D interior compiler + PBR PNG textures
+│   ├── blender_lhb_coach_studio.py     # Companion Blender (bpy) parametric builder
+│   └── build_multimodal_db.py          # Open-source dataset normalization & SQLite schema builder
+├── src/railway/
+│   ├── ai/                             # AiSwarmManager, AiPassengerBot, AiEvent, DishaChatbotService
+│   ├── app/                            # WebServer (:8080 HTTP + static + .glb MIME), RailwayWebApplication, CLI entry
+│   ├── exception/                      # RailwayException, InvalidInputException, BookingNotFoundException, SeatUnavailableException
+│   ├── model/                          # Train, TrainSchedule, StationStop, StationInfo, InterchangeRoute, CoachLayout, Ticket hierarchy, Passenger hierarchy, Quota, Booking
+│   ├── repository/                     # BookingRepository, JdbcBookingRepository, FileBookingRepository
+│   ├── service/                        # NetworkCatalogService, MultiModalService, VacationPlannerService, BookingService, FareCalculatorService, CancellationPolicy, DemoPaymentService, TrainService, WaitingListWorker
+│   ├── test/                           # AutomatedTestRunner (188 checks), ExpandedSystemTestSuite, EdgeCaseUnitTestRunner
+│   ├── ui/                             # ConsoleMenu
+│   └── web/
+│       ├── dto/                        # ApiResponse, BookingRequest
+│       ├── handler/                    # MultiModalHttpHandlers
+│       ├── spring/                     # BookingApiController, TrainApiController, WebViewController
+│       ├── util/                       # JsonUtil, MultiModalJsonUtil
+│       └── static/
+│           ├── index.html              # Clear-glass Two-Slide portal UI
+│           ├── coach-3d-preview.html   # Standalone 3D Coach Interior Studio
+│           ├── assets/models/          # lhb_1a.glb, lhb_2a.glb, lhb_3a.glb, lhb_sl.glb, lhb_cc.glb, lhb_gs.glb
+│           ├── css/                    # irctc-theme.css, style.css
+│           └── js/                     # coach-3d.js, multimodal-app.js, irctc-app.js, disha-chat.js, app.js
+├── vercel.json                         # Vercel outputDirectory, /api rewrite & model/gltf-binary headers
+├── .vercelignore                       # Excludes raw datasets & build artifacts from serverless bundle
+├── compile.sh / test.sh / run_web.sh   # Zero-dependency Java compilation, testing & server startup scripts
+└── run_springboot.sh / run.sh          # Spring Boot 3.3 Gradle & interactive CLI runners
 ```
 
-### 1. Clone the Repository
+---
+
+## 🚀 Quick Start & Deployment
+
+### Option 1: Live Production Portal (Vercel)
+* **Main Web Portal:** https://irctcclone.vercel.app
+* **3D LHB Coach Model Studio:** https://irctcclone.vercel.app/coach-3d-preview.html?v=4
+
+### Option 2: Run Locally with Java 21 (Zero Build Tool Setup Required)
+
 ```bash
 git clone https://github.com/algoreetham/irctc-clone.git
 cd irctc-clone
-```
 
-### 2. Run the Zero-Dependency Web Portal (Recommended)
-This runs the high-performance built-in Java server without requiring any external downloads:
-
-```bash
 chmod +x compile.sh run_web.sh test.sh run.sh
 ./compile.sh
 ./run_web.sh
 ```
 
-Open your browser at:
-👉 **`http://localhost:8080`**
+Open **`http://localhost:8080`** (or **`http://localhost:8080/coach-3d-preview.html?v=4`**).
 
----
-
-### 3. Alternative Execution Modes
-
-#### Option A: Spring Boot 3.3 via Gradle
+### Option 3: Spring Boot 3.3 or Console CLI
 ```bash
-chmod +x run_springboot.sh
-./run_springboot.sh
+./run_springboot.sh   # Gradle Spring Boot server on :8080
+./run.sh              # Interactive terminal booking menu
 ```
 
-#### Option B: Interactive Console CLI Menu
+### Rebuild the 3D `.glb` Interior Models (Optional)
 ```bash
-chmod +x run.sh
-./run.sh
+python3 scripts/build_lhb_coach_glb.py
+# Or inside Blender Desktop / CLI:
+blender --background --python scripts/blender_lhb_coach_studio.py
 ```
 
 ---
 
 ## 🧪 Automated Verification Suite
 
-The repository includes a comprehensive **188-assertion** automated test suite (`AutomatedTestRunner` Tests 1–45 + 2 waiting-list pre-checks, `ExpandedSystemTestSuite` Tests 46–180, and Tests 181–186) in [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java) alongside a companion 10-group [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) verifying domain, repository, AI swarm, payment, catalog, and JSON edge cases:
+The project ships with **188 end-to-end & integration checks** (`AutomatedTestRunner` + `ExpandedSystemTestSuite`) alongside **10 dedicated domain/repository/AI edge-case checks** (`EdgeCaseUnitTestRunner`):
 
 ```bash
 ./compile.sh
@@ -307,65 +340,11 @@ java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 
 ```text
 ================================================================
-   RUNNING AUTOMATED TEST SUITE (ALLIANCE UNIVERSITY CDAP)      
-       Course Code: E1CSA25306 - Programming in Java            
-================================================================
-
-[PASS] Test 1: Search valid route                 - Found DEMO101 Campus Express for Bengaluru -> Chennai
-[PASS] Test 2: Search unknown route               - Correctly returned 0 matching trains for unserviced route
-[PASS] Test 3: Blank station rejected             - Caught InvalidInputException: Source cannot be blank
-[PASS] Test 4: Same src/dest rejected             - Caught InvalidInputException: Stations cannot be identical
-[PASS] Test 5: Book available seat                - Booking confirmed, seats reduced from 50 to 48
-[PASS] Test 6: Excess seats exceeding WL          - Caught SeatUnavailableException: WL capacity reached
-[PASS] Test 7: Zero seats rejected                - Caught InvalidInputException: Count must be > 0
-[PASS] Test 8: Search valid PNR                   - Located booking for PNR
-[PASS] Test 9: Unknown PNR lookup                 - Caught BookingNotFoundException
-[PASS] Test 10: Cancel confirmed booking          - Booking cancelled and seats restored cleanly
-[PASS] Test 11: Duplicate cancel rejected         - Duplicate cancel rejected without double-releasing seats
-[PASS] Test 12: Safe numeric input parsing        - NumberFormatException caught and gracefully handled
-[PASS] Test 13: Failed payment handling           - No booking created and seats intact on decline
-[PASS] Test 14: Clean application termination     - Lifecycle exit flow verified cleanly
-[PASS] Test 15: File persistence reload           - Saved booking successfully reloaded from CSV
-[PASS] Test 16: Waiting List Queueing (CO-4)      - Allocated WL-1 and WL-2
-[PASS] Test 17: WL Auto-Promotion on Cancel (CO-4)- Waiting ticket automatically promoted to CONFIRMED
-[PASS] Test 18: SQLite JDBC Persistence (CO-5)    - Saved and queried booking via PreparedStatement
-[PASS] Test 19: Multithreaded Sync (CO-3)         - 20 concurrent threads reserved seats without race conditions
-[PASS] Test 20: Hashtable & Lambda Streams (CO-4) - Verified Hashtable indexing and Stream filtering/sorting
-[PASS] Test 21: TrainSchedule & StationStop       - Verified schedules (DEMO101/303/404), stop lookup, live status, and bounds
-[PASS] Test 22: Quota, Divyang, VB & Seat         - Verified Quota, Divyang 50%, VB Surge (₹1085 -> ₹1310), Seat B1-1 (LB)
-[PASS] Test 23: FareCalculatorService Breakdown   - Verified AC GST, 40% senior discount, Tatkal no-concession surge, and VB catering
-[PASS] Test 24: CancellationPolicy Tiers          - Verified >48h, 48-12h (25%), 12-4h (50%), <4h (0%), Tatkal (0%), and WL clerkage
-[PASS] Test 25: DishaChatbot & JsonUtil           - Verified schedule/live/Divyang/refund NLP intents and JsonUtil parsing/serialization
-[PASS] Test 26: Tatkal CC/EC & Schedule Ordering  - Verified Tatkal CC/EC surcharges, ACTicket class guard, blank station rejection, and stop sorting
-[PASS] Test 27: TrainService & Repo Fidelity      - Verified station search, TrainType filter, normalized WL queue, fare estimate, and CSV round-trip
-[PASS] Test 28: Disha Fare/Stop & Json Breakdown  - Verified DISHA fare/station/VB intents and FareBreakdown JSON serialization
-[PASS] Test 29: Booking Guards & JDBC Fidelity    - Verified refund bounds, AllocatedSeat/Passenger helpers, and JDBC Divyang/refund persistence
-[PASS] Test 30: Divyangjan & Refund Preview       - Verified Divyang 50% booking, Lower Berth allocation, UDID guard, and refund preview
-[PASS] Test 31: Disha WL/Type/Refund & JSON       - Verified train WL queue, train-type filter, PNR refund preview intent, and JSON serialization
-[PASS] Test 32: TicketClass/Occupancy/Distance    - Verified TicketClass short codes, Train occupancy metrics, and TrainSchedule segment distances
-[PASS] Test 33: Policy Guards, WL Pos & CSV       - Verified negative/NaN guards, getWaitingListPosition, and CSV Divyang/refund round-trip
-[PASS] Test 34: Disha Distance/Quota/Berth & JSON - Verified PNR berth/quota details, segment distance/quota/berth intents, and null-safe JSON
-[PASS] Test 35: Berth/TrainType/Booking/Stop      - Verified BerthType/TrainType parsing, Booking helpers, and StationStop formatting
-[PASS] Test 36: Service Quotas/Status/Filters     - Verified SS/TQ quota normalization, Senior guard, status filtering, and FareBreakdown helpers
-[PASS] Test 37: Disha Recommend/Summary & JSON    - Verified fastest/cheapest train, booking summary, PNR concession, and JsonUtil fields
-[PASS] Test 38: Ticket Factory, Status & Progress - Verified Ticket.createTicket, BookingStatus/Quota parsing, StationStop/Schedule progress, and Train helpers
-[PASS] Test 39: Repo Fidelity, PNR & Metrics      - Verified PREMIUM_TATKAL CSV round-trip, PNR counter advance, and Train/Booking metrics
-[PASS] Test 40: Disha Stats/Cancel & Live JSON    - Verified DISHA network stats, cancel guide, live stop details, and live/refund JSON fields
-[PASS] Test 41: Coach Layouts, 1A/2A/3E & Geo     - Verified LHB 1A-2S berth counts, AC classes, Tatkal 1A surcharge, and Haversine station distance
-[PASS] Test 42: 8990+ Stations & Interchange      - Verified 8,990+ station catalog, 5,186+ trains, segment search, 1-interchange routing, and Coach JSON
-[PASS] Test 43: Multi-Modal, Vacation & DISHA     - Verified Flight/Bus/Metro/Cab, Vacation Planner (rooms+places+itinerary), and DISHA multi-modal intents
-[PASS] Test 44: Interchange, Coach & Station Helpers - Verified InterchangeRoute formatting/bookable, CoachLayout lookup/quota filter, and StationInfo helpers
-[PASS] Test 45: Schedule, Service & Vacation Helpers - Verified intermediate/overnight stops, TrainService capacity, MultiModal & Vacation helpers
-[PASS] Test 46..180: ExpandedSystemTestSuite      - Verified 135 deep domain, catalog, Metro Dijkstra, Flight/Bus/Cab, Vacation, AI Swarm & JSON assertions
-[PASS] Test 181: DISHA Intents & MultiModal JSON  - Verified DISHA class/interchange intents, live halt/day JSON, and null-safe MultiModalJsonUtil
-[PASS] Test 182: Model Prefix, UnitFare & Tatkal  - Verified BerthType/TicketClass coach prefixes, Ticket unit fare/concession, and TatkalTicket surcharge lookup
-[PASS] Test 183: Seat Dedup, Counters & Policy    - Verified preferred-seat deduplication, priority berth check, active/WL counts, and CancellationPolicy helpers
-[PASS] Test 184: DISHA Rules, Segment JSON & DTO  - Verified DISHA Tatkal rules/guidelines, TrainService occupancy/sort, segment JSON, and BookingRequest
-[PASS] Test 185: Model Helpers (Coach/Stop/VB/UDID) - Verified CoachLayout, StationStop, TrainSchedule, InterchangeRoute, Quota, AllocatedSeat, VandeBharat, and Divyang helpers
-[PASS] Test 186: Fare/Policy/Corridor/Latest      - Verified FareBreakdown helpers, CancellationPolicy tiers, quota/corridor lookups, and DISHA intents
-
-================================================================
    TEST SUMMARY: 188 PASSED, 0 FAILED (TOTAL 188)
+================================================================
+
+================================================================
+   EDGE-CASE TEST SUMMARY: 10 PASSED, 0 FAILED (TOTAL 10)
 ================================================================
 ```
 
@@ -373,90 +352,43 @@ java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 
 ## 📡 REST API Documentation
 
-The server exposes clean, RESTful JSON endpoints on port `8080`:
+Both the local Java server (`:8080`) and Vercel Python serverless runtime (`/api/index.py`) serve identical JSON envelopes (`{ "success": bool, "message": str, "data": ... }`):
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/trains?type=...&availableOnly=true` | Retrieves all trains (optionally filtered by `TrainType` name/label and seat availability) with occupancy metrics |
-| `GET` | `/api/trains/search?source=...&destination=...` | Filters timetable for matching routes |
-| `GET` | `/api/trains/station?q=...` | Searches trains halting at an intermediate station code or name |
-| `GET` | `/api/trains/corridor?from=...&to=...` | Searches trains connecting two stations in forward itinerary order |
-| `GET` | `/api/trains/fare?trainNumber=...&ticketClass=...&quota=...&age=...&seats=...` | Calculates transparent fare breakdown (GST, concession, surcharge, catering) |
-| `GET` | `/api/trains/{number}` | Retrieves details for a single train |
-| `GET` | `/api/trains/network-search?source=...&destination=...&date=...` | Searches 8,990+ stations and 5,186+ trains for direct segment & 1-interchange connecting routes |
-| `GET` | `/api/trains/{number}/coaches?coachId=...&classCode=...` | Returns LHB coach rake composition and bay-by-bay berth availability map |
-| `GET` | `/api/trains/{number}/schedule` | Retrieves complete station stops and distance timetable |
-| `GET` | `/api/trains/{number}/live?progress=45` | Simulates live running status at `0–100%` journey progress with `currentStop`, `nextStop`, `totalHaltMinutes`, and `journeyDays` |
-| `GET` | `/api/trains/{number}/segment?from=...&to=...` | Retrieves ordered intermediate stops and segment distance (`distanceKm`) between two stations |
-| `GET` | `/api/trains/{number}/waiting-list` | Retrieves FIFO waiting list queue for the train |
-| `GET` | `/api/stations?q=...` | Autocomplete across 8,990+ Indian Railways stations |
-| `GET` | `/api/flights` / `/api/buses` / `/api/metro` / `/api/cab` | Multi-modal search, Dijkstra metro routing (8 cities), and cab fare estimation |
-| `GET` | `/api/vacation` & `/api/multimodal` | Destination trip planner (rooms, attractions, itinerary) and multi-modal booking ledger |
-| `POST` | `/api/bookings` | Reserves a ticket (supports General, Senior Citizen, Divyangjan UDID, Tatkal, and short-code quotas) |
-| `GET` | `/api/bookings?status=...&trainNumber=...` | Retrieves booking audit history (optionally filtered by `CONFIRMED`, `WAITING_LIST`/`WL`, `CANCELLED`, or train number) |
-| `GET` | `/api/bookings/stats` | Returns live booking totals (`total`, `confirmed`, `waitingList`, `cancelled`, `active`), quota counts (`tatkalCount`, `seniorCount`, `divyangCount`), `latestPnr`, and `netRevenue` |
-| `GET` | `/api/bookings/{pnr}` | Fetches booking record, berth allocation, and status |
-| `GET` | `/api/bookings/{pnr}/refund-preview?hours=24` | Previews IRCTC tiered cancellation fee, refund percentage, and refundable amount |
-| `POST` | `/api/bookings/{pnr}/cancel?hours=72` | Cancels ticket, records tiered refund, and triggers WL auto-promotion |
-| `POST` | `/api/ai/rush?trainNumber=...` | Triggers $>15$ AI bot Tatkal rush on the selected train |
-| `GET` | `/api/ai/feed?limit=10` | Streams real-time AI swarm booking events |
-| `GET` | `/api/ai/status` | Returns active state and speed mode of the AI swarm |
-| `POST` | `/api/ai/disha` | Sends conversational message to Ask DISHA 2.0 NLP |
-| `POST` | `/api/ai/toggle?mode=NORMAL\|RUSH\|OFF` | Sets AI background swarm frequency |
-
-### Sample: Reserve a Tatkal Ticket (`POST /api/bookings`)
-```bash
-curl -X POST http://localhost:8080/api/bookings \
-  -H "Content-Type: application/json" \
-  -d '{
-    "trainNumber": "DEMO101",
-    "passengerName": "Ramesh Kumar",
-    "passengerAge": 45,
-    "seatCount": 1,
-    "ticketClass": "AC",
-    "quota": "TATKAL"
-  }'
-```
-
-```json
-{
-  "success": true,
-  "message": "Payment of ₹925.00 successful. Booking CONFIRMED under TATKAL quota!",
-  "data": {
-    "pnr": "PNR-1082",
-    "status": "CONFIRMED",
-    "statusLabel": "TATKAL CONFIRMED",
-    "quota": "TATKAL",
-    "fare": 925.00,
-    "ticketClass": "AC 3 TIER (3A)"
-  }
-}
-```
+| `GET` | `/api/stations/stats` | Returns total catalog stations (`8,990`), trains (`5,186`), and load state |
+| `GET` | `/api/stations/search?q=...&limit=15` | Autocomplete across station codes, cities, states, and halt counts |
+| `GET` | `/api/trains/network-search?source=...&destination=...&date=...&strictDay=true` | Direct routes + 1-interchange hub connections (`<= 18 km` transfers) |
+| `GET` | `/api/trains/corridor?from=...&to=...` & `/api/trains/station?q=...` | Corridor-order & station-halt timetable queries |
+| `GET` | `/api/trains/{num}/coaches` & `/coaches/{coachId}/seats?classCode=...` | Rake composition and class-accurate LHB berth layout (`1A`..`2S`) |
+| `GET` | `/api/trains/{num}/schedule` & `/live?progress=45` & `/segment?from=...&to=...` | Full timetable, simulated GPS live stop status, and intermediate slices |
+| `GET` | `/api/trains/fare?trainNumber=...&ticketClass=...&quota=...&age=...&seats=...` | Transparent GST, surge, Vande Bharat & concession fare breakdown |
+| `GET` | `/api/flights` & `POST /api/flights/book` | Direct + 1-stop flight search & aircraft e-boarding pass booking |
+| `GET` | `/api/buses` & `POST /api/buses/book` | Intercity RTC/Volvo buses & multi-deck booking ledger |
+| `GET` | `/api/metro/cities` & `/stations` & `/route` & `POST /api/metro/book` | 8-city Dijkstra metro routing & QR pass issuance |
+| `GET` | `/api/cab/estimate` & `POST /api/cab/book` | Distance/tariff estimation & doorstep ride booking |
+| `GET` | `/api/vacation/plan` & `POST /api/vacation/book-room` | Synchronized transport, real hotels, tourist attractions, itinerary & budget |
+| `GET` | `/api/multimodal/compare` & `/api/multimodal/bookings` | Unified cross-mode comparison (`Train` vs `Flight` vs `Bus` vs `Cab`) |
+| `POST` | `/api/bookings` & `POST /api/bookings/{pnr}/cancel` | Atomic ticket reservation, Tatkal queuing, WL auto-promotion & cancel |
+| `GET` | `/api/bookings` & `/stats` & `/{pnr}/refund-preview` | PNR lookup, status filtering, quota/revenue telemetry & refund calculator |
+| `POST` | `/api/ai/disha` & `POST /api/ai/rush` & `GET /api/ai/feed` | Ask DISHA 2.0 NLP engine & concurrent Tatkal Rush swarm controls |
 
 ---
 
-## 🎓 Academic Course Outcomes (E1CSA25306)
-
-This project satisfies all rubric requirements for **Alliance University Course Code E1CSA25306: Programming in Java**:
+## 🎓 Academic Course Outcomes (`E1CSA25306`)
 
 | Course Outcome | Academic Rubric | Implementation in Codebase |
 | :--- | :--- | :--- |
-| **CO-1** | Classes, Methods, Object Instantiation & Encapsulation | Private fields, defensive validation in constructors/setters, static finals (`Train.java`, `Passenger.java`). |
-| **CO-2** | Inheritance, Polymorphism & Abstract Classes | `SeniorPassenger extends Passenger` (40% discount for age 60+), dynamic polymorphism via `Ticket` hierarchy (`ACTicket`, `SleeperTicket`, `TatkalTicket`). |
-| **CO-3** | Multithreading & Synchronization | `AiSwarmManager` (48-thread pool), synchronized `reserveSeats()` preventing race conditions, `WaitingListWorker` using `wait()` and `notifyAll()`. |
-| **CO-4** | Collections Framework, Queues & Lambda Streams | FIFO `Queue<Booking>` for Waiting List, `Stack<Booking>` for audit trail, `Hashtable<String, Train>` for $O(1)$ lookups, and Stream API filtering. |
-| **CO-5** | JDBC Database Persistence & Web Architecture | `JdbcBookingRepository` (SQLite transactions with `PreparedStatement`), zero-dependency HTTP server, and Spring Boot REST Controllers. |
+| **CO-1** | Classes, Encapsulation & Defensive Validation | Encapsulated domain entities with strict constructor/setter guards (`Train.java`, `Passenger.java`, `StationInfo.java`). |
+| **CO-2** | Inheritance, Abstraction & Polymorphism | `SeniorPassenger` & `DivyangPassenger` extending `Passenger`; dynamic `Ticket` hierarchy (`GeneralTicket`, `SleeperTicket`, `ACTicket`, `TatkalTicket`, `VandeBharatTicket`). |
+| **CO-3** | Multithreading & Synchronization | `AiSwarmManager` thread pool, `synchronized` `reserveSeats()` / `releaseSeats()`, and `WaitingListWorker` daemon (`wait()` / `notifyAll()`). |
+| **CO-4** | Collections, Queues, Graphs & Streams | FIFO `Queue<Booking>` waiting list, `Hashtable` $O(1)$ train index, Dijkstra priority-queue Metro solver, Stream API filtering/sorting. |
+| **CO-5** | JDBC SQLite Persistence & Full-Stack Web/Cloud | `JdbcBookingRepository` prepared transactions, dual static/serverless Vercel deployment (`api/index.py` + `vercel.json`), and Spring Boot 3.3 REST APIs. |
 
 ---
 
-## 👤 Author & Contributions
+## 👤 Author & License
 
 * **Author:** Preetham Singh ([@algoreetham](https://github.com/algoreetham))
-* **Department:** Alliance School of Advanced Computing, Alliance University
-* **Degree:** B.Tech in Computer Science and Engineering
-* **Course:** Programming in Java (Course Code: `E1CSA25306`)
-
----
-
-## 📜 License
-This project is open-source under the [MIT License](LICENSE). Built for academic and learning purposes.
+* **Institution:** Alliance School of Advanced Computing, Alliance University (`B.Tech CSE — E1CSA25306`)
+* **License:** Open-source under the [MIT License](LICENSE).
