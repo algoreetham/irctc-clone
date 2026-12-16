@@ -37,6 +37,21 @@ public enum BookingStatus {
     }
 
     /**
+     * Returns the UI badge CSS class corresponding to this booking lifecycle state.
+     */
+    public String getBadgeCssClass() {
+        switch (this) {
+            case CONFIRMED:
+                return "available";
+            case WAITING_LIST:
+                return "waiting";
+            case CANCELLED:
+            default:
+                return "cancelled";
+        }
+    }
+
+    /**
      * Parses a booking status from its enum name, display label, or shorthand alias (e.g., "WL").
      *
      * @param text status name or alias

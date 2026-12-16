@@ -63,6 +63,26 @@ public class Passenger {
         return age < 12;
     }
 
+    /**
+     * Returns true if the passenger falls in the standard adult bracket (ages 12 to 59 inclusive).
+     */
+    public boolean isAdult() {
+        return !isChild() && !isSeniorEligible();
+    }
+
+    /**
+     * Applies this passenger's {@link #getFareDiscountFactor()} to a gross fare, rounded to 2 decimal places.
+     *
+     * @param grossFare gross fare in INR (must be non-negative and finite)
+     * @return discounted fare rounded to 2 decimal places
+     */
+    public double calculateDiscountedFare(double grossFare) {
+        if (Double.isNaN(grossFare) || Double.isInfinite(grossFare) || grossFare < 0.0) {
+            throw new IllegalArgumentException("Gross fare must be a non-negative finite value.");
+        }
+        return Math.round(grossFare * getFareDiscountFactor() * 100.0) / 100.0;
+    }
+
     public String getCategory() {
         return "Adult";
     }

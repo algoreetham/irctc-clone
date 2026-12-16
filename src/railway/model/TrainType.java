@@ -58,6 +58,19 @@ public enum TrainType {
     }
 
     /**
+     * Returns a formatted duration estimate (e.g., {@code "3h 55m"} or {@code "45m"}) for {@code distanceKm}.
+     */
+    public String formatEstimatedDuration(int distanceKm) {
+        int mins = estimateDurationMinutes(distanceKm);
+        if (mins <= 0) {
+            return "0m";
+        }
+        int hours = mins / 60;
+        int rem = mins % 60;
+        return hours > 0 ? (hours + "h " + rem + "m") : (rem + "m");
+    }
+
+    /**
      * Parses a train type from its enum name or display label (case-insensitive, spaces or underscores accepted).
      *
      * @param text train type identifier or display label

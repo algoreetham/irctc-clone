@@ -143,6 +143,23 @@ public class Train {
     }
 
     /**
+     * Returns true if the given train number matches this train (case-insensitive).
+     */
+    public boolean matchesNumber(String trainNumber) {
+        if (trainNumber == null || trainNumber.trim().isEmpty()) {
+            return false;
+        }
+        return this.number.equalsIgnoreCase(trainNumber.trim());
+    }
+
+    /**
+     * Returns a formatted availability ratio label such as {@code "48/50"}.
+     */
+    public synchronized String getSeatRatioLabel() {
+        return this.availableSeats + "/" + this.totalSeats;
+    }
+
+    /**
      * Returns a formatted origin-to-destination route summary string.
      */
     public String getRouteSummary() {
