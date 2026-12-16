@@ -383,7 +383,7 @@ function createIrctcTrainCard(train) {
 
     const classCardsHtml = isChairCarTrain
         ? `
-            <div class="class-card selected" onclick="selectClassCard('${train.number}', 'CHAIR_CAR', this)">
+            <div class="class-card selected" role="button" tabindex="0" aria-label="Select AC Chair Car at ₹${ccFare}" onclick="selectClassCard('${train.number}', 'CHAIR_CAR', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                 <div class="class-top-meta">
                     <span class="class-code">CC (Chair Car)</span>
                     <span class="class-fare">₹${ccFare}</span>
@@ -392,7 +392,7 @@ function createIrctcTrainCard(train) {
                     ${availLabel}
                 </div>
             </div>
-            <div class="class-card" onclick="selectClassCard('${train.number}', 'EXECUTIVE_CHAIR_CAR', this)">
+            <div class="class-card" role="button" tabindex="0" aria-label="Select Executive Chair Car at ₹${ecFare}" onclick="selectClassCard('${train.number}', 'EXECUTIVE_CHAIR_CAR', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                 <div class="class-top-meta">
                     <span class="class-code">EC (Executive)</span>
                     <span class="class-fare">₹${ecFare}</span>
@@ -401,7 +401,7 @@ function createIrctcTrainCard(train) {
                     ${availLabel}
                 </div>
             </div>
-            <div class="class-card" onclick="selectClassCard('${train.number}', 'GENERAL', this)">
+            <div class="class-card" role="button" tabindex="0" aria-label="Select Second Sitting General at ₹${generalFare}" onclick="selectClassCard('${train.number}', 'GENERAL', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                 <div class="class-top-meta">
                     <span class="class-code">2S (General)</span>
                     <span class="class-fare">₹${generalFare}</span>
@@ -412,7 +412,7 @@ function createIrctcTrainCard(train) {
             </div>
         `
         : `
-            <div class="class-card selected" onclick="selectClassCard('${train.number}', 'GENERAL', this)">
+            <div class="class-card selected" role="button" tabindex="0" aria-label="Select Second Sitting General at ₹${generalFare}" onclick="selectClassCard('${train.number}', 'GENERAL', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                 <div class="class-top-meta">
                     <span class="class-code">2S (General)</span>
                     <span class="class-fare">₹${generalFare}</span>
@@ -421,7 +421,7 @@ function createIrctcTrainCard(train) {
                     ${availLabel}
                 </div>
             </div>
-            <div class="class-card" onclick="selectClassCard('${train.number}', 'SLEEPER', this)">
+            <div class="class-card" role="button" tabindex="0" aria-label="Select Sleeper at ₹${sleeperFare}" onclick="selectClassCard('${train.number}', 'SLEEPER', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                 <div class="class-top-meta">
                     <span class="class-code">SL (Sleeper)</span>
                     <span class="class-fare">₹${sleeperFare}</span>
@@ -430,7 +430,7 @@ function createIrctcTrainCard(train) {
                     ${availLabel}
                 </div>
             </div>
-            <div class="class-card" onclick="selectClassCard('${train.number}', 'AC', this)">
+            <div class="class-card" role="button" tabindex="0" aria-label="Select AC 3 Tier at ₹${acFare}" onclick="selectClassCard('${train.number}', 'AC', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                 <div class="class-top-meta">
                     <span class="class-code">3A (AC 3 Tier)</span>
                     <span class="class-fare">₹${acFare}</span>
@@ -1227,10 +1227,10 @@ async function lookupPnr(pnr) {
                 loadPnrRefundPreview(b.pnr);
             }
         } else {
-            resultBox.innerHTML = `<div class="glass-alert amber">${json.message || 'No record found for this PNR.'}</div>`;
+            resultBox.innerHTML = `<div class="glass-alert amber">${escapeHtmlText(json.message || 'No record found for this PNR.')}</div>`;
         }
     } catch (err) {
-        resultBox.innerHTML = `<div style="background:#ffebee; color:#c62828; padding:16px; border-radius:4px;">Error querying PNR: ${err.message}</div>`;
+        resultBox.innerHTML = `<div style="background:#ffebee; color:#c62828; padding:16px; border-radius:4px;">Error querying PNR: ${escapeHtmlText(err.message)}</div>`;
     }
 }
 
@@ -1244,7 +1244,8 @@ async function loadPnrRefundPreview(pnr) {
         const json = await res.json();
         if (json.success && json.data) {
             const r = json.data;
-            previewBox.innerHTML = `Estimated Refund: <strong style="color:${r.refundable ? '#0f8a3c' : '#c62828'};">₹${r.refundAmount.toFixed(2)}</strong> &bull; Deduction: <strong>₹${r.cancellationFee.toFixed(2)}</strong> <span style="color:#666;">(${r.ruleApplied})</span>`;
+            const pctText = typeof r.refundPercent === 'number' ? ` (${r.refundPercent.toFixed(0)}%)` : '';
+            previewBox.innerHTML = `Estimated Refund: <strong style="color:${r.refundable ? '#0f8a3c' : '#c62828'};">₹${r.refundAmount.toFixed(2)}${pctText}</strong> &bull; Deduction: <strong>₹${r.cancellationFee.toFixed(2)}</strong> <span style="color:#666;">(${escapeHtmlText(r.ruleApplied || '')})</span>`;
         }
     } catch (err) {
         previewBox.textContent = 'Refund preview unavailable.';

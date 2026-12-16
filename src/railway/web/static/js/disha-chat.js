@@ -45,6 +45,14 @@ function initDishaChat() {
         });
     }
 
+    dialog.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !dialog.classList.contains('hidden')) {
+            dialog.classList.add('hidden');
+            trigger.setAttribute('aria-expanded', 'false');
+            trigger.focus();
+        }
+    });
+
     if (clearBtn) {
         clearBtn.addEventListener('click', () => {
             resetDishaConversation();
@@ -104,6 +112,7 @@ async function sendToDisha(message) {
     const sendBtn = document.getElementById('disha-send');
     if (!messagesArea) return;
     dishaRequestInFlight = true;
+    messagesArea.setAttribute('aria-busy', 'true');
     if (sendBtn) sendBtn.disabled = true;
     
     // Add typing indicator
@@ -142,6 +151,7 @@ async function sendToDisha(message) {
         appendDishaMessage("Unable to connect to local DISHA service. Please ensure WebServer is running.", 'bot');
     } finally {
         dishaRequestInFlight = false;
+        messagesArea.setAttribute('aria-busy', 'false');
         if (sendBtn) sendBtn.disabled = false;
     }
 }
