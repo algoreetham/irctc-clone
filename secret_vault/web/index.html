@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nocturne Vault — Cipher, Stego &amp; Dead-Drop Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">NV</div>
+        <div>
+          <h1>Nocturne Vault</h1>
+          <p class="subtitle">Zero-Dependency Cryptography, LSB Steganography &amp; Dead-Drop Workbench</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span id="health-pill" class="pill pill-muted">Checking backend...</span>
+        <span id="code-stats-pill" class="pill pill-cyan">Loading code stats...</span>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="Workbench Modules">
+      <button class="tab-btn active" data-tab="cipher" role="tab" aria-selected="true">Cipher Lab</button>
+      <button class="tab-btn" data-tab="analyzer" role="tab" aria-selected="false">Signal Analyzer</button>
+      <button class="tab-btn" data-tab="stego" role="tab" aria-selected="false">Stego Studio</button>
+      <button class="tab-btn" data-tab="vault" role="tab" aria-selected="false">Dead-Drop Vault</button>
+      <button class="tab-btn" data-tab="codetour" role="tab" aria-selected="false">Code Tour</button>
+    </nav>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <main class="workspace">
+      <!-- TAB 1: CIPHER LAB -->
+      <section id="tab-cipher" class="tab-panel active">
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head">
+              <h2>Cipher Workbench</h2>
+              <div class="btn-row">
+                <button id="cipher-sample-btn" class="btn btn-ghost" type="button">Load Sample</button>
+                <button id="cipher-swap-btn" class="btn btn-ghost" type="button">Swap &amp; Decrypt</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Algorithm</span>
+                <select id="cipher-select">
+                  <option value="enigma">Enigma 3-Rotor Machine</option>
+                  <option value="aead">AEAD (PBKDF2 + CTR + HMAC-SHA256)</option>
+                  <option value="vigenere">Vigenere Polyalphabetic</option>
+                  <option value="playfair">Playfair 5x5 Digraph</option>
+                  <option value="rail_fence">Rail Fence Transposition</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Mode</span>
+                <select id="cipher-mode">
+                  <option value="encrypt">Encrypt</option>
+                  <option value="decrypt">Decrypt</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="cipher-params-enigma" class="param-box">
+              <div class="form-grid-3">
+                <label class="field">
+                  <span>Left Rotor</span>
+                  <select id="enigma-r1">
+                    <option value="I" selected>I</option><option value="II">II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Middle Rotor</span>
+                  <select id="enigma-r2">
+                    <option value="I">I</option><option value="II" selected>II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Right Rotor</span>
+                  <select id="enigma-r3">
+                    <option value="I">I</option><option value="II">II</option><option value="III" selected>III</option><option value="IV">IV</option><option value="V">V</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-grid-3">
+                <label class="field">
+                  <span>Start Positions</span>
+                  <input id="enigma-pos" type="text" maxlength="3" value="KDO" placeholder="KDO" />
+                </label>
+                <label class="field">
+                  <span>Reflector</span>
+                  <select id="enigma-ref">
+                    <option value="B" selected>Reflector B</option>
+                    <option value="C">Reflector C</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Plugboard Pairs</span>
+                  <input id="enigma-plug" type="text" value="AB CD EF" placeholder="AB CD EF" />
+                </label>
+              </div>
+            </div>
+
+            <div id="cipher-params-key" class="param-box hidden">
+              <label class="field">
+                <span id="cipher-key-label">Passphrase / Key</span>
+                <input id="cipher-key" type="text" value="nocturne-key-77" placeholder="Enter key or passphrase" />
+              </label>
+            </div>
+
+            <div id="cipher-params-rails" class="param-box hidden">
+              <label class="field">
+                <span>Number of Rails (2–20)</span>
+                <input id="cipher-rails" type="number" min="2" max="20" value="4" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Input Text</span>
+              <textarea id="cipher-input" rows="4" placeholder="Enter plaintext or ciphertext...">RENDEZVOUS AT MIDNIGHT SECTOR SEVEN</textarea>
+            </label>
+
+            <div class="btn-row">
+              <button id="cipher-run-btn" class="btn btn-primary" type="button">Execute Transform</button>
+              <button id="cipher-send-analyzer-btn" class="btn btn-ghost" type="button">Send Output to Analyzer</button>
+            </div>
+
+            <label class="field">
+              <span>Output</span>
+              <textarea id="cipher-output" rows="4" readonly placeholder="Transformed output appears here..."></textarea>
+            </label>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Live Signal &amp; Step Visualizer</h2>
+              <span id="cipher-meta-badge" class="pill pill-emerald">Ready</span>
+            </div>
+            <canvas id="rotor-canvas" width="560" height="250" class="viz-canvas"></canvas>
+            <div class="trace-controls">
+              <label class="field inline-field">
+                <span>Inspect Step</span>
+                <input id="trace-step-slider" type="range" min="0" max="0" value="0" />
+              </label>
+              <span id="trace-step-label" class="mono-dim">0 / 0</span>
+            </div>
+            <div id="cipher-trace-list" class="trace-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SIGNAL ANALYZER -->
+      <section id="tab-analyzer" class="tab-panel">
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head">
+              <h2>Entropy &amp; Cryptanalysis Input</h2>
+              <button id="analyzer-sample-btn" class="btn btn-ghost" type="button">Load Caesar Sample</button>
+            </div>
+            <label class="field">
+              <span>Sample Text or Ciphertext</span>
+              <textarea id="analyzer-input" rows="7" placeholder="Paste plaintext, ciphertext, or base64 tokens to inspect entropy and letter distribution...">WKH TXLFN EURZQ IRA MXPSV RYHU WKH ODCB GRJ. VHFUHW VLJQDO GHWHFWHG.</textarea>
+            </label>
+            <button id="analyzer-run-btn" class="btn btn-primary" type="button">Analyze Signal</button>
+
+            <div class="metrics-grid">
+              <div class="metric-tile">
+                <span class="metric-label">Shannon Entropy</span>
+                <strong id="metric-entropy">0.000</strong>
+                <small id="metric-entropy-norm">0% of max</small>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">Index of Coincidence</span>
+                <strong id="metric-ioc">0.00000</strong>
+                <small>English ~ 0.0667</small>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">English Chi-Squared</span>
+                <strong id="metric-chi">0.00</strong>
+                <small>Lower = closer to English</small>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">Payload Size</span>
+                <strong id="metric-bytes">0 B</strong>
+                <small id="metric-letters">0 alpha chars</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Frequency Spectrum vs. English Baseline</h2>
+              <span class="pill pill-cyan">A–Z Distribution</span>
+            </div>
+            <canvas id="freq-canvas" width="560" height="240" class="viz-canvas"></canvas>
+            <h3 class="subhead">Top Caesar Shift Candidates (Chi-Squared Rank)</h3>
+            <div id="caesar-list" class="trace-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: STEGO STUDIO -->
+      <section id="tab-stego" class="tab-panel">
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head">
+              <h2>LSB PNG Steganography Encoder</h2>
+              <span class="pill pill-emerald">Pure Python PNG + zlib</span>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span>Procedural Cover Theme</span>
+                <select id="stego-theme">
+                  <option value="aurora">Aurora Signal</option>
+                  <option value="starfield">Deep Starfield</option>
+                  <option value="blueprint">Blueprint Grid</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Optional AEAD Passphrase</span>
+                <input id="stego-passphrase" type="text" value="owl-protocol" placeholder="Leave blank for raw UTF-8 LSB" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Or Upload Custom Cover PNG (8-bit RGB/RGBA)</span>
+              <input id="stego-cover-upload" type="file" accept="image/png" />
+            </label>
+            <label class="field">
+              <span>Hidden Message</span>
+              <textarea id="stego-secret" rows="3" placeholder="Enter message to hide inside pixel LSBs...">EXTRACTION POINT: PIER 9 AT 0200 HOURS</textarea>
+            </label>
+            <div class="btn-row">
+              <button id="stego-encode-btn" class="btn btn-primary" type="button">Seal Into Pixels</button>
+              <button id="stego-extract-current-btn" class="btn btn-ghost" type="button">Test Extract</button>
+              <a id="stego-download-link" class="btn btn-ghost hidden" download="nocturne_stego.png">Download PNG</a>
+            </div>
+            <div id="stego-stats" class="mono-box">Ready to encode covert PNG.</div>
+            <div class="field">
+              <span>Upload Any Stego PNG to Decode</span>
+              <input id="stego-decode-upload" type="file" accept="image/png" />
+            </div>
+            <div id="stego-decoded-box" class="mono-box">Decoded payload will appear here.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Covert Image &amp; LSB Bit-Plane Diff Heatmap</h2>
+              <span id="stego-cap-pill" class="pill pill-cyan">0% bits used</span>
+            </div>
+            <div class="stego-previews">
+              <figure class="stego-fig">
+                <figcaption>Stego PNG Output (looks normal to human eyes)</figcaption>
+                <img id="stego-img-preview" alt="Stego output preview" />
+              </figure>
+              <figure class="stego-fig">
+                <figcaption>Amplified LSB Diff Heatmap (emerald = modified pixels)</figcaption>
+                <img id="stego-diff-preview" alt="LSB diff heatmap preview" />
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DEAD-DROP VAULT -->
+      <section id="tab-vault" class="tab-panel">
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-head">
+              <h2>Seal Burn-After-Read Capsule</h2>
+              <span class="pill pill-amber">SQLite + AEAD</span>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span>Codename</span>
+                <input id="vault-codename" type="text" value="OP-NIGHTFALL" placeholder="e.g. OP-NIGHTFALL" />
+              </label>
+              <label class="field">
+                <span>Passphrase</span>
+                <input id="vault-passphrase" type="text" value="shadow-99" placeholder="Required to unseal" />
+              </label>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span>Max Reads Before Burn</span>
+                <input id="vault-max-reads" type="number" min="1" max="25" value="2" />
+              </label>
+              <label class="field">
+                <span>TTL (Minutes)</span>
+                <input id="vault-ttl" type="number" min="1" max="10080" value="120" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Secret Payload</span>
+              <textarea id="vault-secret" rows="3">Coordinates: 37.7749 N, 122.4194 W. Burn after reading.</textarea>
+            </label>
+            <button id="vault-create-btn" class="btn btn-primary" type="button">Seal Dead-Drop</button>
+
+            <hr class="divider" />
+            <h3>Open Existing Capsule</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Capsule ID</span>
+                <input id="vault-open-id" type="text" placeholder="Click a capsule on the right" />
+              </label>
+              <label class="field">
+                <span>Passphrase</span>
+                <input id="vault-open-pass" type="text" value="shadow-99" />
+              </label>
+            </div>
+            <button id="vault-open-btn" class="btn btn-primary" type="button">Decrypt &amp; Consume Read</button>
+            <div id="vault-open-result" class="mono-box">Unsealed payload will appear here.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Active Capsules &amp; Hash-Chained Audit Log</h2>
+              <span id="vault-chain-pill" class="pill pill-emerald">Chain Verified</span>
+            </div>
+            <div id="vault-capsule-list" class="trace-list"></div>
+            <h3 class="subhead">Tamper-Evident SHA-256 Audit Ledger</h3>
+            <div id="vault-audit-list" class="trace-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: CODE TOUR -->
+      <section id="tab-codetour" class="tab-panel">
+        <div class="codetour-layout">
+          <div class="card">
+            <div class="card-head">
+              <h2>Workspace Files</h2>
+              <span id="codetour-summary" class="pill pill-cyan">0 files</span>
+            </div>
+            <div id="codetour-file-list" class="file-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2 id="codetour-active-path">Select a file to inspect how it was built</h2>
+              <span id="codetour-active-meta" class="pill pill-muted">0 lines</span>
+            </div>
+            <pre id="codetour-source" class="code-viewer">Loading source manifest...</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import secrets
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -31,10 +33,15 @@ class VaultStore:
         self._lock = threading.Lock()
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._lock, self._connect() as conn:
@@ -165,57 +172,61 @@ class VaultStore:
         """Decrypt a capsule if armed and decrement remaining reads (burning when exhausted)."""
         cid = capsule_id.strip().upper()
         now = int(time.time())
+        error_msg: str | None = None
 
         with self._lock, self._connect() as conn:
             row = conn.execute("SELECT * FROM capsules WHERE id = ?", (cid,)).fetchone()
             if not row:
-                raise ValueError(f"Capsule '{cid}' not found.")
-            if row["burned"]:
+                error_msg = f"Capsule '{cid}' not found."
+            elif row["burned"]:
                 self._append_audit(conn, "OPEN_DENIED", cid, "capsule already burned")
-                raise ValueError(f"Capsule '{cid}' has already burned.")
-            if now > row["expires_at"]:
+                error_msg = f"Capsule '{cid}' has already burned."
+            elif now > row["expires_at"]:
                 conn.execute(
                     "UPDATE capsules SET burned = 1, ciphertext = '[EXPIRED]' WHERE id = ?", (cid,)
                 )
                 self._append_audit(conn, "CAPSULE_EXPIRED", cid, "ttl elapsed and wiped")
-                raise ValueError(f"Capsule '{cid}' expired and was wiped.")
-
-            try:
-                decrypted = aead_decrypt(row["ciphertext"], passphrase)
-            except ValueError:
-                self._append_audit(conn, "AUTH_FAILED", cid, "invalid passphrase attempt")
-                raise
-
-            new_reads = row["reads_used"] + 1
-            should_burn = new_reads >= row["max_reads"]
-            if should_burn:
-                conn.execute(
-                    """
-                    UPDATE capsules
-                    SET reads_used = ?, burned = 1, ciphertext = '[BURNED]'
-                    WHERE id = ?
-                    """,
-                    (new_reads, cid),
-                )
-                self._append_audit(
-                    conn, "CAPSULE_BURNED", cid, f"read {new_reads}/{row['max_reads']} wiped"
-                )
+                error_msg = f"Capsule '{cid}' expired and was wiped."
             else:
-                conn.execute(
-                    "UPDATE capsules SET reads_used = ? WHERE id = ?", (new_reads, cid)
-                )
-                self._append_audit(
-                    conn, "CAPSULE_READ", cid, f"read {new_reads}/{row['max_reads']}"
-                )
+                try:
+                    decrypted = aead_decrypt(row["ciphertext"], passphrase)
+                except ValueError as exc:
+                    self._append_audit(conn, "AUTH_FAILED", cid, "invalid passphrase attempt")
+                    error_msg = str(exc)
+                else:
+                    new_reads = row["reads_used"] + 1
+                    should_burn = new_reads >= row["max_reads"]
+                    if should_burn:
+                        conn.execute(
+                            """
+                            UPDATE capsules
+                            SET reads_used = ?, burned = 1, ciphertext = '[BURNED]'
+                            WHERE id = ?
+                            """,
+                            (new_reads, cid),
+                        )
+                        self._append_audit(
+                            conn, "CAPSULE_BURNED", cid, f"read {new_reads}/{row['max_reads']} wiped"
+                        )
+                    else:
+                        conn.execute(
+                            "UPDATE capsules SET reads_used = ? WHERE id = ?", (new_reads, cid)
+                        )
+                        self._append_audit(
+                            conn, "CAPSULE_READ", cid, f"read {new_reads}/{row['max_reads']}"
+                        )
+                    result = {
+                        "id": cid,
+                        "codename": row["codename"],
+                        "secret_text": decrypted.output,
+                        "reads_used": new_reads,
+                        "max_reads": row["max_reads"],
+                        "burned": should_burn,
+                    }
 
-        return {
-            "id": cid,
-            "codename": row["codename"],
-            "secret_text": decrypted.output,
-            "reads_used": new_reads,
-            "max_reads": row["max_reads"],
-            "burned": should_burn,
-        }
+        if error_msg is not None:
+            raise ValueError(error_msg)
+        return result
 
     def get_audit_log(self, limit: int = 40) -> dict[str, Any]:
         """Return recent audit entries plus full hash-chain integrity verification."""
