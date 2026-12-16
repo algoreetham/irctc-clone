@@ -2,7 +2,9 @@ package railway.test;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -122,6 +124,8 @@ public class AutomatedTestRunner {
         testCase184_DishaTatkalRulesLuggageSegmentJsonAndNetworkStats();
         testCase185_ModelHelpersCoachScheduleInterchangeQuotaSeat();
         testCase186_FarePolicyServiceLookupsAndDishaCorridorLatest();
+        testCase187_ModelHelpersAndFarePaymentMetrics();
+        testCase188_FareMatrixDishaIntentsAndJson();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2135,6 +2139,145 @@ public class AutomatedTestRunner {
                     "Verified FareBreakdown helpers, CancellationPolicy tiers, quota/corridor lookups, and DISHA intents");
         } catch (Exception e) {
             assertTrue("Test 186: Fare/Policy/Corridor/Latest", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase187_ModelHelpersAndFarePaymentMetrics() {
+        try {
+            TrainService ts = new TrainService();
+            Train demo = ts.getTrainByNumber("DEMO101");
+            boolean trainOk = demo != null
+                    && demo.matchesNumber(" demo101 ")
+                    && !demo.matchesNumber(" ")
+                    && "50/50".equals(demo.getSeatRatioLabel())
+                    && !ts.getTrainsByEndpoint("bengaluru").isEmpty()
+                    && ts.getTrainsByEndpoint("  ").isEmpty();
+
+            Passenger child = new Passenger("Aarav", 10);
+            Passenger adult = new Passenger("Meera", 30);
+            SeniorPassenger senior = new SeniorPassenger("Raghav", 65);
+            boolean negThrew = false;
+            try {
+                senior.calculateDiscountedFare(-50.0);
+            } catch (IllegalArgumentException ex) {
+                negThrew = true;
+            }
+            boolean paxOk = !child.isAdult()
+                    && adult.isAdult()
+                    && !senior.isAdult()
+                    && Math.abs(adult.calculateDiscountedFare(500.0) - 500.0) < 0.01
+                    && Math.abs(senior.calculateDiscountedFare(1000.0) - 600.0) < 0.01
+                    && negThrew;
+
+            boolean enumOk = "available".equals(BookingStatus.CONFIRMED.getBadgeCssClass())
+                    && "waiting".equals(BookingStatus.WAITING_LIST.getBadgeCssClass())
+                    && "cancelled".equals(BookingStatus.CANCELLED.getBadgeCssClass())
+                    && TrainType.VANDE_BHARAT.formatEstimatedDuration(364).contains("h")
+                    && "0m".equals(TrainType.MAIL_EXPRESS.formatEstimatedDuration(0));
+
+            DemoPaymentService pay = new DemoPaymentService();
+            boolean p1 = pay.pay(200.0);
+            boolean p2 = pay.pay(-5.0);
+            boolean payOk = p1 && !p2
+                    && pay.getTotalAttemptCount() == 2
+                    && Math.abs(pay.getSuccessRatePercent() - 50.0) < 0.01;
+            pay.resetMetrics();
+            payOk = payOk && Math.abs(pay.getSuccessRatePercent() - 100.0) < 0.01;
+
+            MultiModalService.BusOption bus = new MultiModalService.BusOption(
+                    "B1", "KSRTC", "Volvo", "Bengaluru", "Mysuru", "07:00", "10:15", 195, 145, 450.0, 12, "AC", "Majestic", "Suburban");
+            MultiModalService.MetroRouteResult metro = new MultiModalService.MetroRouteResult(
+                    "Bengaluru", "Majestic", "Indiranagar", 8, 0, 22, 9.5, 30.0, Collections.emptyList(), Collections.emptyList());
+            VacationPlannerService.HotelOption hotel = new VacationPlannerService.HotelOption(
+                    1, "Heritage Inn", "Mysuru", "Palace Rd", "Palace", 1.2, 4, 4.5, 120, "Deluxe", 2200.0, 264.0, "WiFi", 5);
+            VacationPlannerService.TouristPlace pA = new VacationPlannerService.TouristPlace(
+                    1, "Zoo", "Mysuru", "KA", "Wildlife", "Popular", 4.4, 0.8, 100, 2.0, "Tue", "Morning");
+            VacationPlannerService.TouristPlace pB = new VacationPlannerService.TouristPlace(
+                    2, "Mysuru Palace", "Mysuru", "KA", "Heritage", "Royal", 4.8, 1.5, 100, 2.5, "None", "Morning");
+            VacationPlannerService.VacationPlan plan = new VacationPlannerService.VacationPlan(
+                    "Bengaluru", "Mysuru", "KA", 12.3, 76.6, 2, 2, "COMFORT", "", "Arrives 09:00",
+                    Collections.singletonList(hotel), Arrays.asList(pA, pB),
+                    Collections.emptyList(), Collections.emptyList(), Collections.emptyMap(), Collections.emptyMap());
+            boolean mmOk = "3h 15m".equals(bus.getFormattedDuration())
+                    && metro.isDirectLine()
+                    && "22m".equals(metro.getFormattedDuration())
+                    && hotel.hasAvailableRooms()
+                    && plan.getTopRatedPlace() != null
+                    && "Mysuru Palace".equals(plan.getTopRatedPlace().name);
+
+            assertTrue("Test 187: Model/Payment/MM Helpers",
+                    trainOk && paxOk && enumOk && payOk && mmOk,
+                    "Verified Train/Passenger/Status/TrainType helpers, Payment rate, and MultiModal/Vacation helpers");
+        } catch (Exception e) {
+            assertTrue("Test 187: Model/Payment/MM Helpers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase188_FareMatrixDishaIntentsAndJson() {
+        String testDb = "data/test_tc188.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            FareCalculatorService calc = new FareCalculatorService();
+            Train demo = ts.getTrainByNumber("DEMO101");
+            Train vb = ts.getTrainByNumber("VB20607");
+            Passenger guest = new Passenger("Kiran", 29);
+
+            FareCalculatorService.FareBreakdown ac2 = calc.calculateFare(demo, guest, TicketClass.AC, Quota.GENERAL, 2);
+            FareCalculatorService.FareBreakdown single = calc.calculateSingleSeatFare(demo, guest, TicketClass.AC, Quota.GENERAL);
+            FareCalculatorService.FareBreakdown sl1 = calc.calculateSingleSeatFare(demo, guest, TicketClass.SLEEPER, Quota.GENERAL);
+            boolean seatThrew = false;
+            try {
+                ac2.getPerSeatTotal(0);
+            } catch (IllegalArgumentException ex) {
+                seatThrew = true;
+            }
+            boolean fareOk = Math.abs(ac2.getPerSeatTotal(2) - single.getTotalFare()) < 0.01
+                    && Math.abs(single.getEffectiveTaxRatePercent() - 5.0) < 0.1
+                    && Math.abs(sl1.getEffectiveTaxRatePercent()) < 0.01
+                    && seatThrew;
+
+            Map<TicketClass, FareCalculatorService.FareBreakdown> demoMatrix = calc.calculateClassMatrix(demo, guest, Quota.GENERAL, 1);
+            Map<TicketClass, FareCalculatorService.FareBreakdown> vbMatrix = calc.calculateClassMatrix(vb, guest, Quota.GENERAL, 1);
+            Map<TicketClass, FareCalculatorService.FareBreakdown> seniorMatrix = bs.estimateFareMatrix("DEMO101", 65, Quota.GENERAL, 2, null);
+
+            boolean invalidTrainThrew = false;
+            try {
+                bs.estimateFareMatrix(" ", 30, Quota.GENERAL, 1, null);
+            } catch (InvalidInputException ex) {
+                invalidTrainThrew = true;
+            }
+
+            String matrixJson = JsonUtil.toFareMatrixJson(demo, demoMatrix);
+            boolean matrixOk = demoMatrix.size() == 6
+                    && vbMatrix.size() == 3
+                    && seniorMatrix.get(TicketClass.AC).hasConcessionDiscount()
+                    && invalidTrainThrew
+                    && matrixJson.contains("\"trainNumber\":\"DEMO101\"")
+                    && matrixJson.contains("\"shortCode\":\"3A\"")
+                    && "null".equals(JsonUtil.toFareMatrixJson(null, demoMatrix));
+
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            DishaChatbotService.ChatResponse cmpResp = disha.processMessage("compare classes on DEMO101");
+            DishaChatbotService.ChatResponse durResp = disha.processMessage("how long does VB20607 take");
+            boolean dishaOk = "FARE_MATRIX".equals(cmpResp.intent)
+                    && cmpResp.reply.contains("3A")
+                    && "TRAIN_DURATION".equals(durResp.intent)
+                    && "SHOW_SCHEDULE".equals(durResp.actionType)
+                    && durResp.reply.contains("VB20607");
+
+            assertTrue("Test 188: FareMatrix, DISHA & JsonUtil",
+                    fareOk && matrixOk && dishaOk,
+                    "Verified FareBreakdown per-seat/tax rate, class matrix API helper, JsonUtil, and DISHA matrix/duration intents");
+        } catch (Exception e) {
+            assertTrue("Test 188: FareMatrix, DISHA & JsonUtil", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
