@@ -351,6 +351,20 @@ public class TrainService {
                 .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
+    /**
+     * Returns all trains whose origin or destination matches {@code stationQuery} (case-insensitive),
+     * sorted by train number.
+     */
+    public List<Train> getTrainsByEndpoint(String stationQuery) {
+        if (stationQuery == null || stationQuery.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return trainList.stream()
+                .filter(t -> t.matchesEndpoint(stationQuery))
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
     private void validateRoute(String source, String destination) throws InvalidInputException {
         if (source == null || source.trim().isEmpty()) {
             throw new InvalidInputException("Source station cannot be empty or blank.");

@@ -122,6 +122,13 @@ public class MultiModalService {
         public boolean isAvailable() {
             return availableSeats > 0;
         }
+
+        /**
+         * Formats bus duration as a readable string (e.g., {@code "6h 30m"}).
+         */
+        public String getFormattedDuration() {
+            return formatDurationMinutes(durationMinutes);
+        }
     }
 
     public static class MetroLeg {
@@ -165,6 +172,20 @@ public class MultiModalService {
             this.fare = fare;
             this.stationPath = stationPath;
             this.legs = legs;
+        }
+
+        /**
+         * Returns true if this metro route requires zero line interchanges.
+         */
+        public boolean isDirectLine() {
+            return interchanges == 0;
+        }
+
+        /**
+         * Formats estimated metro travel time as a readable string.
+         */
+        public String getFormattedDuration() {
+            return formatDurationMinutes(estimatedMinutes);
         }
     }
 

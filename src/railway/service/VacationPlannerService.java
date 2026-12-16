@@ -63,6 +63,13 @@ public class VacationPlannerService {
         public double getTotalNightlyRate() {
             return Math.round((pricePerNight + tax) * 100.0) / 100.0;
         }
+
+        /**
+         * Returns true when this property has at least one room available.
+         */
+        public boolean hasAvailableRooms() {
+            return availableRooms > 0;
+        }
     }
 
     public static class TouristPlace {
@@ -177,6 +184,22 @@ public class VacationPlannerService {
             }
             Object val = budgetBreakdown.get(key);
             return (val instanceof Number) ? ((Number) val).doubleValue() : 0.0;
+        }
+
+        /**
+         * Returns the highest-rated tourist attraction in this plan, or {@code null} if none exist.
+         */
+        public TouristPlace getTopRatedPlace() {
+            if (places == null || places.isEmpty()) {
+                return null;
+            }
+            TouristPlace best = null;
+            for (TouristPlace p : places) {
+                if (p != null && (best == null || p.rating > best.rating)) {
+                    best = p;
+                }
+            }
+            return best;
         }
     }
 
