@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.CoachLayout;
 import railway.model.InterchangeRoute;
 import railway.model.Passenger;
 import railway.model.Quota;
@@ -857,7 +859,46 @@ public class DishaChatbotService {
                 Arrays.asList("Divyangjan concession", "Senior Citizen Concession", "Bengaluru to Chennai trains"));
         }
 
-        if (msg.contains("berth") || msg.contains("coach layout") || msg.contains("window seat")) {
+        if (msg.contains("berth") || msg.contains("coach layout") || msg.contains("seat map")
+                || msg.contains("coach composition") || msg.contains("window seat")) {
+            TicketClass requestedClass = extractMentionedTicketClass(msg);
+            Train coachTrain = findMentionedTrain(msg);
+            if ((msg.contains("coach layout") || msg.contains("seat map") || msg.contains("coach composition"))
+                    && (requestedClass != null || coachTrain != null)) {
+                TicketClass effectiveClass = requestedClass != null
+                        ? requestedClass
+                        : (coachTrain.getTrainType().isChairCarService() ? TicketClass.CHAIR_CAR : TicketClass.AC);
+                double occ = coachTrain != null ? coachTrain.getOccupancyPercent() / 100.0 : 0.0;
+                CoachLayout layout = CoachLayout.buildForClass(null, effectiveClass, occ);
+                String berthSummary = effectiveClass.isChairCarClass()
+                        ? String.format("Window (`WS`): **%d** | Aisle (`AS`): **%d**",
+                                layout.getAvailableCountByBerthType(BerthType.WINDOW),
+                                layout.getAvailableCountByBerthType(BerthType.AISLE))
+                        : String.format("Lower (`LB`): **%d** | Side Lower (`SL`): **%d** | Upper (`UB`): **%d**",
+                                layout.getAvailableCountByBerthType(BerthType.LOWER),
+                                layout.getAvailableCountByBerthType(BerthType.SIDE_LOWER),
+                                layout.getAvailableCountByBerthType(BerthType.UPPER));
+                String trainNote = coachTrain != null
+                        ? String.format(" on **%s | %s** (%d%% occupied)",
+                                coachTrain.getNumber(), coachTrain.getName(), coachTrain.getOccupancyPercent())
+                        : "";
+                String reply = String.format(
+                        "🚃 **LHB Coach Layout: `%s` (%s)**%s\n\n" +
+                        "- **Rake Spec:** %s\n" +
+                        "- **Configuration:** %s\n" +
+                        "- **Open Seats / Berths:** **%d / %d** (%d%% coach occupancy)\n" +
+                        "- **Available Breakdown:** %s",
+                        layout.getCoachId(), effectiveClass.getDisplayName(), trainNote,
+                        layout.getRakeType(), layout.getLayoutDescription(),
+                        layout.getAvailableSeats(), layout.getTotalSeats(), layout.getOccupancyPercent(),
+                        berthSummary
+                );
+                String actionType = coachTrain != null ? "SELECT_TRAIN" : null;
+                String payload = coachTrain != null ? ("{\"trainNumber\":\"" + coachTrain.getNumber() + "\"}") : null;
+                return new ChatResponse(reply, "COACH_LAYOUT_DETAILS", actionType, payload,
+                        Arrays.asList("Compare classes on " + (coachTrain != null ? coachTrain.getNumber() : "DEMO101"),
+                                "Explain berth layout codes", "What quotas are supported"));
+            }
             return new ChatResponse(
                 "💺 **Coach & Berth Allocation Codes (`BerthType`):**\n\n" +
                 "- **`LB` (Lower Berth)** & **`SL` (Side Lower)** — Prioritized automatically for Senior Citizens (60+) & Divyangjan passengers.\n" +
@@ -867,7 +908,7 @@ public class DishaChatbotService {
                 "BERTH_LAYOUT_INFO",
                 null,
                 null,
-                Arrays.asList("Show all trains", "Senior Citizen Concession", "Divyangjan concession")
+                Arrays.asList("Coach layout for 3A", "Coach layout for 1A", "Divyangjan concession")
             );
         }
 
@@ -1029,6 +1070,21 @@ public class DishaChatbotService {
                 return t;
             }
         }
+        return null;
+    }
+
+    private TicketClass extractMentionedTicketClass(String msg) {
+        for (TicketClass tc : TicketClass.values()) {
+            if (msg.matches(".*\\b" + tc.getShortCode().toLowerCase() + "\\b.*")) {
+                return tc;
+            }
+        }
+        if (msg.contains("first ac")) return TicketClass.FIRST_AC;
+        if (msg.contains("second ac")) return TicketClass.SECOND_AC;
+        if (msg.contains("third economy")) return TicketClass.THIRD_ECONOMY;
+        if (msg.contains("executive chair")) return TicketClass.EXECUTIVE_CHAIR_CAR;
+        if (msg.contains("chair car")) return TicketClass.CHAIR_CAR;
+        if (msg.contains("sleeper")) return TicketClass.SLEEPER;
         return null;
     }
 
