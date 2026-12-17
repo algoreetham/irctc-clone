@@ -358,6 +358,39 @@ public class AiSwarmManager {
     }
 
     /**
+     * Counts retained events issued under the Tatkal quota.
+     */
+    public int getTatkalEventCount() {
+        int count = 0;
+        for (AiEvent e : eventLog) {
+            if (e.isTatkal()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Returns up to {@code limit} most recent AI events targeting the specified train number.
+     */
+    public List<AiEvent> getRecentEventsByTrain(String trainNumber, int limit) {
+        if (trainNumber == null || trainNumber.trim().isEmpty() || limit <= 0) {
+            return Collections.emptyList();
+        }
+        String target = trainNumber.trim();
+        List<AiEvent> matches = new ArrayList<>();
+        for (AiEvent e : eventLog) {
+            if (target.equalsIgnoreCase(e.getTrainNumber())) {
+                matches.add(e);
+                if (matches.size() >= limit) {
+                    break;
+                }
+            }
+        }
+        return Collections.unmodifiableList(matches);
+    }
+
+    /**
      * Clears retained swarm event history and bot PNR pool.
      */
     public void clearHistory() {

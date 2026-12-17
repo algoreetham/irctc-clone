@@ -82,6 +82,22 @@ public class AiEvent {
         return "CANCELLED".equals(eventType);
     }
 
+    /**
+     * Returns true if a non-empty PNR reference is attached to this event.
+     */
+    public boolean hasPnr() {
+        return pnr != null && !pnr.trim().isEmpty();
+    }
+
+    /**
+     * Returns a concise single-line summary of this AI swarm event for logs and diagnostics.
+     */
+    public String getCompactSummary() {
+        String pnrPart = hasPnr() ? (" [" + pnr + "]") : "";
+        return String.format("[%s] %s • %s (%s, %d seat%s)%s",
+                timestamp, eventType, trainNumber, quota, seatCount, seatCount == 1 ? "" : "s", pnrPart);
+    }
+
     public String toJson() {
         return String.format(Locale.ROOT,
             "{\"id\":%d,\"timestamp\":\"%s\",\"eventType\":\"%s\",\"botName\":\"%s\",\"botAge\":%d,\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"ticketClass\":\"%s\",\"quota\":\"%s\",\"isTatkal\":%b,\"seatCount\":%d,\"pnr\":\"%s\",\"detail\":\"%s\"}",
