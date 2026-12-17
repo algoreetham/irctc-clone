@@ -159,6 +159,13 @@ public class FileBookingRepository implements BookingRepository {
         return bookingMap.get(pnr.trim().toUpperCase());
     }
 
+    /**
+     * Returns true if a booking record with the given PNR exists in this repository.
+     */
+    public synchronized boolean existsByPnr(String pnr) {
+        return findByPnr(pnr) != null;
+    }
+
     @Override
     public synchronized List<Booking> findAll() {
         return Collections.unmodifiableList(new ArrayList<>(bookingMap.values()));

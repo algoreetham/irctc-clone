@@ -94,6 +94,13 @@ public class WaitingListWorker extends Thread {
         return promotedCount.get();
     }
 
+    /**
+     * Returns a concise human-readable worker status summary for diagnostics and telemetry.
+     */
+    public String getWorkerSummary() {
+        return String.format("%s [running=%b, promoted=%d]", getName(), running, promotedCount.get());
+    }
+
     public void shutdown() {
         this.running = false;
         synchronized (monitorLock) {

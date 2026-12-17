@@ -317,6 +317,21 @@ public class TrainService {
     }
 
     /**
+     * Returns total scheduled route distance in kilometers for a train, or -1 if no schedule is available.
+     */
+    public int getTrainScheduleDistance(String trainNumber) {
+        TrainSchedule schedule = getTrainSchedule(trainNumber);
+        return schedule != null ? schedule.getTotalDistanceKm() : -1;
+    }
+
+    /**
+     * Returns true if a registered timetable exists for the given train number.
+     */
+    public boolean hasSchedule(String trainNumber) {
+        return getTrainSchedule(trainNumber) != null;
+    }
+
+    /**
      * Returns all registered trains that currently have at least one seat available, sorted by train number.
      */
     public List<Train> getTrainsWithAvailableSeats() {
