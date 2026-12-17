@@ -113,6 +113,17 @@ public class FareCalculatorService {
             return Math.round((gstAmount / netPreTax) * 10000.0) / 100.0;
         }
 
+        /**
+         * Returns the concession discount percentage relative to gross base fare (e.g. 40.0 or 50.0).
+         */
+        public double getConcessionDiscountPercent() {
+            double gross = getNetFareBeforeTaxAndCatering() + concessionDiscount - quotaSurcharge;
+            if (concessionDiscount <= 0.0 || gross <= 0.0) {
+                return 0.0;
+            }
+            return Math.round((concessionDiscount / gross) * 10000.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format(

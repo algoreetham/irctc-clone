@@ -489,6 +489,25 @@ public class BookingService {
     }
 
     /**
+     * Returns total net fare collected for a specific train number (gross fares minus refunds).
+     */
+    public double getRevenueByTrain(String trainNumber) {
+        double net = getBookingsByTrain(trainNumber).stream()
+                .mapToDouble(b -> Math.max(0.0, b.getFare() - b.getRefundAmount()))
+                .sum();
+        return Math.round(net * 100.0) / 100.0;
+    }
+
+    /**
+     * Searches booking history by PNR, passenger name, train number/name, or route.
+     */
+    public List<Booking> searchBookings(String query) {
+        return bookingRepository.findAll().stream()
+                .filter(b -> b.matchesSearchQuery(query))
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Estimates a transparent fare breakdown for a prospective reservation.
      */
     public FareCalculatorService.FareBreakdown estimateFare(String trainNumber, int passengerAge,
