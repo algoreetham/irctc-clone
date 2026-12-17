@@ -51,6 +51,14 @@ public enum TicketClass {
     }
 
     /**
+     * Returns true if this travel class provides overnight sleeping berths ({@code SL}, {@code 3E}, {@code 3A}, {@code 2A}, or {@code 1A}).
+     */
+    public boolean isSleeperBerthClass() {
+        return this == SLEEPER || this == THIRD_ECONOMY || this == AC
+                || this == SECOND_AC || this == FIRST_AC;
+    }
+
+    /**
      * Returns the standard Indian Railways LHB/ICF coach prefix letter for this travel class.
      */
     public String getCoachPrefix() {

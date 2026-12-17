@@ -52,6 +52,13 @@ public enum BerthType {
     }
 
     /**
+     * Returns true if this position is an upper-level sleeping berth ({@code UB} or {@code SU}).
+     */
+    public boolean isUpperLevel() {
+        return this == UPPER || this == SIDE_UPPER;
+    }
+
+    /**
      * Parses a berth type from either its enum constant name or IRCTC short code (e.g. "LB", "SL", "WS").
      *
      * @param text berth code or enum name

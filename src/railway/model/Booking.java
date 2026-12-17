@@ -192,6 +192,27 @@ public class Booking {
     }
 
     /**
+     * Returns true if more than one seat/berth was reserved in this booking.
+     */
+    public boolean isMultiSeat() {
+        return seatCount > 1;
+    }
+
+    /**
+     * Returns a compact comma-separated list of allocated coach-seat codes (e.g., {@code "B1-3, B1-4"}),
+     * or the current status label when waitlisted or unallocated.
+     */
+    public synchronized String getCompactSeatCodes() {
+        if (isWaitingList()) {
+            return getStatusLabel();
+        }
+        if (allocatedSeats == null || allocatedSeats.isEmpty()) {
+            return isConfirmed() ? "CONFIRMED" : "CANCELLED";
+        }
+        return allocatedSeats.stream().map(AllocatedSeat::toCompactCode).collect(Collectors.joining(", "));
+    }
+
+    /**
      * Returns the number of individual seat/berth allocations currently attached to this booking.
      */
     public synchronized int getAllocatedSeatCount() {
