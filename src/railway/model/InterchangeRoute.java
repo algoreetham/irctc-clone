@@ -152,6 +152,22 @@ public class InterchangeRoute {
         return deboardStationCode != null ? deboardStationCode : "";
     }
 
+    /**
+     * Returns true if this interchange occurs at the same station (or city hub) within a 60-minute layover.
+     */
+    public boolean isFastTransfer() {
+        return !requiresStationChange() && layoverMinutes >= 0 && layoverMinutes <= 60;
+    }
+
+    /**
+     * Returns a concise label of the available travel classes across both connecting legs.
+     */
+    public String getCombinedClassesSummary() {
+        String c1 = leg1Classes != null && !leg1Classes.trim().isEmpty() ? leg1Classes.trim() : "N/A";
+        String c2 = leg2Classes != null && !leg2Classes.trim().isEmpty() ? leg2Classes.trim() : "N/A";
+        return "Leg 1: " + c1 + " | Leg 2: " + c2;
+    }
+
     private static String formatMinutes(int totalMinutes) {
         int safe = Math.max(0, totalMinutes);
         int hours = safe / 60;

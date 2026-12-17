@@ -87,6 +87,43 @@ public class StationInfo {
     }
 
     /**
+     * Returns true if this station has a non-empty Indian Railways zone code (e.g., {@code "SWR"}, {@code "SR"}).
+     */
+    public boolean hasZone() {
+        return !zone.isEmpty();
+    }
+
+    /**
+     * Returns true if this station belongs to the given state (case-insensitive substring or exact match).
+     */
+    public boolean isInState(String stateQuery) {
+        if (stateQuery == null || stateQuery.trim().isEmpty() || state.isEmpty()) {
+            return false;
+        }
+        String needle = stateQuery.trim().toLowerCase();
+        return state.toLowerCase().contains(needle);
+    }
+
+    /**
+     * Returns a human-readable location summary combining label, city/state, and railway zone.
+     */
+    public String getFullLocationSummary() {
+        StringBuilder sb = new StringBuilder(getDisplayLabel());
+        if (!city.isEmpty() || !state.isEmpty()) {
+            sb.append(" • ");
+            if (!city.isEmpty() && !state.isEmpty()) {
+                sb.append(city).append(", ").append(state);
+            } else {
+                sb.append(!city.isEmpty() ? city : state);
+            }
+        }
+        if (hasZone()) {
+            sb.append(" [").append(zone).append("]");
+        }
+        return sb.toString();
+    }
+
+    /**
      * Returns true if the given query matches the station code, name, or city (case-insensitive).
      */
     public boolean matchesQuery(String query) {

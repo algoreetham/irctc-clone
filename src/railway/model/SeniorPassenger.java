@@ -27,6 +27,24 @@ public class SeniorPassenger extends Passenger {
         return (100.0 - SENIOR_DISCOUNT_PERCENT) / 100.0; // 0.60
     }
 
+    /**
+     * Calculates the rupee concession savings on a positive base fare, rounded to two decimal places.
+     */
+    public double calculateConcessionSavings(double baseFare) {
+        if (Double.isNaN(baseFare) || baseFare < 0) {
+            throw new IllegalArgumentException("Base fare cannot be negative.");
+        }
+        double discounted = calculateDiscountedFare(baseFare);
+        return Math.round(Math.max(0.0, baseFare - discounted) * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns a concise label describing the statutory senior citizen concession percentage.
+     */
+    public String getConcessionRateLabel() {
+        return String.format("%.0f%% Senior Concession", SENIOR_DISCOUNT_PERCENT);
+    }
+
     @Override
     public String getCategory() {
         return "Senior Citizen (40% concession)";
