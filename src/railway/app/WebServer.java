@@ -22,6 +22,7 @@ import railway.exception.BookingNotFoundException;
 import railway.exception.RailwayException;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.CoachLayout;
 import railway.model.Quota;
 import railway.model.StationStop;
 import railway.model.TicketClass;
@@ -402,6 +403,30 @@ public class WebServer {
                 } catch (RailwayException ex) {
                     sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, ex.getMessage(), null));
                 }
+            } else if (path.endsWith("/coach-preview")) {
+                // /api/trains/{number}/coach-preview?ticketClass=3A&coachId=B1
+                String trainNum = extractTrainNumberFromSubPath(path);
+                if (trainNum == null) {
+                    sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid coach-preview URL", null));
+                    return;
+                }
+                Train train = trainService.getTrainByNumber(trainNum);
+                if (train == null) {
+                    sendJsonResponse(exchange, 404, JsonUtil.toApiResponseJson(false, "Train not found: " + trainNum, null));
+                    return;
+                }
+                TicketClass tc = train.getTrainType().isChairCarService() ? TicketClass.CHAIR_CAR : TicketClass.AC;
+                String classParam = query.get("ticketClass");
+                if (classParam != null && !classParam.trim().isEmpty()) {
+                    TicketClass parsed = TicketClass.fromString(classParam);
+                    if (parsed == null) {
+                        sendJsonResponse(exchange, 400, JsonUtil.toApiResponseJson(false, "Invalid ticketClass: " + classParam, null));
+                        return;
+                    }
+                    tc = parsed;
+                }
+                CoachLayout layout = CoachLayout.buildForClass(query.get("coachId"), tc, train.getOccupancyPercent() / 100.0);
+                sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Coach preview", JsonUtil.toCoachSummaryJson(layout)));
             } else if (path.endsWith("/waiting-list")) {
                 // /api/trains/{number}/waiting-list
                 String trainNum = extractTrainNumberFromSubPath(path);

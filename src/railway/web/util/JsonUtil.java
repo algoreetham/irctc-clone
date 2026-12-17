@@ -3,8 +3,10 @@ package railway.web.util;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.CoachLayout;
 import railway.model.DivyangPassenger;
 import railway.model.SeniorPassenger;
 import railway.model.StationStop;
@@ -294,6 +296,40 @@ public class JsonUtil {
                 escape(train.getNumber()),
                 escape(train.getName()),
                 classesJson.toString());
+    }
+
+    /**
+     * Serializes a lightweight {@link CoachLayout} summary including berth-type availability counts.
+     */
+    public static String toCoachSummaryJson(CoachLayout layout) {
+        if (layout == null) return "null";
+        TicketClass tc = layout.getTicketClass();
+        String berthJson = String.format(Locale.ROOT,
+                "{\"LB\":%d,\"MB\":%d,\"UB\":%d,\"SL\":%d,\"SU\":%d,\"WS\":%d,\"MS\":%d,\"AS\":%d}",
+                layout.getAvailableCountByBerthType(BerthType.LOWER),
+                layout.getAvailableCountByBerthType(BerthType.MIDDLE),
+                layout.getAvailableCountByBerthType(BerthType.UPPER),
+                layout.getAvailableCountByBerthType(BerthType.SIDE_LOWER),
+                layout.getAvailableCountByBerthType(BerthType.SIDE_UPPER),
+                layout.getAvailableCountByBerthType(BerthType.WINDOW),
+                layout.getAvailableCountByBerthType(BerthType.MIDDLE_SEAT),
+                layout.getAvailableCountByBerthType(BerthType.AISLE));
+        return String.format(Locale.ROOT,
+                "{\"coachId\":\"%s\",\"ticketClass\":\"%s\",\"shortCode\":\"%s\",\"displayName\":\"%s\"," +
+                "\"rakeType\":\"%s\",\"totalSeats\":%d,\"availableSeats\":%d,\"bookedSeats\":%d," +
+                "\"occupancyPercent\":%d,\"full\":%b,\"layoutDescription\":\"%s\",\"availableByBerth\":%s}",
+                escape(layout.getCoachId()),
+                escape(tc.name()),
+                escape(tc.getShortCode()),
+                escape(tc.getDisplayName()),
+                escape(layout.getRakeType()),
+                layout.getTotalSeats(),
+                layout.getAvailableSeats(),
+                layout.getBookedSeats(),
+                layout.getOccupancyPercent(),
+                layout.isFull(),
+                escape(layout.getLayoutDescription()),
+                berthJson);
     }
 
     public static String toJson(CancellationPolicy.RefundResult rr) {
