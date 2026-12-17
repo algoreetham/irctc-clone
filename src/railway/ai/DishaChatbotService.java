@@ -755,6 +755,47 @@ public class DishaChatbotService {
             }
         }
 
+        // 4D. INTERACTIVE LHB COACH LAYOUT & BERTH MAP QUERY
+        if (msg.contains("coach layout") || msg.contains("seat map") || msg.contains("coach composition")) {
+            TicketClass requestedClass = extractMentionedTicketClass(msg);
+            Train coachTrain = findMentionedTrain(msg);
+            if (requestedClass != null || coachTrain != null) {
+                TicketClass effectiveClass = requestedClass != null
+                        ? requestedClass
+                        : (coachTrain.getTrainType().isChairCarService() ? TicketClass.CHAIR_CAR : TicketClass.AC);
+                double occ = coachTrain != null ? coachTrain.getOccupancyPercent() / 100.0 : 0.0;
+                CoachLayout layout = CoachLayout.buildForClass(null, effectiveClass, occ);
+                String berthSummary = effectiveClass.isChairCarClass()
+                        ? String.format("Window (`WS`): **%d** | Aisle (`AS`): **%d**",
+                                layout.getAvailableCountByBerthType(BerthType.WINDOW),
+                                layout.getAvailableCountByBerthType(BerthType.AISLE))
+                        : String.format("Lower (`LB`): **%d** | Side Lower (`SL`): **%d** | Upper (`UB`): **%d**",
+                                layout.getAvailableCountByBerthType(BerthType.LOWER),
+                                layout.getAvailableCountByBerthType(BerthType.SIDE_LOWER),
+                                layout.getAvailableCountByBerthType(BerthType.UPPER));
+                String trainNote = coachTrain != null
+                        ? String.format(" on **%s | %s** (%d%% occupied)",
+                                coachTrain.getNumber(), coachTrain.getName(), coachTrain.getOccupancyPercent())
+                        : "";
+                String reply = String.format(
+                        "🚃 **LHB Coach Layout: `%s` (%s)**%s\n\n" +
+                        "- **Rake Spec:** %s\n" +
+                        "- **Configuration:** %s\n" +
+                        "- **Open Seats / Berths:** **%d / %d** (%d%% coach occupancy)\n" +
+                        "- **Available Breakdown:** %s",
+                        layout.getCoachId(), effectiveClass.getDisplayName(), trainNote,
+                        layout.getRakeType(), layout.getLayoutDescription(),
+                        layout.getAvailableSeats(), layout.getTotalSeats(), layout.getOccupancyPercent(),
+                        berthSummary
+                );
+                String actionType = coachTrain != null ? "SELECT_TRAIN" : null;
+                String payload = coachTrain != null ? ("{\"trainNumber\":\"" + coachTrain.getNumber() + "\"}") : null;
+                return new ChatResponse(reply, "COACH_LAYOUT_DETAILS", actionType, payload,
+                        Arrays.asList("Compare classes on " + (coachTrain != null ? coachTrain.getNumber() : "DEMO101"),
+                                "Explain berth layout codes", "What quotas are supported"));
+            }
+        }
+
         // 5. SEAT AVAILABILITY CHECK
         Train mentioned = findMentionedTrain(msg);
         if (mentioned != null) {
@@ -859,46 +900,7 @@ public class DishaChatbotService {
                 Arrays.asList("Divyangjan concession", "Senior Citizen Concession", "Bengaluru to Chennai trains"));
         }
 
-        if (msg.contains("berth") || msg.contains("coach layout") || msg.contains("seat map")
-                || msg.contains("coach composition") || msg.contains("window seat")) {
-            TicketClass requestedClass = extractMentionedTicketClass(msg);
-            Train coachTrain = findMentionedTrain(msg);
-            if ((msg.contains("coach layout") || msg.contains("seat map") || msg.contains("coach composition"))
-                    && (requestedClass != null || coachTrain != null)) {
-                TicketClass effectiveClass = requestedClass != null
-                        ? requestedClass
-                        : (coachTrain.getTrainType().isChairCarService() ? TicketClass.CHAIR_CAR : TicketClass.AC);
-                double occ = coachTrain != null ? coachTrain.getOccupancyPercent() / 100.0 : 0.0;
-                CoachLayout layout = CoachLayout.buildForClass(null, effectiveClass, occ);
-                String berthSummary = effectiveClass.isChairCarClass()
-                        ? String.format("Window (`WS`): **%d** | Aisle (`AS`): **%d**",
-                                layout.getAvailableCountByBerthType(BerthType.WINDOW),
-                                layout.getAvailableCountByBerthType(BerthType.AISLE))
-                        : String.format("Lower (`LB`): **%d** | Side Lower (`SL`): **%d** | Upper (`UB`): **%d**",
-                                layout.getAvailableCountByBerthType(BerthType.LOWER),
-                                layout.getAvailableCountByBerthType(BerthType.SIDE_LOWER),
-                                layout.getAvailableCountByBerthType(BerthType.UPPER));
-                String trainNote = coachTrain != null
-                        ? String.format(" on **%s | %s** (%d%% occupied)",
-                                coachTrain.getNumber(), coachTrain.getName(), coachTrain.getOccupancyPercent())
-                        : "";
-                String reply = String.format(
-                        "🚃 **LHB Coach Layout: `%s` (%s)**%s\n\n" +
-                        "- **Rake Spec:** %s\n" +
-                        "- **Configuration:** %s\n" +
-                        "- **Open Seats / Berths:** **%d / %d** (%d%% coach occupancy)\n" +
-                        "- **Available Breakdown:** %s",
-                        layout.getCoachId(), effectiveClass.getDisplayName(), trainNote,
-                        layout.getRakeType(), layout.getLayoutDescription(),
-                        layout.getAvailableSeats(), layout.getTotalSeats(), layout.getOccupancyPercent(),
-                        berthSummary
-                );
-                String actionType = coachTrain != null ? "SELECT_TRAIN" : null;
-                String payload = coachTrain != null ? ("{\"trainNumber\":\"" + coachTrain.getNumber() + "\"}") : null;
-                return new ChatResponse(reply, "COACH_LAYOUT_DETAILS", actionType, payload,
-                        Arrays.asList("Compare classes on " + (coachTrain != null ? coachTrain.getNumber() : "DEMO101"),
-                                "Explain berth layout codes", "What quotas are supported"));
-            }
+        if (msg.contains("berth") || msg.contains("coach layout") || msg.contains("window seat")) {
             return new ChatResponse(
                 "💺 **Coach & Berth Allocation Codes (`BerthType`):**\n\n" +
                 "- **`LB` (Lower Berth)** & **`SL` (Side Lower)** — Prioritized automatically for Senior Citizens (60+) & Divyangjan passengers.\n" +
