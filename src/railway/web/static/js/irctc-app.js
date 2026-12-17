@@ -755,10 +755,11 @@ async function updateModalFarePreview() {
             if (d.concessionDiscount > 0) parts.push(`Concession -₹${d.concessionDiscount.toFixed(2)}`);
             if (d.cateringCharge > 0) parts.push(`Catering +₹${d.cateringCharge.toFixed(2)}`);
             if (d.gstAmount > 0) parts.push(`GST +₹${d.gstAmount.toFixed(2)}`);
+            const perSeatNote = seats > 1 ? ` (₹${(d.totalFare / seats).toFixed(2)}/seat)` : '';
             previewEl.innerHTML = `
                 <div class="fare-preview-grid">
                     <span>${parts.join(' • ')}</span>
-                    <span class="fare-preview-total">Est. Total: ₹${d.totalFare.toFixed(2)}</span>
+                    <span class="fare-preview-total">Est. Total: ₹${d.totalFare.toFixed(2)}${perSeatNote}</span>
                 </div>
             `;
         }
@@ -934,7 +935,13 @@ async function openScheduleModal(trainNumber) {
     const slider = document.getElementById('schedule-progress-slider');
     const progressVal = document.getElementById('schedule-progress-val');
     const liveBanner = document.getElementById('schedule-live-banner');
+    const copyBtn = document.getElementById('schedule-copy-btn');
     const bookBtn = document.getElementById('schedule-book-btn');
+
+    if (copyBtn) {
+        copyBtn.textContent = '📋 Copy Route';
+        copyBtn.onclick = () => copyScheduleRouteSummary(trainNumber);
+    }
 
     if (bookBtn) {
         bookBtn.onclick = () => {
@@ -976,6 +983,12 @@ async function openScheduleModal(trainNumber) {
 
             titleEl.textContent = `${sched.trainNumber} | ${sched.trainName.toUpperCase()}`;
             subtitleEl.textContent = `Total Route Distance: ${sched.totalDistanceKm} km • ${stops.length} Scheduled Stops`;
+            if (copyBtn) {
+                const firstStop = stops[0];
+                const lastStop = stops[stops.length - 1];
+                const routeCodes = firstStop && lastStop ? `${firstStop.stationCode} ➔ ${lastStop.stationCode}` : '';
+                copyBtn.dataset.summary = `${sched.trainNumber} ${sched.trainName} (${routeCodes}, ${sched.totalDistanceKm} km, ${stops.length} stops)`;
+            }
             if (summaryPillsEl) {
                 summaryPillsEl.innerHTML = [
                     `<span class="glass-badge">📏 ${sched.totalDistanceKm} km</span>`,
@@ -1045,6 +1058,26 @@ async function refreshLiveStatus(trainNumber, progress) {
         }
     } catch (err) {
         liveBanner.textContent = 'Unable to fetch live status.';
+    }
+}
+
+async function copyScheduleRouteSummary(trainNumber) {
+    const copyBtn = document.getElementById('schedule-copy-btn');
+    const summary = (copyBtn && copyBtn.dataset.summary) ? copyBtn.dataset.summary : `Train ${trainNumber}`;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(summary);
+        }
+        if (copyBtn) {
+            copyBtn.textContent = '✓ Copied';
+            clearTimeout(copyBtn._resetTimer);
+            copyBtn._resetTimer = setTimeout(() => {
+                copyBtn.textContent = '📋 Copy Route';
+            }, 1800);
+        }
+        showToast(`📋 Copied route: ${summary}`, 'success');
+    } catch (err) {
+        showToast(summary, 'info');
     }
 }
 

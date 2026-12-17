@@ -192,6 +192,8 @@ function renderDishaSuggestions(suggestions) {
         btn.type = 'button';
         btn.className = 'disha-pill-btn';
         btn.textContent = s;
+        btn.title = s;
+        btn.setAttribute('aria-label', `Ask DISHA: ${s}`);
         btn.onclick = () => {
             if (dishaRequestInFlight) return;
             appendDishaMessage(s, 'user');
