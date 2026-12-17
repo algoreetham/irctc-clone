@@ -129,6 +129,7 @@ public class AutomatedTestRunner {
         testCase187_ModelHelpersAndFarePaymentMetrics();
         testCase188_FareMatrixDishaIntentsAndJson();
         testCase189_StationSeniorInterchangeBookingAndServiceHelpers();
+        testCase190_AiTelemetryDishaCoachAndJsonSummary();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2355,6 +2356,71 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 189: Model/Service/Repo Helpers", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase190_AiTelemetryDishaCoachAndJsonSummary() {
+        String testDb = "data/test_tc190.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            Booking b1 = bs.bookTicket("DEMO101", "Nikhil", 65, 1, TicketClass.AC, "SENIOR_CITIZEN");
+            Booking b2 = bs.bookTicket("DEMO202", "Priya", 28, 1, TicketClass.SLEEPER, "GENERAL");
+
+            FareCalculatorService calc = new FareCalculatorService();
+            FareCalculatorService.FareBreakdown seniorFb = calc.calculateFare(
+                    ts.getTrainByNumber("DEMO101"), new SeniorPassenger("Nikhil", 65), TicketClass.AC, Quota.SENIOR_CITIZEN, 1);
+            FareCalculatorService.FareBreakdown stdFb = calc.calculateFare(
+                    ts.getTrainByNumber("DEMO101"), new Passenger("Priya", 28), TicketClass.AC, Quota.GENERAL, 1);
+
+            boolean serviceOk = Math.abs(bs.getRevenueByTrain("DEMO101") - b1.getFare()) < 0.01
+                    && Math.abs(bs.getRevenueByTrain("DEMO202") - b2.getFare()) < 0.01
+                    && bs.searchBookings("Nikhil").size() == 1
+                    && bs.searchBookings("DEMO202").size() == 1
+                    && Math.abs(seniorFb.getConcessionDiscountPercent() - 40.0) < 0.01
+                    && Math.abs(stdFb.getConcessionDiscountPercent()) < 0.01;
+
+            AiEvent ev = new AiEvent(1L, "BOOKING_CONFIRMED", "Test Bot", 30, "DEMO101",
+                    "Campus Express", "AC", "TATKAL", 2, b1.getPnr(), "Confirmed");
+            swarm.triggerTatkalRush("DEMO101", 16);
+            Thread.sleep(700);
+            boolean aiOk = ev.hasPnr()
+                    && ev.getCompactSummary().contains("DEMO101")
+                    && ev.getCompactSummary().contains("2 seats")
+                    && swarm.getTatkalEventCount() >= 1
+                    && !swarm.getRecentEventsByTrain("DEMO101", 5).isEmpty()
+                    && swarm.getRecentEventsByTrain(" ", 5).isEmpty();
+
+            DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+            DishaChatbotService.ChatResponse coach3a = disha.processMessage("coach layout for 3A on DEMO101");
+            DishaChatbotService.ChatResponse coach1a = disha.processMessage("seat map of 1A");
+            DishaChatbotService.ChatResponse genericBerth = disha.processMessage("explain berth layout codes");
+            boolean dishaOk = "COACH_LAYOUT_DETAILS".equals(coach3a.intent)
+                    && "SELECT_TRAIN".equals(coach3a.actionType)
+                    && coach3a.reply.contains("LHB AC 3-Tier")
+                    && "COACH_LAYOUT_DETAILS".equals(coach1a.intent)
+                    && coach1a.reply.contains("24 Berths")
+                    && "BERTH_LAYOUT_INFO".equals(genericBerth.intent);
+
+            CoachLayout layout = CoachLayout.buildForClass("B1", TicketClass.AC, 0.2);
+            String coachJson = JsonUtil.toCoachSummaryJson(layout);
+            boolean jsonOk = coachJson.contains("\"coachId\":\"B1\"")
+                    && coachJson.contains("\"shortCode\":\"3A\"")
+                    && coachJson.contains("\"availableByBerth\":{")
+                    && "null".equals(JsonUtil.toCoachSummaryJson(null));
+
+            assertTrue("Test 190: AI, DISHA Coach & JSON",
+                    serviceOk && aiOk && dishaOk && jsonOk,
+                    "Verified BookingService search/revenue, AI telemetry, DISHA coach layout intent, and CoachSummary JSON");
+        } catch (Exception e) {
+            assertTrue("Test 190: AI, DISHA Coach & JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
