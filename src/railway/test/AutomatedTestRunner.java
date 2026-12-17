@@ -10,6 +10,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import railway.ai.AiEvent;
 import railway.ai.AiSwarmManager;
 import railway.ai.DishaChatbotService;
 import railway.exception.BookingNotFoundException;
@@ -48,6 +49,7 @@ import railway.service.MultiModalService;
 import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
 import railway.service.VacationPlannerService;
+import railway.service.WaitingListWorker;
 import railway.web.dto.BookingRequest;
 import railway.web.util.JsonUtil;
 import railway.web.util.MultiModalJsonUtil;
@@ -126,6 +128,7 @@ public class AutomatedTestRunner {
         testCase186_FarePolicyServiceLookupsAndDishaCorridorLatest();
         testCase187_ModelHelpersAndFarePaymentMetrics();
         testCase188_FareMatrixDishaIntentsAndJson();
+        testCase189_StationSeniorInterchangeBookingAndServiceHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2280,6 +2283,78 @@ public class AutomatedTestRunner {
             assertTrue("Test 188: FareMatrix, DISHA & JsonUtil", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase189_StationSeniorInterchangeBookingAndServiceHelpers() {
+        String testDb = "data/test_tc189.csv";
+        new File(testDb).delete();
+        try {
+            StationInfo sbc = new StationInfo("SBC", "KSR Bengaluru", "Bengaluru", "Karnataka", "SWR",
+                    "Majestic", 12.9781, 77.5715, 250, true);
+            StationInfo noZone = new StationInfo("XYZ", "Demo Halt", "", "", "", "", 0.0, 0.0, 1, false);
+            boolean stationOk = sbc.hasZone()
+                    && sbc.isInState("karnataka")
+                    && !sbc.isInState("   ")
+                    && sbc.getFullLocationSummary().contains("Bengaluru, Karnataka [SWR]")
+                    && !noZone.hasZone()
+                    && !noZone.isInState("Karnataka");
+
+            SeniorPassenger senior = new SeniorPassenger("Meenakshi", 68);
+            boolean negThrew = false;
+            try {
+                senior.calculateConcessionSavings(-10.0);
+            } catch (IllegalArgumentException ex) {
+                negThrew = true;
+            }
+            boolean seniorOk = Math.abs(senior.calculateConcessionSavings(1000.0) - 400.0) < 0.01
+                    && "40% Senior Concession".equals(senior.getConcessionRateLabel())
+                    && negThrew;
+
+            InterchangeRoute fastSame = new InterchangeRoute(
+                    "12610", "Mysuru Exp", "EXPRESS", "MYS", "Mysuru", "07:00", "SBC", "Bengaluru", "09:40",
+                    160, 139, 180.0, 10, "SL", 45, true, 0.0,
+                    "12007", "Shatabdi Exp", "SHATABDI", "SBC", "Bengaluru", "10:25", "MAS", "Chennai", "15:25",
+                    300, 362, 420.0, 12, "CC, EC");
+            InterchangeRoute slowCross = new InterchangeRoute(
+                    "12610", "Mysuru Exp", "EXPRESS", "MYS", "Mysuru", "07:00", "SBC", "Bengaluru", "09:40",
+                    160, 139, 180.0, 10, "", 90, true, 8.5,
+                    "12975", "Jaipur Exp", "SUPERFAST", "YPR", "Yesvantpur", "11:10", "JP", "Jaipur", "06:40",
+                    2610, 2180, 780.0, 8, "3A");
+            boolean interOk = fastSame.isFastTransfer()
+                    && "Leg 1: SL | Leg 2: CC, EC".equals(fastSame.getCombinedClassesSummary())
+                    && !slowCross.isFastTransfer()
+                    && "Leg 1: N/A | Leg 2: 3A".equals(slowCross.getCombinedClassesSummary());
+
+            boolean enumOk = TicketClass.AC.isSleeperBerthClass()
+                    && TicketClass.SLEEPER.isSleeperBerthClass()
+                    && !TicketClass.CHAIR_CAR.isSleeperBerthClass()
+                    && BerthType.UPPER.isUpperLevel()
+                    && BerthType.SIDE_UPPER.isUpperLevel()
+                    && !BerthType.LOWER.isUpperLevel();
+
+            TrainService ts = new TrainService();
+            FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+            BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+            Booking b = bs.bookTicket("DEMO101", "Vikram", 34, 2, TicketClass.AC, "GENERAL", null, "B1-10 (MB), B1-11 (UB)");
+            WaitingListWorker worker = new WaitingListWorker(bs.getAllocationLock(), bs, repo);
+
+            boolean bookingRepoOk = b.isMultiSeat()
+                    && "B1-10, B1-11".equals(b.getCompactSeatCodes())
+                    && repo.existsByPnr(b.getPnr())
+                    && !repo.existsByPnr("PNR-MISSING")
+                    && ts.hasSchedule("DEMO101")
+                    && ts.getTrainScheduleDistance("DEMO101") == 362
+                    && ts.getTrainScheduleDistance("UNKNOWN99") == -1
+                    && worker.getWorkerSummary().contains("promoted=0");
+
+            assertTrue("Test 189: Model/Service/Repo Helpers",
+                    stationOk && seniorOk && interOk && enumOk && bookingRepoOk,
+                    "Verified StationInfo, SeniorPassenger, InterchangeRoute, Booking, TrainService, WaitingListWorker, and repo helpers");
+        } catch (Exception e) {
+            assertTrue("Test 189: Model/Service/Repo Helpers", false, "Exception: " + e.getMessage());
+        } finally {
             new File(testDb).delete();
         }
     }
