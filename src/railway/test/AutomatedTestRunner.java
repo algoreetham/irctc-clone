@@ -132,6 +132,7 @@ public class AutomatedTestRunner {
         testCase190_AiTelemetryDishaCoachAndJsonSummary();
         testCase191_ExtendedModelQuotaCoachAndScheduleHelpers();
         testCase192_ServiceAnalyticsPaymentAndAiEventHelpers();
+        testCase193_DishaAvailableTrainsFareAndLiveDistanceJson();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2547,6 +2548,73 @@ public class AutomatedTestRunner {
                     "Verified CancellationPolicy, FareCalculatorService, TrainService, BookingService, DemoPaymentService, and AI helpers");
         } catch (Exception e) {
             assertTrue("Test 192: Service/Payment/AI Helpers", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase193_DishaAvailableTrainsFareAndLiveDistanceJson() {
+        String testDb = "data/test_tc193.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+        DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+        try {
+            DishaChatbotService.ChatResponse availRes = disha.processMessage("show available trains");
+            DishaChatbotService.ChatResponse fareRes = disha.processMessage("fare on DEMO101");
+
+            boolean dishaOpenOk = "AVAILABLE_TRAINS".equals(availRes.intent)
+                    && "SELECT_TRAIN".equals(availRes.actionType)
+                    && availRes.reply.contains("DEMO101")
+                    && "FARE_BREAKDOWN".equals(fareRes.intent)
+                    && fareRes.reply.contains("Divyangjan (50% off + GST)");
+
+            for (Train t : ts.getAllTrains()) {
+                if (t.getAvailableSeats() > 0) {
+                    t.reserveSeats(t.getAvailableSeats());
+                }
+            }
+            DishaChatbotService.ChatResponse emptyRes = disha.processMessage("trains with open seats");
+            boolean emptyOk = "AVAILABLE_TRAINS_EMPTY".equals(emptyRes.intent)
+                    && emptyRes.actionType == null;
+
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            String live0 = JsonUtil.toLiveStatusJson(s101, 0);
+            String live45 = JsonUtil.toLiveStatusJson(s101, 45);
+            String live100 = JsonUtil.toLiveStatusJson(s101, 100);
+            boolean liveJsonOk = live0.contains("\"coveredDistanceKm\":0")
+                    && live0.contains("\"remainingDistanceKm\":362")
+                    && live45.contains("\"coveredDistanceKm\":163")
+                    && live45.contains("\"remainingDistanceKm\":199")
+                    && live100.contains("\"coveredDistanceKm\":362")
+                    && live100.contains("\"remainingDistanceKm\":0");
+
+            boolean negHoursThrew = false;
+            try {
+                CancellationPolicy.isChartPreparedWindow(-1.0);
+            } catch (IllegalArgumentException ex) {
+                negHoursThrew = true;
+            }
+
+            BookingRequest dto = new BookingRequest(" demo101 ", "  Sonia ", 32, 1, TicketClass.AC);
+            dto.setQuota(" sr_citizen ");
+            dto.setPreferredSeats(" B1-4 (LB) ");
+            dto.normalize();
+            boolean dtoOk = "DEMO101".equals(dto.getTrainNumber())
+                    && "Sonia".equals(dto.getPassengerName())
+                    && "SR_CITIZEN".equals(dto.getEffectiveQuota())
+                    && dto.hasPreferredSeats()
+                    && !dto.hasDisabilityCard();
+
+            assertTrue("Test 193: DISHA & Live Distance JSON",
+                    dishaOpenOk && emptyOk && liveJsonOk && negHoursThrew && dtoOk,
+                    "Verified DISHA available-trains/Divyang fare intents, live covered/remaining km JSON, and DTO/policy guards");
+        } catch (Exception e) {
+            assertTrue("Test 193: DISHA & Live Distance JSON", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
