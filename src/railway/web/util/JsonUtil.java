@@ -167,13 +167,18 @@ public class JsonUtil {
         int clamped = Math.max(0, Math.min(100, progress));
         StationStop currentStop = s.getStopAtProgress(clamped);
         StationStop nextStop = s.getNextStopAfter(clamped);
+        int coveredKm = s.getDistanceCoveredAtProgress(clamped);
+        int remainingKm = s.getRemainingDistanceKm(clamped);
         return String.format(Locale.ROOT,
-                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stopCount\":%d," +
+                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d," +
+                "\"coveredDistanceKm\":%d,\"remainingDistanceKm\":%d,\"stopCount\":%d," +
                 "\"totalHaltMinutes\":%d,\"journeyDays\":%d," +
                 "\"status\":\"%s\",\"progress\":%d,\"currentStop\":%s,\"nextStop\":%s}",
                 escape(s.getTrainNumber()),
                 escape(s.getTrainName()),
                 s.getTotalDistanceKm(),
+                coveredKm,
+                remainingKm,
                 s.getStopCount(),
                 s.getTotalHaltMinutes(),
                 s.getJourneyDays(),

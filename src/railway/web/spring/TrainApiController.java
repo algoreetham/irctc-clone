@@ -127,7 +127,11 @@ public class TrainApiController {
         payload.put("trainNumber", schedule.getTrainNumber());
         payload.put("trainName", schedule.getTrainName());
         payload.put("totalDistanceKm", schedule.getTotalDistanceKm());
+        payload.put("coveredDistanceKm", schedule.getDistanceCoveredAtProgress(clamped));
+        payload.put("remainingDistanceKm", schedule.getRemainingDistanceKm(clamped));
         payload.put("stopCount", schedule.getStopCount());
+        payload.put("totalHaltMinutes", schedule.getTotalHaltMinutes());
+        payload.put("journeyDays", schedule.getJourneyDays());
         payload.put("status", schedule.getLiveRunningStatus(clamped));
         payload.put("progress", clamped);
         payload.put("currentStop", currentStop);
