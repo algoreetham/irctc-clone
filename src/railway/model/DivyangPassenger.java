@@ -59,6 +59,26 @@ public class DivyangPassenger extends Passenger {
         return "50% Divyangjan Concession (UDID: " + getMaskedDisabilityCardNumber() + ")";
     }
 
+    /**
+     * Returns the trailing 4 characters of the normalized UDID / disability card number.
+     */
+    public String getCardSuffix() {
+        if (disabilityCardNumber.length() <= 4) {
+            return disabilityCardNumber;
+        }
+        return disabilityCardNumber.substring(disabilityCardNumber.length() - 4);
+    }
+
+    /**
+     * Calculates the monetary concession savings for a given gross fare before discount.
+     */
+    public double calculateConcessionSavings(double grossFare) {
+        if (Double.isNaN(grossFare) || grossFare < 0) {
+            throw new IllegalArgumentException("Gross fare cannot be negative or NaN.");
+        }
+        return Math.round(grossFare * (1.0 - DIVYANG_DISCOUNT_FACTOR) * 100.0) / 100.0;
+    }
+
     @Override
     public double getFareDiscountFactor() {
         return DIVYANG_DISCOUNT_FACTOR;

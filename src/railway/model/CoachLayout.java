@@ -173,6 +173,26 @@ public class CoachLayout {
     }
 
     /**
+     * Returns the number of unbooked seats/berths reserved under the specified quota code.
+     */
+    public int getAvailableCountByQuota(String quotaCode) {
+        return getAvailableSeatsByQuota(quotaCode).size();
+    }
+
+    /**
+     * Returns the number of bays or seating rows configured in this coach layout.
+     */
+    public int getBayCount() {
+        int maxBay = 0;
+        for (CoachSeat seat : seats) {
+            if (seat.getBayNumber() > maxBay) {
+                maxBay = seat.getBayNumber();
+            }
+        }
+        return maxBay;
+    }
+
+    /**
      * Generates an authentic Indian Railways LHB coach seat map with real bay numbering and quota slots.
      *
      * @param coachId        coach designation (e.g. "B1", "A1", "H1", "S1", "C1")

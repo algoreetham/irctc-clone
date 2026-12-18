@@ -69,6 +69,26 @@ public enum Quota {
     }
 
     /**
+     * Returns the effective passenger discount factor allowed under this quota
+     * (for example, {@code 0.60} for Senior Citizens under General, or {@code 1.0} under Tatkal).
+     */
+    public double getEffectiveFareFactor(Passenger passenger) {
+        if (!concessionAllowed || passenger == null) {
+            return 1.0;
+        }
+        return passenger.getFareDiscountFactor();
+    }
+
+    /**
+     * Returns a concise policy summary describing confirmed ticket refundability for this quota.
+     */
+    public String getCancellationSummary() {
+        return isNonRefundableWhenConfirmed()
+                ? "Non-refundable when confirmed"
+                : "Tiered IRCTC refund rules apply";
+    }
+
+    /**
      * Checks whether the given passenger satisfies the eligibility criteria for this quota.
      */
     public boolean isPassengerEligible(Passenger passenger) {

@@ -43,6 +43,20 @@ public class VandeBharatTicket extends Ticket {
     }
 
     /**
+     * Returns true when peak high-demand (+25%) occupancy surge pricing is active (&gt;= 80% full).
+     */
+    public boolean isHighDemandSurge() {
+        return getOccupancySurgeMultiplier() >= 1.25;
+    }
+
+    /**
+     * Returns the total rail fare excluding the complimentary onboard catering charges.
+     */
+    public double getBaseFareWithoutCatering() {
+        return Math.round(Math.max(0.0, calculateFare() - getTotalCateringCharges()) * 100.0) / 100.0;
+    }
+
+    /**
      * Returns a descriptive tier label for the active dynamic occupancy surge.
      */
     public String getSurgeTierLabel() {
