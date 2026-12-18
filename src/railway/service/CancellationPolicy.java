@@ -120,6 +120,23 @@ public class CancellationPolicy {
     }
 
     /**
+     * Returns true if the given hours before departure fall inside the chart-prepared (&lt; 4 hours) no-refund window.
+     */
+    public static boolean isChartPreparedWindow(double hoursBeforeDeparture) {
+        if (Double.isNaN(hoursBeforeDeparture) || hoursBeforeDeparture < 0) {
+            throw new IllegalArgumentException("Hours before departure cannot be negative or NaN.");
+        }
+        return hoursBeforeDeparture < 4.0;
+    }
+
+    /**
+     * Convenience helper returning only the refundable percentage (0.0 to 100.0) for the given booking and window.
+     */
+    public static double calculateRefundPercent(Booking booking, double hoursBeforeDeparture) {
+        return calculateRefund(booking, hoursBeforeDeparture).getRefundPercentage();
+    }
+
+    /**
      * Calculates refund assuming cancellation occurs >48 hours before scheduled departure.
      */
     public static RefundResult calculateRefund(Booking booking) {

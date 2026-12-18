@@ -232,6 +232,29 @@ public class TrainService {
     }
 
     /**
+     * Returns the number of registered trains matching {@code trainType} (or total trains if {@code null}).
+     */
+    public int getTrainCountByType(TrainType trainType) {
+        if (trainType == null) {
+            return trainList.size();
+        }
+        return (int) trainList.stream()
+                .filter(t -> t.getTrainType() == trainType)
+                .count();
+    }
+
+    /**
+     * Returns the average base fare across all registered trains rounded to 2 decimals, or {@code 0.0} if empty.
+     */
+    public double getAverageBaseFare() {
+        if (trainList.isEmpty()) {
+            return 0.0;
+        }
+        double avg = trainList.stream().mapToDouble(Train::getBaseFare).average().orElse(0.0);
+        return Math.round(avg * 100.0) / 100.0;
+    }
+
+    /**
      * Finds all trains whose scheduled stops match the given station code or name.
      */
     public List<Train> searchTrainsByStation(String stationQuery) {

@@ -86,6 +86,13 @@ public class FareCalculatorService {
         }
 
         /**
+         * Returns true if GST tax was applied to this fare breakdown.
+         */
+        public boolean isTaxable() {
+            return gstAmount > 0.0;
+        }
+
+        /**
          * Returns the combined GST and onboard catering charges included in the total fare.
          */
         public double getTaxAndCateringTotal() {
@@ -199,5 +206,24 @@ public class FareCalculatorService {
             matrix.put(tc, calculateFare(train, passenger, tc, quota, seatCount));
         }
         return matrix;
+    }
+
+    /**
+     * Returns the {@link TicketClass} with the lowest total fare from a computed class matrix,
+     * or {@code null} if the matrix is null or empty.
+     */
+    public TicketClass getCheapestClass(Map<TicketClass, FareBreakdown> matrix) {
+        if (matrix == null || matrix.isEmpty()) {
+            return null;
+        }
+        TicketClass bestClass = null;
+        double lowestFare = Double.MAX_VALUE;
+        for (Map.Entry<TicketClass, FareBreakdown> entry : matrix.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && entry.getValue().getTotalFare() < lowestFare) {
+                lowestFare = entry.getValue().getTotalFare();
+                bestClass = entry.getKey();
+            }
+        }
+        return bestClass;
     }
 }
