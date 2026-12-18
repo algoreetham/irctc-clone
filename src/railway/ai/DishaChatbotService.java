@@ -10,6 +10,7 @@ import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.CoachLayout;
+import railway.model.DivyangPassenger;
 import railway.model.InterchangeRoute;
 import railway.model.Passenger;
 import railway.model.Quota;
@@ -391,11 +392,13 @@ public class DishaChatbotService {
                 FareCalculatorService calc = new FareCalculatorService();
                 Passenger adult = new Passenger("Guest", 30);
                 SeniorPassenger senior = new SeniorPassenger("Senior Guest", 65);
+                DivyangPassenger divyang = new DivyangPassenger("Divyang Guest", 30, "UDID-DEMO");
 
                 FareCalculatorService.FareBreakdown genBreak = calc.calculateFare(targetTrain, adult, TicketClass.GENERAL, Quota.GENERAL, 1);
                 FareCalculatorService.FareBreakdown slBreak = calc.calculateFare(targetTrain, adult, TicketClass.SLEEPER, Quota.GENERAL, 1);
                 FareCalculatorService.FareBreakdown acBreak = calc.calculateFare(targetTrain, adult, TicketClass.AC, Quota.GENERAL, 1);
                 FareCalculatorService.FareBreakdown acSenior = calc.calculateFare(targetTrain, senior, TicketClass.AC, Quota.GENERAL, 1);
+                FareCalculatorService.FareBreakdown acDivyang = calc.calculateFare(targetTrain, divyang, TicketClass.AC, Quota.DIVYANGJAN, 1);
                 FareCalculatorService.FareBreakdown acTatkal = calc.calculateFare(targetTrain, adult, TicketClass.AC, Quota.TATKAL, 1);
 
                 String cateringNote = targetTrain.getTrainType() == TrainType.VANDE_BHARAT
@@ -408,11 +411,12 @@ public class DishaChatbotService {
                     "- **SL (Sleeper):** ₹%.2f\n" +
                     "- **3A (AC incl. 5%% GST):** ₹%.2f\n" +
                     "- **3A Senior Citizen (40%% off + GST):** ₹%.2f\n" +
+                    "- **3A Divyangjan (50%% off + GST):** ₹%.2f\n" +
                     "- **3A Tatkal (30%% surge + GST):** ₹%.2f%s",
                     targetTrain.getNumber(), targetTrain.getName(),
                     targetTrain.getSource(), targetTrain.getDestination(),
                     genBreak.getTotalFare(), slBreak.getTotalFare(), acBreak.getTotalFare(),
-                    acSenior.getTotalFare(), acTatkal.getTotalFare(), cateringNote
+                    acSenior.getTotalFare(), acDivyang.getTotalFare(), acTatkal.getTotalFare(), cateringNote
                 );
 
                 return new ChatResponse(reply, "FARE_BREAKDOWN", "SELECT_TRAIN",
@@ -1041,6 +1045,33 @@ public class DishaChatbotService {
             );
             return new ChatResponse(reply, "NETWORK_STATS", null, null,
                 Arrays.asList("Show all trains", "Show my bookings summary", "Fastest train"));
+        }
+
+        // 7E. AVAILABLE TRAINS WITH OPEN SEATS
+        if (msg.contains("available trains") || msg.contains("trains with seats")
+                || msg.contains("open seats") || msg.contains("trains with availability")) {
+            List<Train> available = trainService.getTrainsWithAvailableSeats();
+            if (available.isEmpty()) {
+                return new ChatResponse(
+                    "🔴 All trains are currently waitlisted (`0` confirmed seats left). You can still queue a ticket on FIFO Waiting List or check PNR cancellations!",
+                    "AVAILABLE_TRAINS_EMPTY",
+                    null,
+                    null,
+                    Arrays.asList("Show network stats", "Show all trains", "Waiting list auto-promotion")
+                );
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("🟢 **Trains with Confirmed Seats Available (%d service%s):**\n\n",
+                    available.size(), available.size() == 1 ? "" : "s"));
+            for (Train t : available) {
+                sb.append(String.format("- **%s | %s** (%s ➔ %s) — **%s seats** (%s) @ ₹%.2f\n",
+                        t.getNumber(), t.getName(), t.getSource(), t.getDestination(),
+                        t.getSeatRatioLabel(), t.getAvailabilityStatusLabel(), t.getBaseFare()));
+            }
+            Train first = available.get(0);
+            return new ChatResponse(sb.toString(), "AVAILABLE_TRAINS", "SELECT_TRAIN",
+                    "{\"trainNumber\":\"" + first.getNumber() + "\"}",
+                    Arrays.asList("Book on " + first.getNumber(), "Fare on " + first.getNumber(), "Show network stats"));
         }
 
         // 8. LIST ALL TRAINS
