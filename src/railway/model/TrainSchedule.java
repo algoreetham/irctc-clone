@@ -118,6 +118,13 @@ public class TrainSchedule {
         return null;
     }
 
+    /**
+     * Returns true if any stop in this schedule occurs on Day 2 or later.
+     */
+    public synchronized boolean hasOvernightStops() {
+        return getFirstOvernightStop() != null;
+    }
+
     private StationStop findStop(String query) {
         StationStop found = findStopByCode(query);
         return found != null ? found : findStopByName(query);
@@ -182,6 +189,14 @@ public class TrainSchedule {
     }
 
     /**
+     * Returns the number of intermediate halts strictly between {@code fromQuery} and {@code toQuery},
+     * or 0 if the segment has fewer than 3 stops or is invalid.
+     */
+    public synchronized int getIntermediateStopCountBetween(String fromQuery, String toQuery) {
+        return Math.max(0, getStopsBetween(fromQuery, toQuery).size() - 2);
+    }
+
+    /**
      * Returns true if the schedule includes a stop matching the given station code or name.
      */
     public synchronized boolean hasStop(String query) {
@@ -214,6 +229,39 @@ public class TrainSchedule {
             return totalKm;
         }
         return (int) Math.round((clamped / 100.0) * totalKm);
+    }
+
+    /**
+     * Estimates the remaining distance in kilometers at the given journey progress percentage (0-100).
+     */
+    public synchronized int getRemainingDistanceAtProgress(int progressPercent) {
+        return Math.max(0, getTotalDistanceKm() - getDistanceCoveredAtProgress(progressPercent));
+    }
+
+    /**
+     * Returns the average scheduled halt duration in minutes across stops that have a halt,
+     * or {@code 0.0} when no stops have non-zero halts.
+     */
+    public synchronized double getAverageHaltMinutes() {
+        int haltStops = 0;
+        int totalMinutes = 0;
+        for (StationStop stop : stops) {
+            if (stop.hasHalt()) {
+                haltStops++;
+                totalMinutes += stop.getHaltMinutes();
+            }
+        }
+        if (haltStops == 0) {
+            return 0.0;
+        }
+        return Math.round((totalMinutes * 100.0) / haltStops) / 100.0;
+    }
+
+    /**
+     * Estimates the remaining distance in kilometers at the given journey progress percentage (0-100).
+     */
+    public synchronized int getRemainingDistanceKm(int progressPercent) {
+        return Math.max(0, getTotalDistanceKm() - getDistanceCoveredAtProgress(progressPercent));
     }
 
     private int resolveProgressIndex(int progressPercent) {

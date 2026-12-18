@@ -51,6 +51,20 @@ public class AllocatedSeat {
     }
 
     /**
+     * Returns true if this allocation is a chair-car seat ({@code WS}, {@code MS}, or {@code AS}).
+     */
+    public boolean isChairCarSeat() {
+        return !isSleepingBerth();
+    }
+
+    /**
+     * Returns true if this allocation is a middle berth or middle chair-car seat ({@code MB} or {@code MS}).
+     */
+    public boolean isMiddlePosition() {
+        return berthType == BerthType.MIDDLE || berthType == BerthType.MIDDLE_SEAT;
+    }
+
+    /**
      * Returns true if this allocation is a lower-level or window seat (LB, SL, or WS).
      */
     public boolean isPreferredLowerOrWindow() {

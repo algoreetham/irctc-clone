@@ -112,6 +112,20 @@ public class StationStop {
     }
 
     /**
+     * Returns true if this stop occurs on Day 1 of the journey.
+     */
+    public boolean isSameDay() {
+        return dayNumber == 1;
+    }
+
+    /**
+     * Returns true if either arrival or departure time is explicitly scheduled (not {@code "--"}).
+     */
+    public boolean hasScheduledTiming() {
+        return !"--".equals(arrivalTime) || !"--".equals(departureTime);
+    }
+
+    /**
      * Returns a compact station label formatted as {@code [CODE] Station Name}.
      */
     public String getFormattedLabel() {
@@ -148,6 +162,24 @@ public class StationStop {
             return "Terminal";
         }
         return haltMinutes > 0 ? (haltMinutes + "m halt") : "Pass-through";
+    }
+
+    /**
+     * Computes the forward segment distance in kilometers from {@code originStop} to this stop,
+     * returning {@code -1} if {@code originStop} is null or occurs later in the itinerary.
+     */
+    public int getSegmentDistanceFrom(StationStop originStop) {
+        if (originStop == null || this.stopNumber < originStop.stopNumber) {
+            return -1;
+        }
+        return Math.max(0, this.distanceKm - originStop.distanceKm);
+    }
+
+    /**
+     * Returns a compact single-line timetable row formatted as {@code "#stopNumber [CODE] Name (time)"}.
+     */
+    public String getFormattedStopRow() {
+        return "#" + stopNumber + " " + getFormattedLabel() + " (" + getEffectiveTime() + ")";
     }
 
     @Override
