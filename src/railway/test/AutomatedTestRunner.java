@@ -130,6 +130,8 @@ public class AutomatedTestRunner {
         testCase188_FareMatrixDishaIntentsAndJson();
         testCase189_StationSeniorInterchangeBookingAndServiceHelpers();
         testCase190_AiTelemetryDishaCoachAndJsonSummary();
+        testCase191_ExtendedModelQuotaCoachAndScheduleHelpers();
+        testCase192_ServiceAnalyticsPaymentAndAiEventHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2419,6 +2421,132 @@ public class AutomatedTestRunner {
                     "Verified BookingService search/revenue, AI telemetry, DISHA coach layout intent, and CoachSummary JSON");
         } catch (Exception e) {
             assertTrue("Test 190: AI, DISHA Coach & JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase191_ExtendedModelQuotaCoachAndScheduleHelpers() {
+        try {
+            DivyangPassenger divyang = new DivyangPassenger("Asha", 31, "udid-ka-4489");
+            SeniorPassenger senior = new SeniorPassenger("Raghav", 66);
+            boolean divyangNegThrew = false;
+            try {
+                divyang.calculateConcessionSavings(-50.0);
+            } catch (IllegalArgumentException ex) {
+                divyangNegThrew = true;
+            }
+            boolean quotaDivyangOk = Math.abs(Quota.GENERAL.getEffectiveFareFactor(senior) - 0.60) < 0.001
+                    && Math.abs(Quota.TATKAL.getEffectiveFareFactor(senior) - 1.0) < 0.001
+                    && Quota.TATKAL.getCancellationSummary().contains("Non-refundable")
+                    && Quota.GENERAL.getCancellationSummary().contains("Tiered")
+                    && "4489".equals(divyang.getCardSuffix())
+                    && Math.abs(divyang.calculateConcessionSavings(800.0) - 400.0) < 0.01
+                    && divyangNegThrew;
+
+            Train vbTrain = new Train("20607", "Vande Bharat Express", "Bengaluru", "Mysuru",
+                    "05:45 AM", "07:35 AM", 10, 500.0, TrainType.VANDE_BHARAT);
+            vbTrain.reserveSeats(8); // 80% occupancy -> 1.25x surge
+            VandeBharatTicket vbTicket = new VandeBharatTicket("PNR-VB1", new Passenger("Kiran", 29), vbTrain, 2, TicketClass.CHAIR_CAR);
+            boolean vbOk = vbTicket.isHighDemandSurge()
+                    && Math.abs(vbTicket.getBaseFareWithoutCatering() - (vbTicket.calculateFare() - vbTicket.getTotalCateringCharges())) < 0.01;
+
+            CoachLayout coach = CoachLayout.buildForClass("B1", TicketClass.AC, 0.0);
+            CoachLayout ccCoach = CoachLayout.buildForClass("C1", TicketClass.CHAIR_CAR, 0.0);
+            boolean coachOk = coach.getBayCount() == 9
+                    && coach.getAvailableCountByQuota("GN") > 0
+                    && coach.getAvailableCountByQuota("TQ") == 8
+                    && ccCoach.getBayCount() == 16;
+
+            TrainService ts = new TrainService();
+            TrainSchedule s101 = ts.getTrainSchedule("DEMO101");
+            TrainSchedule overnight = new TrainSchedule("12658", "Chennai Mail");
+            overnight.addStop(new StationStop(1, "SBC", "KSR Bengaluru", "--", "10:40 PM", 0, 0, 1));
+            overnight.addStop(new StationStop(2, "MAS", "MGR Chennai", "04:30 AM", "--", 0, 362, 2));
+            StationStop sbcStop = s101.findStopByCode("SBC");
+            StationStop kjmStop = s101.findStopByCode("KJM");
+
+            AllocatedSeat wsSeat = new AllocatedSeat("C1", 5, BerthType.WINDOW);
+            AllocatedSeat mbSeat = new AllocatedSeat("B1", 10, BerthType.MIDDLE);
+
+            boolean schedSeatOk = !s101.hasOvernightStops()
+                    && overnight.hasOvernightStops()
+                    && s101.getIntermediateStopCountBetween("SBC", "MAS") == 4
+                    && s101.getRemainingDistanceKm(0) == 362
+                    && s101.getRemainingDistanceKm(100) == 0
+                    && (s101.getDistanceCoveredAtProgress(45) + s101.getRemainingDistanceKm(45)) == s101.getTotalDistanceKm()
+                    && sbcStop.isSameDay()
+                    && kjmStop.hasScheduledTiming()
+                    && wsSeat.isChairCarSeat()
+                    && !mbSeat.isChairCarSeat()
+                    && mbSeat.isMiddlePosition()
+                    && !wsSeat.isMiddlePosition();
+
+            assertTrue("Test 191: Extended Model Helpers",
+                    quotaDivyangOk && vbOk && coachOk && schedSeatOk,
+                    "Verified Quota, DivyangPassenger, VandeBharatTicket, CoachLayout, TrainSchedule, StationStop, and AllocatedSeat helpers");
+        } catch (Exception e) {
+            assertTrue("Test 191: Extended Model Helpers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase192_ServiceAnalyticsPaymentAndAiEventHelpers() {
+        String testDb = "data/test_tc192.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        DemoPaymentService pay = new DemoPaymentService();
+        BookingService bs = new BookingService(ts, pay, repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+
+        try {
+            Booking b1 = bs.bookTicket("DEMO101", "Ananya", 28, 1, TicketClass.AC, "GENERAL");
+            bs.cancelBooking(b1.getPnr(), 72.0);
+            pay.setSimulateFailure(true);
+            pay.pay(100.0);
+            pay.setSimulateFailure(false);
+
+            boolean policyPaymentOk = CancellationPolicy.isChartPreparedWindow(2.5)
+                    && !CancellationPolicy.isChartPreparedWindow(4.0)
+                    && Math.abs(CancellationPolicy.calculateRefundPercent(b1, 72.0) - b1.getRefundAmount() / b1.getFare() * 100.0) < 0.1
+                    && pay.getFailureRatePercent() > 0.0
+                    && pay.getAverageTransactionAmount() > 0.0;
+
+            FareCalculatorService calc = new FareCalculatorService();
+            Map<TicketClass, FareCalculatorService.FareBreakdown> matrix =
+                    calc.calculateClassMatrix(ts.getTrainByNumber("DEMO101"), new Passenger("Raj", 30), Quota.GENERAL, 1);
+            boolean fareTrainOk = calc.getCheapestClass(matrix) == TicketClass.GENERAL
+                    && calc.getCheapestClass(Collections.emptyMap()) == null
+                    && matrix.get(TicketClass.AC).isTaxable()
+                    && !matrix.get(TicketClass.SLEEPER).isTaxable()
+                    && ts.getTrainCountByType(TrainType.VANDE_BHARAT) == 1
+                    && ts.getTrainCountByType(null) == ts.getTrainCount()
+                    && ts.getAverageBaseFare() > 0.0;
+
+            boolean bookingStatsOk = bs.getRecentActionCount() >= 2
+                    && bs.getWaitingListCountByTrain("DEMO101") == 0
+                    && Math.abs(bs.getTotalRefundsIssued() - b1.getRefundAmount()) < 0.01;
+
+            AiEvent rushEvt = new AiEvent(10L, "TATKAL_RUSH_START", "Ctrl", 0, "DEMO101", "Campus Exp", "TATKAL", "TATKAL", 16, "", "Rush");
+            AiEvent failEvt = new AiEvent(11L, "BOOKING_FAILED", "SeniorBot", 65, "DEMO101", "Campus Exp", "AC", "GENERAL", 1, "", "Declined");
+            swarm.triggerTatkalRush("DEMO101", 16);
+            Thread.sleep(700);
+
+            boolean aiOk = rushEvt.isRushStartEvent()
+                    && !rushEvt.isFailureEvent()
+                    && failEvt.isFailureEvent()
+                    && failEvt.isSeniorPassenger()
+                    && !rushEvt.isSeniorPassenger()
+                    && swarm.getConfirmedEventCount() >= 1
+                    && swarm.getWaitingListEventCount() >= 0
+                    && swarm.getCancelledEventCount() >= 0;
+
+            assertTrue("Test 192: Service/Payment/AI Helpers",
+                    policyPaymentOk && fareTrainOk && bookingStatsOk && aiOk,
+                    "Verified CancellationPolicy, FareCalculatorService, TrainService, BookingService, DemoPaymentService, and AI helpers");
+        } catch (Exception e) {
+            assertTrue("Test 192: Service/Payment/AI Helpers", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
