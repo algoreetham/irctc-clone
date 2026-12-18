@@ -2533,6 +2533,14 @@ select:focus {
     color: #fff;
 }
 
+.disha-msg-time {
+    display: block;
+    margin-top: 4px;
+    font-size: 9.5px;
+    opacity: 0.65;
+    text-align: right;
+}
+
 .disha-suggestions-row {
     padding: 8px 12px;
     display: flex;

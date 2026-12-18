@@ -118,6 +118,7 @@ async function sendToDisha(message) {
     // Add typing indicator
     const typingElem = document.createElement('div');
     typingElem.className = 'disha-msg bot typing-indicator';
+    typingElem.setAttribute('role', 'status');
     typingElem.innerHTML = '<em>Ask DISHA is thinking...</em>';
     messagesArea.appendChild(typingElem);
     messagesArea.scrollTop = messagesArea.scrollHeight;
@@ -175,7 +176,8 @@ function appendDishaMessage(text, sender) {
         .replace(/\n\n/g, '<br><br>')
         .replace(/- (.*?)\n/g, '• $1<br>');
 
-    msgElem.innerHTML = formatted;
+    const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    msgElem.innerHTML = `${formatted}<span class="disha-msg-time" aria-hidden="true">${timeLabel}</span>`;
     messagesArea.appendChild(msgElem);
     messagesArea.scrollTop = messagesArea.scrollHeight;
 }
