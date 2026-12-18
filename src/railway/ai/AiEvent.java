@@ -83,6 +83,27 @@ public class AiEvent {
     }
 
     /**
+     * Returns true if this event marks the start of a Tatkal Rush burst.
+     */
+    public boolean isRushStartEvent() {
+        return "TATKAL_RUSH_START".equals(eventType);
+    }
+
+    /**
+     * Returns true if this event represents a declined or failed booking attempt.
+     */
+    public boolean isFailureEvent() {
+        return "BOOKING_FAILED".equals(eventType);
+    }
+
+    /**
+     * Returns true if the simulated bot passenger meets the senior citizen age threshold (60+).
+     */
+    public boolean isSeniorPassenger() {
+        return botAge >= 60;
+    }
+
+    /**
      * Returns true if a non-empty PNR reference is attached to this event.
      */
     public boolean hasPnr() {

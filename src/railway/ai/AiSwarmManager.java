@@ -371,6 +371,27 @@ public class AiSwarmManager {
     }
 
     /**
+     * Returns the count of retained confirmed booking events in the ring buffer.
+     */
+    public int getConfirmedEventCount() {
+        return getEventCountByType("BOOKING_CONFIRMED");
+    }
+
+    /**
+     * Returns the count of retained waiting-list placement events in the ring buffer.
+     */
+    public int getWaitingListEventCount() {
+        return getEventCountByType("WAITING_LIST");
+    }
+
+    /**
+     * Returns the count of retained cancellation events in the ring buffer.
+     */
+    public int getCancelledEventCount() {
+        return getEventCountByType("CANCELLED");
+    }
+
+    /**
      * Returns up to {@code limit} most recent AI events targeting the specified train number.
      */
     public List<AiEvent> getRecentEventsByTrain(String trainNumber, int limit) {
