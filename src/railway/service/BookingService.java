@@ -409,6 +409,20 @@ public class BookingService {
         return recentActionsStack;
     }
 
+    /**
+     * Returns the number of recent booking/cancellation actions recorded on the audit stack.
+     */
+    public int getRecentActionCount() {
+        return recentActionsStack.size();
+    }
+
+    /**
+     * Returns the current waiting-list depth for the specified train number.
+     */
+    public synchronized int getWaitingListCountByTrain(String trainNumber) {
+        return getWaitingList(trainNumber).size();
+    }
+
     public List<Booking> getBookingHistory() {
         return bookingRepository.findAll();
     }
@@ -496,6 +510,16 @@ public class BookingService {
                 .mapToDouble(b -> Math.max(0.0, b.getFare() - b.getRefundAmount()))
                 .sum();
         return Math.round(net * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns total refunds issued across all cancelled bookings rounded to 2 decimals.
+     */
+    public double getTotalRefundsIssued() {
+        double total = bookingRepository.findAll().stream()
+                .mapToDouble(Booking::getRefundAmount)
+                .sum();
+        return Math.round(total * 100.0) / 100.0;
     }
 
     /**

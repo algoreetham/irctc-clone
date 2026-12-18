@@ -89,6 +89,27 @@ public class DemoPaymentService implements PaymentService {
     }
 
     /**
+     * Returns the payment failure/decline rate percentage (0.0 to 100.0), or 0.0 when no attempts exist.
+     */
+    public synchronized double getFailureRatePercent() {
+        int total = getTotalAttemptCount();
+        if (total == 0) {
+            return 0.0;
+        }
+        return Math.round((failedTransactions * 10000.0) / total) / 100.0;
+    }
+
+    /**
+     * Returns the average amount per successful transaction, or 0.0 if none succeeded yet.
+     */
+    public synchronized double getAverageTransactionAmount() {
+        if (successfulTransactions == 0) {
+            return 0.0;
+        }
+        return Math.round((totalProcessedAmount / successfulTransactions) * 100.0) / 100.0;
+    }
+
+    /**
      * Resets all payment telemetry counters back to zero.
      */
     public synchronized void resetMetrics() {
