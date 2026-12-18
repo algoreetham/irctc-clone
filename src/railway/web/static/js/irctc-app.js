@@ -924,9 +924,12 @@ function escapeHtmlText(str) {
         .replace(/"/g, '&quot;');
 }
 
+let activeScheduleTrainNumber = null;
+
 async function openScheduleModal(trainNumber) {
     const modal = document.getElementById('schedule-modal');
     if (!modal) return;
+    activeScheduleTrainNumber = trainNumber;
 
     const titleEl = document.getElementById('schedule-modal-title');
     const subtitleEl = document.getElementById('schedule-modal-subtitle');
@@ -1044,9 +1047,14 @@ async function refreshLiveStatus(trainNumber, progress) {
                 ? `<span class="schedule-live-stop-pill next">Next: ${escapeHtmlText(d.nextStop.stationCode)} (${escapeHtmlText(d.nextStop.stationName)})</span>`
                 : '';
             const totalKm = Number(d.totalDistanceKm) || 0;
-            const coveredKm = totalKm > 0 ? Math.round((Number(d.progress || 0) / 100) * totalKm) : 0;
+            const coveredKm = typeof d.coveredDistanceKm === 'number'
+                ? d.coveredDistanceKm
+                : (totalKm > 0 ? Math.round((Number(d.progress || 0) / 100) * totalKm) : 0);
+            const remainingKm = typeof d.remainingDistanceKm === 'number'
+                ? d.remainingDistanceKm
+                : Math.max(0, totalKm - coveredKm);
             const distBadge = totalKm > 0
-                ? `<span class="schedule-live-stop-pill distance">Covered: ${coveredKm} / ${totalKm} km</span>`
+                ? `<span class="schedule-live-stop-pill distance">Covered: ${coveredKm} / ${totalKm} km (${remainingKm} km left)</span>`
                 : '';
             liveBanner.innerHTML = `<div>📡 <strong>LIVE STATUS (${d.progress}%):</strong> ${escapeHtmlText(d.status)}</div>`
                 + ((curBadge || nextBadge || distBadge) ? `<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">${curBadge}${nextBadge}${distBadge}</div>` : '');
@@ -1058,6 +1066,23 @@ async function refreshLiveStatus(trainNumber, progress) {
         }
     } catch (err) {
         liveBanner.textContent = 'Unable to fetch live status.';
+    }
+}
+
+function setScheduleProgressPreset(progressPct) {
+    const clamped = Math.max(0, Math.min(100, Number(progressPct) || 0));
+    const slider = document.getElementById('schedule-progress-slider');
+    const progressVal = document.getElementById('schedule-progress-val');
+    if (slider) {
+        slider.value = String(clamped);
+        slider.setAttribute('aria-valuenow', String(clamped));
+    }
+    if (progressVal) {
+        progressVal.textContent = `${clamped}%`;
+    }
+    highlightScheduleStopAtProgress(clamped);
+    if (activeScheduleTrainNumber) {
+        refreshLiveStatus(activeScheduleTrainNumber, clamped);
     }
 }
 

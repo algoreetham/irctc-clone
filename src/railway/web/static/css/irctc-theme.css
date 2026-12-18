@@ -2297,6 +2297,13 @@ select:focus {
     accent-color: var(--azure-bright);
 }
 
+.schedule-presets-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
 .schedule-row-active {
     background: rgba(244, 114, 30, 0.2) !important;
 }

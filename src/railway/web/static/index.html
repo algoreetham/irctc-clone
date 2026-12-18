@@ -895,6 +895,13 @@
                 <label for="schedule-progress-slider">Simulated Journey Progress: <span id="schedule-progress-val">45%</span></label>
                 <input type="range" id="schedule-progress-slider" min="0" max="100" value="45" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45">
             </div>
+            <div class="schedule-presets-row" role="group" aria-label="Quick journey progress presets">
+                <button type="button" class="chip-btn" onclick="setScheduleProgressPreset(0)">Origin 0%</button>
+                <button type="button" class="chip-btn" onclick="setScheduleProgressPreset(25)">25%</button>
+                <button type="button" class="chip-btn" onclick="setScheduleProgressPreset(50)">Midway 50%</button>
+                <button type="button" class="chip-btn" onclick="setScheduleProgressPreset(75)">75%</button>
+                <button type="button" class="chip-btn" onclick="setScheduleProgressPreset(100)">Arrived 100%</button>
+            </div>
             <div style="max-height:340px; overflow-y:auto;">
                 <table class="ers-table">
                     <thead><tr><th>#</th><th>Code</th><th>Station</th><th>Arr</th><th>Dep</th><th>Halt</th><th>Dist</th><th>Day</th></tr></thead>
