@@ -145,6 +145,13 @@ public class MultiModalService {
             this.stops = stops;
             this.minutes = minutes;
         }
+
+        /**
+         * Formats this leg's travel time rounded up to the nearest minute (e.g., {@code "14m"}).
+         */
+        public String getFormattedDuration() {
+            return formatDurationMinutes((int) Math.ceil(Math.max(0.0, minutes)));
+        }
     }
 
     public static class MetroRouteResult {
@@ -223,6 +230,13 @@ public class MultiModalService {
             }
             return Math.round((distanceCharge / distanceKm) * 100.0) / 100.0;
         }
+
+        /**
+         * Formats estimated cab journey duration as a readable string.
+         */
+        public String getFormattedDuration() {
+            return formatDurationMinutes(estimatedMinutes);
+        }
     }
 
     public static class MultiModalBooking {
@@ -252,6 +266,31 @@ public class MultiModalService {
             this.fare = fare;
             this.status = status;
             this.createdAt = createdAt;
+        }
+
+        /**
+         * Returns true when this multi-modal booking has status {@code CONFIRMED}.
+         */
+        public boolean isConfirmed() {
+            return "CONFIRMED".equalsIgnoreCase(status);
+        }
+
+        /**
+         * Returns a concise display badge label for the transport mode.
+         */
+        public String getModeBadge() {
+            if (mode == null) {
+                return "TRANSIT";
+            }
+            switch (mode.trim().toUpperCase()) {
+                case "FLIGHT": return "AIR";
+                case "METRO": return "METRO";
+                case "CAB": return "CAB";
+                case "HOTEL": return "STAY";
+                case "INTERCHANGE_TRAIN": return "RAIL+";
+                case "BUS": return "BUS";
+                default: return mode.trim().toUpperCase();
+            }
         }
     }
 

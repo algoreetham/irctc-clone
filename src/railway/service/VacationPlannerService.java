@@ -70,6 +70,16 @@ public class VacationPlannerService {
         public boolean hasAvailableRooms() {
             return availableRooms > 0;
         }
+
+        /**
+         * Returns the effective tax percentage applied over the base nightly room tariff.
+         */
+        public double getTaxRatePercent() {
+            if (pricePerNight <= 0.0) {
+                return 0.0;
+            }
+            return Math.round((tax / pricePerNight) * 10000.0) / 100.0;
+        }
     }
 
     public static class TouristPlace {
@@ -109,6 +119,13 @@ public class VacationPlannerService {
         public boolean isFreeEntry() {
             return entryFeeInr <= 0;
         }
+
+        /**
+         * Returns a readable entry fee label (e.g., {@code "Free"} or {@code "₹100"}).
+         */
+        public String getFormattedEntryFee() {
+            return isFreeEntry() ? "Free" : ("₹" + entryFeeInr);
+        }
     }
 
     public static class ItineraryDay {
@@ -120,6 +137,30 @@ public class VacationPlannerService {
             this.day = day;
             this.title = title;
             this.slots = slots;
+        }
+
+        /**
+         * Returns the number of scheduled activity slots on this day.
+         */
+        public int getSlotCount() {
+            return slots == null ? 0 : slots.size();
+        }
+
+        /**
+         * Sums planned sightseeing duration (in hours) across all slots on this day.
+         */
+        public double getTotalDurationHours() {
+            if (slots == null || slots.isEmpty()) {
+                return 0.0;
+            }
+            double total = 0.0;
+            for (Map<String, Object> slot : slots) {
+                Object hrs = slot != null ? slot.get("durationHrs") : null;
+                if (hrs instanceof Number) {
+                    total += ((Number) hrs).doubleValue();
+                }
+            }
+            return Math.round(total * 100.0) / 100.0;
         }
     }
 
