@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import railway.exception.RailwayException;
+import railway.model.BerthType;
 import railway.model.Booking;
+import railway.model.CoachLayout;
 import railway.model.Quota;
 import railway.model.StationStop;
 import railway.model.TicketClass;
@@ -166,5 +168,76 @@ public class TrainApiController {
     @GetMapping("/{number}/waiting-list")
     public ResponseEntity<ApiResponse<List<Booking>>> getWaitingList(@PathVariable String number) {
         return ResponseEntity.ok(ApiResponse.ok("Waiting list for " + number, bookingService.getWaitingList(number)));
+    }
+
+    @GetMapping("/{number}/fare-matrix")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getFareMatrix(
+            @PathVariable String number,
+            @RequestParam(defaultValue = "GENERAL") String quota,
+            @RequestParam(defaultValue = "30") int age,
+            @RequestParam(defaultValue = "1") int seats,
+            @RequestParam(required = false) String disabilityCard) {
+        if (age <= 0 || age > 120 || seats <= 0) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Age must be 1-120 and seats must be positive."));
+        }
+        Train train = trainService.getTrainByNumber(number);
+        if (train == null) {
+            return ResponseEntity.status(404).body(ApiResponse.error("Train not found: " + number));
+        }
+        try {
+            Map<TicketClass, FareCalculatorService.FareBreakdown> matrix =
+                    bookingService.estimateFareMatrix(number, age, Quota.fromString(quota), seats, disabilityCard);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("trainNumber", train.getNumber());
+            payload.put("trainName", train.getName());
+            payload.put("matrix", matrix);
+            return ResponseEntity.ok(ApiResponse.ok("Fare matrix", payload));
+        } catch (RailwayException ex) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(ex.getMessage()));
+        }
+    }
+
+    @GetMapping("/{number}/coach-preview")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getCoachPreview(
+            @PathVariable String number,
+            @RequestParam(required = false) String ticketClass,
+            @RequestParam(required = false) String coachId) {
+        Train train = trainService.getTrainByNumber(number);
+        if (train == null) {
+            return ResponseEntity.status(404).body(ApiResponse.error("Train not found: " + number));
+        }
+        TicketClass tc = train.getTrainType().isChairCarService() ? TicketClass.CHAIR_CAR : TicketClass.AC;
+        if (ticketClass != null && !ticketClass.trim().isEmpty()) {
+            TicketClass parsed = TicketClass.fromString(ticketClass);
+            if (parsed == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid ticketClass: " + ticketClass));
+            }
+            tc = parsed;
+        }
+        CoachLayout layout = CoachLayout.buildForClass(coachId, tc, train.getOccupancyPercent() / 100.0);
+        Map<String, Integer> availableByBerth = new LinkedHashMap<>();
+        availableByBerth.put("LB", layout.getAvailableCountByBerthType(BerthType.LOWER));
+        availableByBerth.put("MB", layout.getAvailableCountByBerthType(BerthType.MIDDLE));
+        availableByBerth.put("UB", layout.getAvailableCountByBerthType(BerthType.UPPER));
+        availableByBerth.put("SL", layout.getAvailableCountByBerthType(BerthType.SIDE_LOWER));
+        availableByBerth.put("SU", layout.getAvailableCountByBerthType(BerthType.SIDE_UPPER));
+        availableByBerth.put("WS", layout.getAvailableCountByBerthType(BerthType.WINDOW));
+        availableByBerth.put("MS", layout.getAvailableCountByBerthType(BerthType.MIDDLE_SEAT));
+        availableByBerth.put("AS", layout.getAvailableCountByBerthType(BerthType.AISLE));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("coachId", layout.getCoachId());
+        payload.put("ticketClass", tc.name());
+        payload.put("shortCode", tc.getShortCode());
+        payload.put("displayName", tc.getDisplayName());
+        payload.put("rakeType", layout.getRakeType());
+        payload.put("totalSeats", layout.getTotalSeats());
+        payload.put("availableSeats", layout.getAvailableSeats());
+        payload.put("bookedSeats", layout.getBookedSeats());
+        payload.put("occupancyPercent", layout.getOccupancyPercent());
+        payload.put("full", layout.isFull());
+        payload.put("layoutDescription", layout.getLayoutDescription());
+        payload.put("availableByBerth", availableByBerth);
+        return ResponseEntity.ok(ApiResponse.ok("Coach preview", payload));
     }
 }

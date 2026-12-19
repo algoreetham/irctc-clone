@@ -33,10 +33,24 @@ public class ApiResponse<T> {
     }
 
     /**
+     * Convenience factory for an error response carrying optional diagnostic payload data.
+     */
+    public static <T> ApiResponse<T> error(String message, T data) {
+        return new ApiResponse<>(false, message, data);
+    }
+
+    /**
      * Returns true when this response carries a non-null payload.
      */
     public boolean hasData() {
         return data != null;
+    }
+
+    /**
+     * Returns true when this response contains a non-blank status or error message.
+     */
+    public boolean hasMessage() {
+        return message != null && !message.trim().isEmpty();
     }
 
     public boolean isSuccess() {

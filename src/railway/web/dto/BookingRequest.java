@@ -130,4 +130,13 @@ public class BookingRequest {
         if (preferredSeats != null) preferredSeats = preferredSeats.trim();
         quota = getEffectiveQuota();
     }
+
+    /**
+     * Returns a concise single-line summary suitable for logging or confirmation previews.
+     */
+    public String getSummaryLabel() {
+        String num = (trainNumber != null && !trainNumber.trim().isEmpty()) ? trainNumber.trim().toUpperCase() : "UNKNOWN";
+        String cls = (ticketClass != null) ? ticketClass.getShortCode() : "GN";
+        return num + " | " + cls + " | " + getEffectiveQuota() + " | " + seatCount + " seat(s)";
+    }
 }

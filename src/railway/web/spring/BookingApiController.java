@@ -1,6 +1,8 @@
 package railway.web.spring;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -15,6 +17,7 @@ import railway.exception.BookingNotFoundException;
 import railway.exception.RailwayException;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.Quota;
 import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.DemoPaymentService;
@@ -61,6 +64,32 @@ public class BookingApiController {
         } finally {
             paymentService.setSimulateFailure(false);
         }
+    }
+
+    @GetMapping("/stats")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBookingStats() {
+        int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
+        int wl = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
+        int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
+        int active = bookingService.getActiveBookingCount();
+        int tatkalCount = bookingService.getBookingCountByQuota(Quota.TATKAL)
+                + bookingService.getBookingCountByQuota(Quota.PREMIUM_TATKAL);
+        int seniorCount = bookingService.getBookingCountByQuota(Quota.SENIOR_CITIZEN);
+        int divyangCount = bookingService.getBookingCountByQuota(Quota.DIVYANGJAN);
+        Booking latest = bookingService.getLatestBooking();
+
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("total", confirmed + wl + cancelled);
+        stats.put("confirmed", confirmed);
+        stats.put("waitingList", wl);
+        stats.put("cancelled", cancelled);
+        stats.put("active", active);
+        stats.put("tatkalCount", tatkalCount);
+        stats.put("seniorCount", seniorCount);
+        stats.put("divyangCount", divyangCount);
+        stats.put("latestPnr", latest != null ? latest.getPnr() : "");
+        stats.put("netRevenue", bookingService.getTotalCollectedRevenue());
+        return ResponseEntity.ok(ApiResponse.ok("Booking stats", stats));
     }
 
     @GetMapping("/{pnr}")
