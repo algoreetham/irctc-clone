@@ -172,12 +172,12 @@ public class MultiModalJsonUtil {
             first = false;
             sb.append(String.format(Locale.ROOT,
                     "{\"busId\":\"%s\",\"operator\":\"%s\",\"busType\":\"%s\",\"sourceCity\":\"%s\",\"destCity\":\"%s\"," +
-                    "\"departure24h\":\"%s\",\"arrival24h\":\"%s\",\"durationMinutes\":%d,\"distanceKm\":%d," +
+                    "\"departure24h\":\"%s\",\"arrival24h\":\"%s\",\"durationMinutes\":%d,\"formattedDuration\":\"%s\",\"distanceKm\":%d," +
                     "\"fare\":%.2f,\"availableSeats\":%d,\"available\":%b,\"amenities\":\"%s\",\"boardingPoints\":\"%s\",\"droppingPoints\":\"%s\"}",
                     JsonUtil.escape(b.busId), JsonUtil.escape(b.operator), JsonUtil.escape(b.busType),
                     JsonUtil.escape(b.sourceCity), JsonUtil.escape(b.destCity),
                     JsonUtil.escape(b.departure24h), JsonUtil.escape(b.arrival24h),
-                    b.durationMinutes, b.distanceKm, b.fare, b.availableSeats, b.isAvailable(),
+                    b.durationMinutes, JsonUtil.escape(b.getFormattedDuration()), b.distanceKm, b.fare, b.availableSeats, b.isAvailable(),
                     JsonUtil.escape(b.amenities), JsonUtil.escape(b.boardingPoints), JsonUtil.escape(b.droppingPoints)));
         }
         return sb.append("]").toString();
@@ -197,36 +197,38 @@ public class MultiModalJsonUtil {
             MultiModalService.MetroLeg l = r.legs.get(i);
             if (i > 0) legsSb.append(",");
             legsSb.append(String.format(Locale.ROOT,
-                    "{\"lineName\":\"%s\",\"fromStation\":\"%s\",\"toStation\":\"%s\",\"stops\":%d,\"minutes\":%.1f}",
+                    "{\"lineName\":\"%s\",\"fromStation\":\"%s\",\"toStation\":\"%s\",\"stops\":%d,\"minutes\":%.1f,\"formattedDuration\":\"%s\"}",
                     JsonUtil.escape(l.lineName), JsonUtil.escape(l.fromStation), JsonUtil.escape(l.toStation),
-                    l.stops, l.minutes));
+                    l.stops, l.minutes, JsonUtil.escape(l.getFormattedDuration())));
         }
         legsSb.append("]");
 
         return String.format(Locale.ROOT,
                 "{\"city\":\"%s\",\"fromStation\":\"%s\",\"toStation\":\"%s\",\"totalStations\":%d," +
-                "\"interchanges\":%d,\"estimatedMinutes\":%d,\"distanceKm\":%.1f,\"fare\":%.2f,\"stationPath\":%s,\"legs\":%s}",
+                "\"interchanges\":%d,\"directLine\":%b,\"estimatedMinutes\":%d,\"formattedDuration\":\"%s\",\"distanceKm\":%.1f,\"fare\":%.2f,\"stationPath\":%s,\"legs\":%s}",
                 JsonUtil.escape(r.city), JsonUtil.escape(r.fromStation), JsonUtil.escape(r.toStation),
-                r.totalStations, r.interchanges, r.estimatedMinutes, r.distanceKm, r.fare, pathSb, legsSb);
+                r.totalStations, r.interchanges, r.isDirectLine(), r.estimatedMinutes, JsonUtil.escape(r.getFormattedDuration()),
+                r.distanceKm, r.fare, pathSb, legsSb);
     }
 
     public static String toJson(MultiModalService.CabEstimate c) {
         if (c == null) return "null";
         return String.format(Locale.ROOT,
                 "{\"fromLabel\":\"%s\",\"toLabel\":\"%s\",\"vehicleType\":\"%s\",\"distanceKm\":%.1f," +
-                "\"estimatedMinutes\":%d,\"baseFare\":%.2f,\"distanceCharge\":%.2f,\"totalFare\":%.2f,\"pickupType\":\"%s\"}",
+                "\"estimatedMinutes\":%d,\"formattedDuration\":\"%s\",\"baseFare\":%.2f,\"distanceCharge\":%.2f,\"effectiveRatePerKm\":%.2f,\"totalFare\":%.2f,\"pickupType\":\"%s\"}",
                 JsonUtil.escape(c.fromLabel), JsonUtil.escape(c.toLabel), JsonUtil.escape(c.vehicleType),
-                c.distanceKm, c.estimatedMinutes, c.baseFare, c.distanceCharge, c.totalFare, JsonUtil.escape(c.pickupType));
+                c.distanceKm, c.estimatedMinutes, JsonUtil.escape(c.getFormattedDuration()),
+                c.baseFare, c.distanceCharge, c.getEffectiveRatePerKm(), c.totalFare, JsonUtil.escape(c.pickupType));
     }
 
     public static String toJson(MultiModalService.MultiModalBooking b) {
         if (b == null) return "null";
         return String.format(Locale.ROOT,
-                "{\"bookingRef\":\"%s\",\"mode\":\"%s\",\"title\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
-                "\"travelDate\":\"%s\",\"passengerName\":\"%s\",\"fare\":%.2f,\"status\":\"%s\",\"createdAt\":\"%s\"}",
-                JsonUtil.escape(b.bookingRef), JsonUtil.escape(b.mode), JsonUtil.escape(b.title),
+                "{\"bookingRef\":\"%s\",\"mode\":\"%s\",\"modeBadge\":\"%s\",\"title\":\"%s\",\"source\":\"%s\",\"destination\":\"%s\"," +
+                "\"travelDate\":\"%s\",\"passengerName\":\"%s\",\"fare\":%.2f,\"status\":\"%s\",\"confirmed\":%b,\"createdAt\":\"%s\"}",
+                JsonUtil.escape(b.bookingRef), JsonUtil.escape(b.mode), JsonUtil.escape(b.getModeBadge()), JsonUtil.escape(b.title),
                 JsonUtil.escape(b.source), JsonUtil.escape(b.destination), JsonUtil.escape(b.travelDate),
-                JsonUtil.escape(b.passengerName), b.fare, JsonUtil.escape(b.status), JsonUtil.escape(b.createdAt));
+                JsonUtil.escape(b.passengerName), b.fare, JsonUtil.escape(b.status), b.isConfirmed(), JsonUtil.escape(b.createdAt));
     }
 
     public static String multiModalBookingsToJson(List<MultiModalService.MultiModalBooking> list) {
@@ -248,10 +250,11 @@ public class MultiModalJsonUtil {
             roomsSb.append(String.format(Locale.ROOT,
                     "{\"id\":%d,\"name\":\"%s\",\"city\":\"%s\",\"location\":\"%s\",\"landmark\":\"%s\"," +
                     "\"distanceKm\":%.1f,\"starRating\":%d,\"reviewRating\":%.1f,\"reviewCount\":%d," +
-                    "\"roomType\":\"%s\",\"pricePerNight\":%.2f,\"tax\":%.2f,\"amenities\":\"%s\",\"availableRooms\":%d}",
+                    "\"roomType\":\"%s\",\"pricePerNight\":%.2f,\"tax\":%.2f,\"totalNightlyRate\":%.2f,\"amenities\":\"%s\",\"availableRooms\":%d,\"available\":%b}",
                     h.id, JsonUtil.escape(h.name), JsonUtil.escape(h.city), JsonUtil.escape(h.location),
                     JsonUtil.escape(h.landmark), h.distanceKm, h.starRating, h.reviewRating, h.reviewCount,
-                    JsonUtil.escape(h.roomType), h.pricePerNight, h.tax, JsonUtil.escape(h.amenities), h.availableRooms));
+                    JsonUtil.escape(h.roomType), h.pricePerNight, h.tax, h.getTotalNightlyRate(), JsonUtil.escape(h.amenities),
+                    h.availableRooms, h.hasAvailableRooms()));
         }
         roomsSb.append("]");
 
@@ -261,11 +264,12 @@ public class MultiModalJsonUtil {
             if (i > 0) placesSb.append(",");
             placesSb.append(String.format(Locale.ROOT,
                     "{\"id\":%d,\"name\":\"%s\",\"city\":\"%s\",\"state\":\"%s\",\"category\":\"%s\"," +
-                    "\"significance\":\"%s\",\"rating\":%.1f,\"reviewsLakhs\":%.2f,\"entryFeeInr\":%d," +
+                    "\"significance\":\"%s\",\"rating\":%.1f,\"reviewsLakhs\":%.2f,\"entryFeeInr\":%d,\"freeEntry\":%b,\"formattedEntryFee\":\"%s\"," +
                     "\"visitHours\":%.1f,\"weeklyOff\":\"%s\",\"bestTime\":\"%s\"}",
                     tp.id, JsonUtil.escape(tp.name), JsonUtil.escape(tp.city), JsonUtil.escape(tp.state),
                     JsonUtil.escape(tp.category), JsonUtil.escape(tp.significance), tp.rating, tp.reviewsLakhs,
-                    tp.entryFeeInr, tp.visitHours, JsonUtil.escape(tp.weeklyOff), JsonUtil.escape(tp.bestTime)));
+                    tp.entryFeeInr, tp.isFreeEntry(), JsonUtil.escape(tp.getFormattedEntryFee()),
+                    tp.visitHours, JsonUtil.escape(tp.weeklyOff), JsonUtil.escape(tp.bestTime)));
         }
         placesSb.append("]");
 
