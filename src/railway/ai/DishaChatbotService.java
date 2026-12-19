@@ -1026,25 +1026,28 @@ public class DishaChatbotService {
         }
 
         // 7D. NETWORK & SYSTEM STATS
-        if (msg.contains("network stats") || msg.contains("system stats") || msg.contains("total seats") || msg.contains("dashboard stats")) {
+        if (msg.contains("network stats") || msg.contains("system stats") || msg.contains("total seats")
+                || msg.contains("dashboard stats") || msg.contains("revenue") || msg.contains("refunds issued")) {
             int trainCount = trainService.getTrainCount();
+            int totalCapacity = trainService.getTotalSeatCapacityAcrossNetwork();
             int totalAvail = trainService.getTotalAvailableSeatsAcrossNetwork();
             int occupancyPct = trainService.getNetworkOccupancyPercent();
             int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
             int waitlisted = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
             int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
             double netRevenue = bookingService.getTotalCollectedRevenue();
+            double totalRefunds = bookingService.getTotalRefundsIssued();
 
             String reply = String.format(
                 "📈 **Indian Railways Network Telemetry:**\n\n" +
                 "- **Active Trains:** %d services\n" +
-                "- **Available Berths Across Network:** %d seats (%d%% occupied)\n" +
+                "- **Available Berths Across Network:** %d / %d seats (%d%% occupied)\n" +
                 "- **Bookings:** %d Confirmed | %d Waitlisted | %d Cancelled\n" +
-                "- **Net Collected Fare:** ₹%.2f",
-                trainCount, totalAvail, occupancyPct, confirmed, waitlisted, cancelled, netRevenue
+                "- **Net Collected Fare:** ₹%.2f | **Refunds Issued:** ₹%.2f",
+                trainCount, totalAvail, totalCapacity, occupancyPct, confirmed, waitlisted, cancelled, netRevenue, totalRefunds
             );
             return new ChatResponse(reply, "NETWORK_STATS", null, null,
-                Arrays.asList("Show all trains", "Show my bookings summary", "Fastest train"));
+                Arrays.asList("Show available trains", "Show my bookings summary", "Fastest train"));
         }
 
         // 7E. AVAILABLE TRAINS WITH OPEN SEATS
@@ -1085,6 +1088,22 @@ public class DishaChatbotService {
             }
             return new ChatResponse(sb.toString(), "ALL_TRAINS", null, null,
                 Arrays.asList("Bengaluru to Chennai trains", "⚡ Tatkal Rush on DEMO101", "Senior Citizen Discount"));
+        }
+
+        // 9. CAPABILITIES / HELP GUIDE
+        if (msg.contains("help") || msg.contains("what can you do") || msg.contains("commands")
+                || msg.equals("menu") || msg.contains("features")) {
+            return new ChatResponse(
+                "🧭 **Ask DISHA 2.0 Command & Capabilities Guide:**\n\n" +
+                "- **Train & Corridor Search:** *\"Bengaluru to Chennai trains\"*, *\"Corridor between SBC and KPD\"*, *\"Show available trains\"*\n" +
+                "- **Live Running & Schedules:** *\"Schedule of DEMO101\"*, *\"Live status of VB20607\"*, *\"How long does VB20607 take\"*\n" +
+                "- **Fares, Quotas & Coaches:** *\"Compare classes on DEMO101\"*, *\"Coach layout for 3A\"*, *\"Divyangjan concession\"*\n" +
+                "- **PNR & Telemetry:** *\"Latest booking\"*, *\"Refund for PNR-1001\"*, *\"Network stats\"*, *\"Trigger Tatkal Rush on DEMO101\"*",
+                "DISHA_HELP",
+                null,
+                null,
+                Arrays.asList("Show available trains", "Compare classes on DEMO101", "Show network stats", "Latest booking")
+            );
         }
 
         // DEFAULT FALLBACK
