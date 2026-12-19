@@ -15,6 +15,6 @@ public class SleeperTicket extends Ticket {
         double base = getTrain().getBaseFare();
         double multiplier = getTicketClass().getFareMultiplier();
         double discount = getPassenger().getFareDiscountFactor();
-        return base * multiplier * discount * getSeatCount();
+        return Math.round(base * multiplier * discount * getSeatCount() * 100.0) / 100.0;
     }
 }
