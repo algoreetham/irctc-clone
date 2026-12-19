@@ -78,6 +78,24 @@ public class TatkalTicket extends Ticket {
         return tatkalSurcharge;
     }
 
+    /**
+     * Returns the pre-surcharge base fare portion across all seats in INR.
+     */
+    public double getBaseFareTotal() {
+        return Math.round(getTrain().getBaseFare() * getTicketClass().getFareMultiplier() * getSeatCount() * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns the percentage of total fare contributed by the mandatory Tatkal surcharge.
+     */
+    public double getSurchargeSharePercent() {
+        double total = calculateFare();
+        if (total <= 0.0) {
+            return 0.0;
+        }
+        return Math.round((tatkalSurcharge / total) * 10000.0) / 100.0;
+    }
+
     @Override
     public void printSummary() {
         super.printSummary();

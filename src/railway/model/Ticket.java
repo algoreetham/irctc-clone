@@ -119,6 +119,20 @@ public abstract class Ticket {
         return passenger.hasConcession();
     }
 
+    /**
+     * Returns true when this ticket carries a mandatory Tatkal surcharge (i.e., is a {@link TatkalTicket}).
+     */
+    public boolean hasTatkalSurcharge() {
+        return this instanceof TatkalTicket;
+    }
+
+    /**
+     * Returns the gross undiscounted base fare across all seats before concessions or surcharges.
+     */
+    public double getBaseGrossFare() {
+        return Math.round(train.getBaseFare() * ticketClass.getFareMultiplier() * seatCount * 100.0) / 100.0;
+    }
+
     public void printSummary() {
         System.out.println("PNR: " + pnr);
         System.out.println("Passenger: " + passenger.getName() + " (" + passenger.getCategory() + ")");

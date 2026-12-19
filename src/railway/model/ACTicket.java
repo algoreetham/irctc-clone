@@ -21,6 +21,21 @@ public class ACTicket extends Ticket {
         return ticketClass;
     }
 
+    /**
+     * Returns true if this ticket represents a premium cabin class ({@code 1A}, {@code 2A}, or {@code EC}).
+     */
+    public boolean isPremiumAcClass() {
+        TicketClass tc = getTicketClass();
+        return tc == TicketClass.FIRST_AC || tc == TicketClass.SECOND_AC || tc == TicketClass.EXECUTIVE_CHAIR_CAR;
+    }
+
+    /**
+     * Returns a concise display label combining AC class short code and tier category.
+     */
+    public String getClassTierLabel() {
+        return getTicketClass().getShortCode() + (isPremiumAcClass() ? " Premium AC" : " Standard AC");
+    }
+
     @Override
     public double calculateFare() {
         double base = getTrain().getBaseFare();
