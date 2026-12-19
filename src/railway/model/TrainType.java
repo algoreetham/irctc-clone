@@ -47,6 +47,16 @@ public enum TrainType {
     }
 
     /**
+     * Returns a concise fare tier label ({@code "Dynamic Premium"}, {@code "Superfast Premium"}, or {@code "Standard"}).
+     */
+    public String getFareTierLabel() {
+        if (this == VANDE_BHARAT) {
+            return "Dynamic Premium";
+        }
+        return isPremiumService() ? "Superfast Premium" : "Standard";
+    }
+
+    /**
      * Estimates journey duration in minutes for a route of {@code distanceKm} based on a 65 km/h baseline scaled by {@link #getSpeedFactor()}.
      */
     public int estimateDurationMinutes(int distanceKm) {

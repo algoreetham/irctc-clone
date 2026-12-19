@@ -37,6 +37,13 @@ public enum BookingStatus {
     }
 
     /**
+     * Returns true if this status allows a user-initiated cancellation transition.
+     */
+    public boolean isCancellable() {
+        return isActiveState();
+    }
+
+    /**
      * Returns the UI badge CSS class corresponding to this booking lifecycle state.
      */
     public String getBadgeCssClass() {

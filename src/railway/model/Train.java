@@ -167,6 +167,22 @@ public class Train {
     }
 
     /**
+     * Returns a formatted departure-to-arrival timing window (e.g., {@code "06:00 AM -> 11:30 AM"}).
+     */
+    public String getTimingSummary() {
+        String dep = (departureTime != null && !departureTime.trim().isEmpty()) ? departureTime.trim() : "--";
+        String arr = (arrivalTime != null && !arrivalTime.trim().isEmpty()) ? arrivalTime.trim() : "--";
+        return dep + " -> " + arr;
+    }
+
+    /**
+     * Returns a formatted INR base fare label (e.g., {@code "₹450.00"}).
+     */
+    public String getBaseFareLabel() {
+        return String.format(java.util.Locale.ROOT, "₹%.2f", baseFare);
+    }
+
+    /**
      * Returns true when all seats on the train are currently reserved.
      */
     public synchronized boolean isFull() {

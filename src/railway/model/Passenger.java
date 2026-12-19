@@ -88,6 +88,20 @@ public class Passenger {
     }
 
     /**
+     * Returns uppercase initials derived from the passenger's name (up to 2 characters, e.g., {@code "AR"}).
+     */
+    public String getInitials() {
+        String[] parts = name.trim().split("\\s+");
+        if (parts.length == 0 || parts[0].isEmpty()) {
+            return "";
+        }
+        if (parts.length == 1) {
+            return parts[0].substring(0, 1).toUpperCase();
+        }
+        return (parts[0].substring(0, 1) + parts[parts.length - 1].substring(0, 1)).toUpperCase();
+    }
+
+    /**
      * Returns a concise age-group classification label ("Child", "Senior Citizen", or "Adult").
      */
     public String getAgeGroupLabel() {
