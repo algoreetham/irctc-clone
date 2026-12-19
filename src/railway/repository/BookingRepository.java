@@ -49,6 +49,47 @@ public interface BookingRepository {
     }
 
     /**
+     * Returns true when a booking with the given PNR exists in the repository.
+     */
+    default boolean existsByPnr(String pnr) {
+        if (pnr == null || pnr.trim().isEmpty()) {
+            return false;
+        }
+        return findByPnr(pnr.trim()) != null;
+    }
+
+    /**
+     * Returns bookings matching {@code status}, or all bookings when {@code status} is null.
+     */
+    default List<Booking> findByStatus(BookingStatus status) {
+        List<Booking> all = findAll();
+        if (all == null) {
+            return Collections.emptyList();
+        }
+        if (status == null) {
+            return all;
+        }
+        return all.stream()
+                .filter(b -> b != null && b.getStatus() == status)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns total gross revenue across all {@link BookingStatus#CONFIRMED} bookings rounded to 2 decimal places.
+     */
+    default double totalConfirmedRevenue() {
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return 0.0;
+        }
+        double sum = all.stream()
+                .filter(b -> b != null && b.getStatus() == BookingStatus.CONFIRMED)
+                .mapToDouble(Booking::getFare)
+                .sum();
+        return Math.round(sum * 100.0) / 100.0;
+    }
+
+    /**
      * Returns bookings associated with the given train number (case-insensitive).
      */
     default List<Booking> findByTrainNumber(String trainNumber) {
