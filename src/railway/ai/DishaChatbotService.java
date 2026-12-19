@@ -870,8 +870,9 @@ public class DishaChatbotService {
             );
         }
 
-        // 6B. REFUND & CANCELLATION POLICY
-        if (msg.contains("refund") || msg.contains("cancellation fee") || msg.contains("cancel rule") || msg.contains("clerkage")) {
+        // 6B. REFUND & CANCELLATION POLICY (exclude network telemetry queries like "refunds issued")
+        if (!msg.contains("refunds issued")
+                && (msg.contains("refund") || msg.contains("cancellation fee") || msg.contains("cancel rule") || msg.contains("clerkage"))) {
             return new ChatResponse(
                 String.format(
                     "💸 **IRCTC Tiered Cancellation & Refund Policy (`CancellationPolicy`):**\n\n" +
