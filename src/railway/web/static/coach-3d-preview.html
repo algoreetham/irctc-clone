@@ -84,25 +84,25 @@
                 <p id="model-subtitle">Loading PBR .glb mesh...</p>
             </div>
         </div>
-        <div class="class-pills" id="class-switcher">
-            <button class="pill-btn active" data-cls="1A">1A First AC</button>
-            <button class="pill-btn" data-cls="2A">2A Second AC</button>
-            <button class="pill-btn" data-cls="3A">3A AC 3-Tier</button>
-            <button class="pill-btn" data-cls="SL">SL Sleeper</button>
-            <button class="pill-btn" data-cls="CC">CC Chair Car</button>
-            <button class="pill-btn" data-cls="GS">GS Unreserved</button>
+        <div class="class-pills" id="class-switcher" role="group" aria-label="Coach class selector">
+            <button type="button" class="pill-btn active" data-cls="1A" aria-pressed="true">1A First AC</button>
+            <button type="button" class="pill-btn" data-cls="2A" aria-pressed="false">2A Second AC</button>
+            <button type="button" class="pill-btn" data-cls="3A" aria-pressed="false">3A AC 3-Tier</button>
+            <button type="button" class="pill-btn" data-cls="SL" aria-pressed="false">SL Sleeper</button>
+            <button type="button" class="pill-btn" data-cls="CC" aria-pressed="false">CC Chair Car</button>
+            <button type="button" class="pill-btn" data-cls="GS" aria-pressed="false">GS Unreserved</button>
         </div>
-        <div class="hud-actions">
-            <button class="cam-btn active" data-cam="inside">Inside Bay</button>
-            <button class="cam-btn" data-cam="aisle">Corridor View</button>
-            <button class="cam-btn" data-cam="cutaway">3/4 Cutaway</button>
-            <a class="cam-btn" id="dl-glb-link" href="/assets/models/lhb_1a.glb" download>Download .GLB</a>
-            <a class="cam-btn" href="/">← Portal</a>
+        <div class="hud-actions" role="group" aria-label="Camera presets and navigation">
+            <button type="button" class="cam-btn active" data-cam="inside" aria-pressed="true">Inside Bay</button>
+            <button type="button" class="cam-btn" data-cam="aisle" aria-pressed="false">Corridor View</button>
+            <button type="button" class="cam-btn" data-cam="cutaway" aria-pressed="false">3/4 Cutaway</button>
+            <a class="cam-btn" id="dl-glb-link" href="/assets/models/lhb_1a.glb" download aria-label="Download active coach GLB model">Download .GLB</a>
+            <a class="cam-btn" href="/" aria-label="Return to IRCTC portal">← Portal</a>
         </div>
     </header>
 
-    <div id="loading-overlay" class="loading-tag">Loading high-detail LHB .glb interior...</div>
-    <canvas id="studio-canvas"></canvas>
+    <div id="loading-overlay" class="loading-tag" role="status" aria-live="polite">Loading high-detail LHB .glb interior...</div>
+    <canvas id="studio-canvas" aria-label="Interactive 3D LHB coach interior preview"></canvas>
 
     <footer class="hud-bottom">
         <div id="feature-caption">1A Private Coupe • Teak sliding pocket door, vanity mirror, pleated silk curtains, terracotta diamond moquette & warm LED coves</div>
@@ -253,16 +253,24 @@
 
         document.querySelectorAll('#class-switcher .pill-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                document.querySelectorAll('#class-switcher .pill-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('#class-switcher .pill-btn').forEach(b => {
+                    b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
+                });
                 btn.classList.add('active');
+                btn.setAttribute('aria-pressed', 'true');
                 loadClassModel(btn.dataset.cls);
             });
         });
 
         document.querySelectorAll('.hud-actions .cam-btn[data-cam]').forEach(btn => {
             btn.addEventListener('click', () => {
-                document.querySelectorAll('.hud-actions .cam-btn[data-cam]').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.hud-actions .cam-btn[data-cam]').forEach(b => {
+                    b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
+                });
                 btn.classList.add('active');
+                btn.setAttribute('aria-pressed', 'true');
                 applyCamPreset(btn.dataset.cam);
             });
         });
@@ -288,7 +296,9 @@
         if (urlCls && META[urlCls.toUpperCase()]) {
             activeClass = urlCls.toUpperCase();
             document.querySelectorAll('#class-switcher .pill-btn').forEach(b => {
-                b.classList.toggle('active', b.dataset.cls === activeClass);
+                const isActive = b.dataset.cls === activeClass;
+                b.classList.toggle('active', isActive);
+                b.setAttribute('aria-pressed', String(isActive));
             });
         }
         loadClassModel(activeClass);

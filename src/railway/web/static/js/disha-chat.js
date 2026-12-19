@@ -178,6 +178,24 @@ function appendDishaMessage(text, sender) {
 
     const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     msgElem.innerHTML = `${formatted}<span class="disha-msg-time" aria-hidden="true">${timeLabel}</span>`;
+    if (sender === 'bot') {
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'disha-copy-btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.setAttribute('aria-label', 'Copy DISHA reply to clipboard');
+        copyBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(String(text || ''));
+                copyBtn.textContent = 'Copied';
+                setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+            } catch (_) {
+                copyBtn.textContent = 'Failed';
+                setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+            }
+        });
+        msgElem.appendChild(copyBtn);
+    }
     messagesArea.appendChild(msgElem);
     messagesArea.scrollTop = messagesArea.scrollHeight;
 }
