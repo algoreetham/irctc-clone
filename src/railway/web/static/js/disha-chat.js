@@ -14,6 +14,7 @@ function initDishaChat() {
     const trigger = document.getElementById('disha-trigger');
     const dialog = document.getElementById('disha-dialog');
     const closeBtn = document.getElementById('disha-close');
+    const helpBtn = document.getElementById('disha-help-btn');
     const clearBtn = document.getElementById('disha-clear');
     const sendBtn = document.getElementById('disha-send');
     const input = document.getElementById('disha-input');
@@ -52,6 +53,15 @@ function initDishaChat() {
             trigger.focus();
         }
     });
+
+    if (helpBtn) {
+        helpBtn.addEventListener('click', () => {
+            if (dishaRequestInFlight) return;
+            dishaInitialized = true;
+            appendDishaMessage('What can you do?', 'user');
+            sendToDisha('what can you do');
+        });
+    }
 
     if (clearBtn) {
         clearBtn.addEventListener('click', () => {

@@ -2219,6 +2219,49 @@ select:focus {
     color: var(--sky-accent);
 }
 
+.fare-matrix-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fare-matrix-wrap > .chip-btn {
+    align-self: flex-start;
+}
+
+.fare-matrix-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+}
+
+.fare-matrix-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-primary);
+    cursor: pointer;
+    text-align: left;
+    font-size: 11px;
+    transition: all 0.16s ease;
+}
+
+.fare-matrix-card:hover,
+.fare-matrix-card.active {
+    border-color: var(--azure-bright);
+    background: rgba(244, 114, 30, 0.18);
+}
+
+.fare-matrix-card strong {
+    color: var(--sky-accent);
+    font-size: 12px;
+}
+
 .ers-top-meta {
     display: flex;
     justify-content: space-between;

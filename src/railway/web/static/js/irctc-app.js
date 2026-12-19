@@ -766,6 +766,72 @@ async function updateModalFarePreview() {
     } catch (err) {
         // Silent fallback if server is unreachable during preview
     }
+    const matrixEl = document.getElementById('modal-fare-matrix');
+    if (matrixEl && !matrixEl.classList.contains('hidden')) {
+        loadBookingFareMatrix();
+    }
+}
+
+async function toggleBookingFareMatrix() {
+    const matrixEl = document.getElementById('modal-fare-matrix');
+    const toggleBtn = document.getElementById('btn-compare-fare-matrix');
+    if (!matrixEl || !toggleBtn) return;
+
+    const nowHidden = matrixEl.classList.toggle('hidden');
+    toggleBtn.setAttribute('aria-expanded', String(!nowHidden));
+    toggleBtn.textContent = nowHidden ? '⚖️ Compare All Classes' : '⚖️ Hide Class Matrix';
+    if (!nowHidden) {
+        await loadBookingFareMatrix();
+    }
+}
+
+async function loadBookingFareMatrix() {
+    const matrixEl = document.getElementById('modal-fare-matrix');
+    const trainInput = document.getElementById('book-train-number');
+    if (!matrixEl || !trainInput || !trainInput.value) return;
+
+    const trainNumber = trainInput.value;
+    const activeClass = document.getElementById('book-ticket-class')?.value || 'GENERAL';
+    const quota = document.getElementById('book-quota')?.value || 'GENERAL';
+    const ageVal = parseInt(document.getElementById('book-passenger-age')?.value || '30', 10);
+    const age = Number.isFinite(ageVal) && ageVal > 0 ? Math.min(120, ageVal) : 30;
+    const seatsVal = parseInt(document.getElementById('book-seat-count')?.value || '1', 10);
+    const seats = Number.isFinite(seatsVal) && seatsVal > 0 ? seatsVal : 1;
+    const rawUdid = document.getElementById('book-udid-card')?.value?.trim() || '';
+    const disabilityCard = quota === 'DIVYANGJAN' ? (rawUdid || 'UDID-PREVIEW') : '';
+
+    matrixEl.innerHTML = '<span style="font-size:11.5px; color:var(--text-muted);">Loading class fares...</span>';
+    try {
+        let url = `/api/trains/${encodeURIComponent(trainNumber)}/fare-matrix?quota=${encodeURIComponent(quota)}&age=${age}&seats=${seats}`;
+        if (disabilityCard) url += `&disabilityCard=${encodeURIComponent(disabilityCard)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        const classes = (json.success && json.data && Array.isArray(json.data.classes)) ? json.data.classes : [];
+        if (classes.length === 0) {
+            matrixEl.innerHTML = '<span style="font-size:11.5px; color:var(--text-muted);">Class comparison unavailable.</span>';
+            return;
+        }
+        matrixEl.innerHTML = classes.map(entry => {
+            const isSelected = entry.ticketClass === activeClass;
+            const total = entry.breakdown && typeof entry.breakdown.totalFare === 'number'
+                ? entry.breakdown.totalFare.toFixed(2)
+                : '--';
+            return `<button type="button" class="fare-matrix-card ${isSelected ? 'active' : ''}" onclick="selectClassFromFareMatrix('${escapeHtmlText(entry.ticketClass)}')">
+                <span>${escapeHtmlText(entry.shortCode)} &bull; ${entry.acClass ? 'AC' : 'Non-AC'}</span>
+                <strong>₹${total}</strong>
+            </button>`;
+        }).join('');
+    } catch (err) {
+        matrixEl.innerHTML = '<span style="font-size:11.5px; color:var(--text-muted);">Unable to load class comparison.</span>';
+    }
+}
+
+function selectClassFromFareMatrix(ticketClass) {
+    const clsSelect = document.getElementById('book-ticket-class');
+    if (clsSelect && ticketClass) {
+        clsSelect.value = ticketClass;
+        updateModalFarePreview();
+    }
 }
 
 function initBookingForm() {
@@ -871,6 +937,16 @@ function openBookingModal(trainNumber, ticketClass = 'GENERAL', preselectedSeats
 
     document.getElementById('book-train-number').value = trainNumber;
     document.getElementById('book-ticket-class').value = ticketClass;
+    const matrixEl = document.getElementById('modal-fare-matrix');
+    const matrixToggleBtn = document.getElementById('btn-compare-fare-matrix');
+    if (matrixEl) {
+        matrixEl.classList.add('hidden');
+        matrixEl.innerHTML = '';
+    }
+    if (matrixToggleBtn) {
+        matrixToggleBtn.setAttribute('aria-expanded', 'false');
+        matrixToggleBtn.textContent = '⚖️ Compare All Classes';
+    }
     document.getElementById('book-passenger-name').value = '';
     document.getElementById('book-passenger-age').value = '';
 
@@ -965,9 +1041,11 @@ async function openScheduleModal(trainNumber) {
         slider.value = '45';
         slider.setAttribute('aria-valuenow', '45');
         if (progressVal) progressVal.textContent = '45%';
+        syncSchedulePresetButtons(45);
         slider.oninput = () => {
             slider.setAttribute('aria-valuenow', String(slider.value));
             if (progressVal) progressVal.textContent = `${slider.value}%`;
+            syncSchedulePresetButtons(slider.value);
             highlightScheduleStopAtProgress(slider.value);
             refreshLiveStatus(trainNumber, slider.value);
         };
@@ -1069,6 +1147,15 @@ async function refreshLiveStatus(trainNumber, progress) {
     }
 }
 
+function syncSchedulePresetButtons(progressPct) {
+    const target = Number(progressPct);
+    document.querySelectorAll('.schedule-presets-row .chip-btn[data-progress]').forEach(btn => {
+        const matches = Number(btn.dataset.progress) === target;
+        btn.classList.toggle('active', matches);
+        btn.setAttribute('aria-pressed', String(matches));
+    });
+}
+
 function setScheduleProgressPreset(progressPct) {
     const clamped = Math.max(0, Math.min(100, Number(progressPct) || 0));
     const slider = document.getElementById('schedule-progress-slider');
@@ -1080,6 +1167,7 @@ function setScheduleProgressPreset(progressPct) {
     if (progressVal) {
         progressVal.textContent = `${clamped}%`;
     }
+    syncSchedulePresetButtons(clamped);
     highlightScheduleStopAtProgress(clamped);
     if (activeScheduleTrainNumber) {
         refreshLiveStatus(activeScheduleTrainNumber, clamped);
