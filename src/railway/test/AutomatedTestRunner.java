@@ -133,6 +133,8 @@ public class AutomatedTestRunner {
         testCase191_ExtendedModelQuotaCoachAndScheduleHelpers();
         testCase192_ServiceAnalyticsPaymentAndAiEventHelpers();
         testCase193_DishaAvailableTrainsFareAndLiveDistanceJson();
+        testCase194_TicketRoundingAndCoreModelHelpers();
+        testCase195_MultiModalJsonRepoDtoAndDishaHelp();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2615,6 +2617,154 @@ public class AutomatedTestRunner {
                     "Verified DISHA available-trains/Divyang fare intents, live covered/remaining km JSON, and DTO/policy guards");
         } catch (Exception e) {
             assertTrue("Test 193: DISHA & Live Distance JSON", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase194_TicketRoundingAndCoreModelHelpers() {
+        try {
+            // Base fare 499.0 with senior concession (0.6) across 3 seats triggers IEEE 754 drift without rounding
+            Train oddFareTrain = new Train("TST94", "Rounding Express", "SBC", "MAS", "06:00 AM", "11:30 AM", 40, 499.0);
+            SeniorPassenger senior = new SeniorPassenger("Raghav Menon", 65);
+            SleeperTicket sl = new SleeperTicket("PNR-SL94", senior, oddFareTrain, 3);
+            GeneralTicket gn = new GeneralTicket("PNR-GN94", senior, oddFareTrain, 3);
+            boolean roundingOk = Double.compare(sl.calculateFare(), 1347.3) == 0
+                    && Double.compare(gn.calculateFare(), 898.2) == 0
+                    && Math.abs(sl.getBaseGrossFare() - 2245.5) < 0.001
+                    && Math.abs(gn.getBaseGrossFare() - 1497.0) < 0.001
+                    && !sl.hasTatkalSurcharge();
+
+            ACTicket ac1 = new ACTicket("PNR-AC1", new Passenger("Ananya", 28), oddFareTrain, 1, TicketClass.FIRST_AC);
+            ACTicket ac3 = new ACTicket("PNR-AC3", new Passenger("Aarav Rao", 28), oddFareTrain, 1, TicketClass.AC);
+            TatkalTicket tq = new TatkalTicket("PNR-TQ94", senior, oddFareTrain, 2, TicketClass.SLEEPER);
+            boolean ticketHelpersOk = ac1.isPremiumAcClass()
+                    && "1A Premium AC".equals(ac1.getClassTierLabel())
+                    && !ac3.isPremiumAcClass()
+                    && "3A Standard AC".equals(ac3.getClassTierLabel())
+                    && tq.hasTatkalSurcharge()
+                    && Math.abs(tq.getBaseFareTotal() - 1497.0) < 0.01
+                    && tq.getSurchargeSharePercent() > 10.0;
+
+            boolean trainPaxOk = "06:00 AM -> 11:30 AM".equals(oddFareTrain.getTimingSummary())
+                    && "₹499.00".equals(oddFareTrain.getBaseFareLabel())
+                    && "RM".equals(senior.getInitials())
+                    && "A".equals(new Passenger("Ananya", 28).getInitials())
+                    && "Dynamic Premium".equals(TrainType.VANDE_BHARAT.getFareTierLabel())
+                    && "Superfast Premium".equals(TrainType.RAJDHANI.getFareTierLabel())
+                    && "Standard".equals(TrainType.MAIL_EXPRESS.getFareTierLabel())
+                    && BookingStatus.CONFIRMED.isCancellable()
+                    && BookingStatus.WAITING_LIST.isCancellable()
+                    && !BookingStatus.CANCELLED.isCancellable();
+
+            assertTrue("Test 194: Ticket Rounding & Core Helpers",
+                    roundingOk && ticketHelpersOk && trainPaxOk,
+                    "Verified Sleeper/General rounding, Ticket/AC/Tatkal helpers, Train/Passenger/TrainType/BookingStatus helpers");
+        } catch (Exception e) {
+            assertTrue("Test 194: Ticket Rounding & Core Helpers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase195_MultiModalJsonRepoDtoAndDishaHelp() {
+        String testDb = "data/test_tc195.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+        DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+        try {
+            MultiModalService.BusOption bus = new MultiModalService.BusOption(
+                    "B95", "KSRTC", "Volvo AC", "Bengaluru", "Mysuru", "07:00", "10:15", 195, 145, 450.0, 14, "AC", "Majestic", "Suburban");
+            MultiModalService.MetroLeg leg = new MultiModalService.MetroLeg("Purple", "Majestic", "Indiranagar", 8, 17.2);
+            MultiModalService.MetroRouteResult metro = new MultiModalService.MetroRouteResult(
+                    "Bengaluru", "Majestic", "Indiranagar", 9, 0, 18, 9.5, 30.0,
+                    Arrays.asList("Majestic", "Indiranagar"), Collections.singletonList(leg));
+            MultiModalService.CabEstimate cab = new MultiModalService.CabEstimate(
+                    "SBC", "BLR Airport", "SEDAN", 34.0, 65, 75.0, 612.0, 687.0, "Airport");
+            MultiModalService.MultiModalBooking mmBooking = new MultiModalService.MultiModalBooking(
+                    "FLT-9001", "FLIGHT", "IndiGo 6E-101", "BLR", "DEL", "2026-12-20", "Asha", "{}", 4500.0, "CONFIRMED", "2026-12-19T12:00:00");
+
+            String busJson = railway.web.util.MultiModalJsonUtil.busesToJson(Collections.singletonList(bus));
+            String metroJson = railway.web.util.MultiModalJsonUtil.toJson(metro);
+            String cabJson = railway.web.util.MultiModalJsonUtil.toJson(cab);
+            String mmJson = railway.web.util.MultiModalJsonUtil.toJson(mmBooking);
+
+            boolean mmOk = "18m".equals(leg.getFormattedDuration())
+                    && "1h 5m".equals(cab.getFormattedDuration())
+                    && mmBooking.isConfirmed()
+                    && "AIR".equals(mmBooking.getModeBadge())
+                    && busJson.contains("\"formattedDuration\":\"3h 15m\"")
+                    && metroJson.contains("\"directLine\":true")
+                    && metroJson.contains("\"formattedDuration\":\"18m\"")
+                    && cabJson.contains("\"effectiveRatePerKm\":18.00")
+                    && mmJson.contains("\"modeBadge\":\"AIR\"")
+                    && mmJson.contains("\"confirmed\":true");
+
+            VacationPlannerService.HotelOption hotel = new VacationPlannerService.HotelOption(
+                    1, "Heritage Inn", "Mysuru", "Palace Rd", "Palace", 1.2, 4, 4.5, 120, "Deluxe", 2000.0, 240.0, "WiFi", 5);
+            VacationPlannerService.TouristPlace freePlace = new VacationPlannerService.TouristPlace(
+                    1, "Cathedral", "Mysuru", "KA", "Heritage", "Gothic", 4.6, 0.3, 0, 1.5, "None", "Morning");
+            VacationPlannerService.TouristPlace paidPlace = new VacationPlannerService.TouristPlace(
+                    2, "Palace", "Mysuru", "KA", "Heritage", "Royal", 4.8, 1.5, 100, 2.0, "None", "Morning");
+            java.util.Map<String, Object> slot1 = new java.util.LinkedHashMap<>();
+            slot1.put("time", "09:00 Morning");
+            slot1.put("place", "Cathedral");
+            slot1.put("category", "Heritage");
+            slot1.put("durationHrs", 1.5);
+            slot1.put("entryFeeInr", 0);
+            slot1.put("rating", 4.6);
+            java.util.Map<String, Object> slot2 = new java.util.LinkedHashMap<>();
+            slot2.put("time", "14:00 Afternoon");
+            slot2.put("place", "Palace");
+            slot2.put("category", "Heritage");
+            slot2.put("durationHrs", 2.0);
+            slot2.put("entryFeeInr", 100);
+            slot2.put("rating", 4.8);
+            VacationPlannerService.ItineraryDay day = new VacationPlannerService.ItineraryDay(1, "Day 1", Arrays.asList(slot1, slot2));
+            VacationPlannerService.VacationPlan plan = new VacationPlannerService.VacationPlan(
+                    "Bengaluru", "Mysuru", "KA", 12.3, 76.6, 1, 2, "COMFORT", "", "Arrives 09:00",
+                    Collections.singletonList(hotel), Arrays.asList(freePlace, paidPlace),
+                    Collections.singletonList(day), Collections.emptyList(), Collections.emptyMap(), Collections.emptyMap());
+            String planJson = railway.web.util.MultiModalJsonUtil.toJson(plan);
+            boolean vacOk = Math.abs(hotel.getTaxRatePercent() - 12.0) < 0.01
+                    && "Free".equals(freePlace.getFormattedEntryFee())
+                    && "₹100".equals(paidPlace.getFormattedEntryFee())
+                    && day.getSlotCount() == 2
+                    && Math.abs(day.getTotalDurationHours() - 3.5) < 0.01
+                    && planJson.contains("\"totalNightlyRate\":2240.00")
+                    && planJson.contains("\"freeEntry\":true")
+                    && planJson.contains("\"formattedEntryFee\":\"₹100\"");
+
+            Booking b1 = bs.bookTicket("DEMO101", "Asha", 30, 1, TicketClass.AC, "GENERAL");
+            Booking b2 = bs.bookTicket("DEMO101", "Rohan", 32, 1, TicketClass.SLEEPER, "GENERAL");
+            bs.cancelBooking(b2.getPnr(), 72.0);
+            railway.repository.BookingRepository repoRef = repo;
+            boolean repoDtoOk = repoRef.existsByPnr(b1.getPnr())
+                    && !repoRef.existsByPnr("MISSING-PNR")
+                    && repoRef.findByStatus(BookingStatus.CONFIRMED).size() == 1
+                    && repoRef.findByStatus(BookingStatus.CANCELLED).size() == 1
+                    && Math.abs(repoRef.totalConfirmedRevenue() - b1.getFare()) < 0.01
+                    && railway.web.dto.ApiResponse.error("Failed", "detail").hasData()
+                    && railway.web.dto.ApiResponse.error("Failed").hasMessage()
+                    && !railway.web.dto.ApiResponse.error("  ").hasMessage()
+                    && "DEMO101 | 3A | TATKAL | 2 seat(s)".equals(
+                            new BookingRequest(" demo101 ", "Meera", 26, 2, TicketClass.AC) {{ setQuota("tatkal"); }}.getSummaryLabel());
+
+            DishaChatbotService.ChatResponse helpResp = disha.processMessage("what can you do");
+            DishaChatbotService.ChatResponse statsResp = disha.processMessage("revenue and refunds issued");
+            boolean dishaOk = "DISHA_HELP".equals(helpResp.intent)
+                    && helpResp.reply.contains("Command & Capabilities Guide")
+                    && "NETWORK_STATS".equals(statsResp.intent)
+                    && statsResp.reply.contains("Refunds Issued:");
+
+            assertTrue("Test 195: MultiModal/Repo/DTO/DISHA Help",
+                    mmOk && vacOk && repoDtoOk && dishaOk,
+                    "Verified MultiModal/Vacation helpers & JSON, BookingRepository defaults, DTO helpers, and DISHA help/stats");
+        } catch (Exception e) {
+            assertTrue("Test 195: MultiModal/Repo/DTO/DISHA Help", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
