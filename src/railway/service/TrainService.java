@@ -426,6 +426,32 @@ public class TrainService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Returns an unmodifiable list of registered trains that have an associated {@link TrainSchedule},
+     * sorted by train number.
+     */
+    public List<Train> getTrainsWithSchedules() {
+        return trainList.stream()
+                .filter(t -> scheduleHashtable.containsKey(t.getNumber().toUpperCase()))
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
+    }
+
+    /**
+     * Returns the average route distance in kilometers across all registered schedules,
+     * or {@code 0.0} when no schedules are loaded.
+     */
+    public double getAverageScheduleDistanceKm() {
+        if (scheduleHashtable.isEmpty()) {
+            return 0.0;
+        }
+        double avg = scheduleHashtable.values().stream()
+                .mapToInt(TrainSchedule::getTotalDistanceKm)
+                .average()
+                .orElse(0.0);
+        return Math.round(avg * 100.0) / 100.0;
+    }
+
     private void validateRoute(String source, String destination) throws InvalidInputException {
         if (source == null || source.trim().isEmpty()) {
             throw new InvalidInputException("Source station cannot be empty or blank.");

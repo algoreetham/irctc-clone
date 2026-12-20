@@ -138,6 +138,16 @@ public class FareCalculatorService {
             return Math.round((concessionDiscount / gross) * 10000.0) / 100.0;
         }
 
+        /**
+         * Returns the gross base-class rail fare before quota surcharges, concessions, GST, or catering.
+         */
+        public double getBaseClassFare(int seatCount) {
+            if (seatCount <= 0) {
+                throw new IllegalArgumentException("Seat count must be positive.");
+            }
+            return Math.round(baseFare * classMultiplier * seatCount * 100.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format(
@@ -251,5 +261,21 @@ public class FareCalculatorService {
             }
         }
         return topClass;
+    }
+
+    /**
+     * Computes the net fare difference (standard General adult fare minus actual fare)
+     * for the given passenger and quota. Positive values indicate savings; negative values
+     * indicate a quota surcharge above standard General fare.
+     */
+    public double calculateSavingsVsStandard(Train train, Passenger passenger, TicketClass ticketClass,
+                                             Quota quota, int seatCount) {
+        if (train == null || passenger == null || ticketClass == null || seatCount <= 0) {
+            throw new IllegalArgumentException("Invalid arguments for fare savings calculation.");
+        }
+        Passenger standardAdult = new Passenger("Standard Adult", 30);
+        FareBreakdown standard = calculateFare(train, standardAdult, ticketClass, Quota.GENERAL, seatCount);
+        FareBreakdown actual = calculateFare(train, passenger, ticketClass, quota, seatCount);
+        return Math.round((standard.getTotalFare() - actual.getTotalFare()) * 100.0) / 100.0;
     }
 }
