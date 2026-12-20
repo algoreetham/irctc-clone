@@ -138,6 +138,7 @@ public class AutomatedTestRunner {
         testCase196_ModelHelpersStationInterchangeAndCoachLayout();
         testCase197_ServiceRepoDishaAndJsonEnhancements();
         testCase198_ModelAndServiceEnhancements();
+        testCase199_RepositoryAiDtoAndJsonUtilEnhancements();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -3010,6 +3011,75 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 198: Model & Service Helpers", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase199_RepositoryAiDtoAndJsonUtilEnhancements() {
+        String testDb = "data/test_tc199.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+        DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+        try {
+            DishaChatbotService.ChatResponse noneFull = disha.processMessage("full trains");
+            Train mini = new Train("MINI199", "Mini Express", "Bengaluru", "Mysuru", "07:00 AM", "09:30 AM", 1, 200.0);
+            ts.addTrain(mini);
+
+            Booking activeB = bs.bookTicket("DEMO101", "Anita", 32, 1, TicketClass.AC, "GENERAL");
+            Booking cancelB = bs.bookTicket("MINI199", "Ravi", 40, 1, TicketClass.AC, "GENERAL");
+            bs.cancelBooking(cancelB.getPnr(), 72.0);
+            // Re-fill MINI199 so it becomes full again
+            Booking fullB = bs.bookTicket("MINI199", "Sonal", 28, 1, TicketClass.AC, "GENERAL");
+
+            railway.repository.BookingRepository repoRef = repo;
+            boolean repoOk = repoRef.countByTrainNumber("MINI199") == 2
+                    && repoRef.findActiveBookings().size() == 2
+                    && repoRef.totalRefundsIssued() > 0.0
+                    && activeB.isActive()
+                    && fullB.isActive();
+
+            DishaChatbotService.ChatResponse fullResp = disha.processMessage("sold out trains");
+            DishaChatbotService.ChatResponse sfResp = disha.processMessage("superfast trains");
+            boolean dishaOk = "FULL_TRAINS_NONE".equals(noneFull.intent)
+                    && "FULL_TRAINS_STATUS".equals(fullResp.intent)
+                    && fullResp.reply.contains("MINI199")
+                    && "SUPERFAST_TRAINS".equals(sfResp.intent)
+                    && sfResp.reply.contains("VB20607");
+
+            boolean swarmOk = swarm.getFailureEventCount() == 0
+                    && Math.abs(swarm.getBookingAttemptSuccessRatePercent() - 100.0) < 0.01;
+
+            BookingRequest validReq = new BookingRequest("DEMO101", "Priya", 26, 2, TicketClass.AC);
+            validReq.setQuota("TATKAL");
+            BookingRequest invalidReq = new BookingRequest("", "Priya", 150, 0, TicketClass.AC);
+            boolean dtoOk = validReq.isValidBasicRequest()
+                    && validReq.resolveQuota() == Quota.TATKAL
+                    && validReq.isTatkalQuota()
+                    && !invalidReq.isValidBasicRequest();
+
+            String schedJson = JsonUtil.toJson(ts.getTrainSchedule("DEMO101"));
+            String netStatsJson = JsonUtil.toTrainNetworkStatsJson(ts);
+            boolean jsonOk = schedJson.contains("\"stopCount\":6")
+                    && schedJson.contains("\"totalHaltMinutes\":8")
+                    && schedJson.contains("\"journeyDays\":1")
+                    && netStatsJson.contains("\"trainCount\":")
+                    && netStatsJson.contains("\"averageBaseFare\":")
+                    && netStatsJson.contains("\"averageScheduleDistanceKm\":");
+
+            boolean allOk = repoOk && dishaOk && swarmOk && dtoOk && jsonOk;
+            assertTrue("Test 199: Repo, DISHA, AI & DTO/JsonUtil",
+                    allOk,
+                    allOk ? "Verified BookingRepository defaults, DISHA full/superfast intents, AiSwarmManager rate, BookingRequest, and JsonUtil"
+                          : String.format("repo=%b disha=%b(%s/%s/%s) swarm=%b dto=%b json=%b",
+                                  repoOk, dishaOk, noneFull.intent, fullResp.intent, sfResp.intent, swarmOk, dtoOk, jsonOk));
+        } catch (Exception e) {
+            assertTrue("Test 199: Repo, DISHA, AI & DTO/JsonUtil", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
