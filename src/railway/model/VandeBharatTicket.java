@@ -71,6 +71,28 @@ public class VandeBharatTicket extends Ticket {
     }
 
     /**
+     * Returns the rounded per-seat Vande Bharat fare including dynamic surge and onboard catering.
+     */
+    public double getPerSeatFare() {
+        return Math.round((calculateFare() / getSeatCount()) * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns the additional INR amount charged due to dynamic occupancy surge compared to 1.0x base rail fare.
+     */
+    public double getSurgePremiumAmount() {
+        double surgeMult = getOccupancySurgeMultiplier();
+        if (surgeMult <= 1.0) {
+            return 0.0;
+        }
+        double baseRailPerSeat = getTrain().getBaseFare()
+                * getTicketClass().getFareMultiplier()
+                * getPassenger().getFareDiscountFactor();
+        double extraPerSeat = baseRailPerSeat * (surgeMult - 1.0);
+        return Math.round(extraPerSeat * getSeatCount() * 100.0) / 100.0;
+    }
+
+    /**
      * Calculates fare with dynamic surge pricing:
      * - Base train fare * class multiplier * passenger concession
      * - Dynamic occupancy surge: +15% if >50% full, +25% if >80% full

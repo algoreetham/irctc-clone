@@ -116,6 +116,33 @@ public enum Quota {
     }
 
     /**
+     * Returns the waiting-list prefix used for waitlisted bookings under this quota ({@code "TQWL"} or {@code "WL"}).
+     */
+    public String getWaitingListPrefix() {
+        return isTatkalFamily() ? "TQWL" : "WL";
+    }
+
+    /**
+     * Returns true if booking under this quota requires an official verification document (e.g., UDID for Divyangjan).
+     */
+    public boolean requiresVerificationDocument() {
+        return this == DIVYANGJAN;
+    }
+
+    /**
+     * Returns the standard statutory concession percentage associated with this quota (e.g., 50.0, 40.0, or 0.0).
+     */
+    public double getDefaultConcessionPercent() {
+        if (this == DIVYANGJAN) {
+            return 50.0;
+        }
+        if (this == SENIOR_CITIZEN) {
+            return 40.0;
+        }
+        return 0.0;
+    }
+
+    /**
      * Parses a quota from its enum name, IRCTC short code (e.g., "GN", "TQ", "SS", "HP"), or UI alias ("SR_CITIZEN").
      */
     public static Quota fromString(String text) {

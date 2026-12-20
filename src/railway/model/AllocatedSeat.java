@@ -88,6 +88,32 @@ public class AllocatedSeat {
     }
 
     /**
+     * Returns true if this allocation is a main compartment sleeping berth ({@code LB}, {@code MB}, or {@code UB}).
+     */
+    public boolean isMainBerth() {
+        return berthType == BerthType.LOWER
+                || berthType == BerthType.MIDDLE
+                || berthType == BerthType.UPPER;
+    }
+
+    /**
+     * Returns true if this seat belongs to the specified coach code (case-insensitive).
+     */
+    public boolean matchesCoach(String coachCode) {
+        if (coachCode == null || coachCode.trim().isEmpty()) {
+            return false;
+        }
+        return this.coach.equalsIgnoreCase(coachCode.trim());
+    }
+
+    /**
+     * Returns a new {@link AllocatedSeat} with the same coach and seat number but an updated {@link BerthType}.
+     */
+    public AllocatedSeat withBerthType(BerthType newBerthType) {
+        return new AllocatedSeat(this.coach, this.seatNumber, newBerthType);
+    }
+
+    /**
      * Parses a formatted allocation string such as {@code "B1-12 (LB)"} or {@code "B1-12"}
      * into an {@link AllocatedSeat}, returning {@code null} for blank or malformed inputs.
      */

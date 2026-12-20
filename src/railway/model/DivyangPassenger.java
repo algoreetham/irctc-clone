@@ -79,6 +79,20 @@ public class DivyangPassenger extends Passenger {
         return Math.round(grossFare * (1.0 - DIVYANG_DISCOUNT_FACTOR) * 100.0) / 100.0;
     }
 
+    /**
+     * Calculates the effective discounted fare after applying the 50% Divyangjan statutory concession.
+     */
+    public double getEffectiveFare(double grossFare) {
+        return calculateDiscountedFare(grossFare);
+    }
+
+    /**
+     * Returns true when this Divyangjan passenger qualifies for priority lower-berth allocation under {@code quota}.
+     */
+    public boolean isEligibleForLowerBerthPriority(Quota quota) {
+        return isConcessionEligibleForQuota(quota);
+    }
+
     @Override
     public double getFareDiscountFactor() {
         return DIVYANG_DISCOUNT_FACTOR;
