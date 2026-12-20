@@ -135,6 +135,7 @@ public class AutomatedTestRunner {
         testCase193_DishaAvailableTrainsFareAndLiveDistanceJson();
         testCase194_TicketRoundingAndCoreModelHelpers();
         testCase195_MultiModalJsonRepoDtoAndDishaHelp();
+        testCase196_ModelHelpersStationInterchangeAndCoachLayout();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2768,6 +2769,80 @@ public class AutomatedTestRunner {
         } finally {
             swarm.shutdown();
             new File(testDb).delete();
+        }
+    }
+
+    private static void testCase196_ModelHelpersStationInterchangeAndCoachLayout() {
+        try {
+            boolean classOk = Double.compare(TicketClass.AC.getGstRatePercent(), 5.0) == 0
+                    && Double.compare(TicketClass.SLEEPER.getGstRatePercent(), 0.0) == 0
+                    && TicketClass.SLEEPER.supportsLowerBerthPriority()
+                    && TicketClass.AC.supportsLowerBerthPriority()
+                    && !TicketClass.CHAIR_CAR.supportsLowerBerthPriority()
+                    && !TicketClass.GENERAL.supportsLowerBerthPriority();
+
+            boolean berthOk = BerthType.WINDOW.isSittingSeat()
+                    && BerthType.MIDDLE_SEAT.isSittingSeat()
+                    && BerthType.AISLE.isSittingSeat()
+                    && !BerthType.LOWER.isSittingSeat()
+                    && BerthType.LOWER.isMainBerth()
+                    && BerthType.MIDDLE.isMainBerth()
+                    && BerthType.UPPER.isMainBerth()
+                    && !BerthType.SIDE_LOWER.isMainBerth();
+
+            SeniorPassenger sr65 = new SeniorPassenger("Kiran Rao", 65);
+            SeniorPassenger sr78 = new SeniorPassenger("Lakshmi Iyer", 78);
+            boolean seniorOk = sr65.getPriorityBerthPreference() == BerthType.LOWER
+                    && "Senior (60–74)".equals(sr65.getAgeBandLabel())
+                    && "Super Senior (75+)".equals(sr78.getAgeBandLabel());
+
+            Train tr = new Train("T196", "Coastal Express", "Bengaluru", "Goa", "06:30 AM", "08:30 PM", 60, 500.0);
+            Ticket wlTicket = new SleeperTicket("PNR-W196", sr65, tr, 1);
+            Booking wlBooking = new Booking("PNR-W196", sr65, tr, 1, TicketClass.SLEEPER, wlTicket,
+                    wlTicket.calculateFare(), java.time.LocalDateTime.now(), BookingStatus.WAITING_LIST, 2, "GENERAL");
+            Booking confBooking = new Booking("PNR-C196", sr78, tr, 1, TicketClass.SLEEPER, wlTicket,
+                    wlTicket.calculateFare(), java.time.LocalDateTime.now(), BookingStatus.CONFIRMED, 0, "GENERAL");
+            boolean bookingOk = wlBooking.isEligibleForAutoPromotion()
+                    && !confBooking.isEligibleForAutoPromotion()
+                    && "Bengaluru -> Goa".equals(wlBooking.getRouteSummary());
+
+            StationInfo majorByHalts = new StationInfo("KPD", "Katpadi Jn", "", "Tamil Nadu", "SR", "", 12.97, 79.13, 20, false);
+            StationInfo minorStop = new StationInfo("MYA", "Mandya", "Mandya", "Karnataka", "SWR", "", 12.52, 76.89, 4, false);
+            boolean stationOk = majorByHalts.isMajorJunction()
+                    && !minorStop.isMajorJunction()
+                    && "Katpadi Jn".equals(majorByHalts.getCityOrName())
+                    && "Mandya".equals(minorStop.getCityOrName());
+
+            InterchangeRoute tight = new InterchangeRoute(
+                    "12658", "Mail", "MAIL_EXPRESS", "SBC", "Bengaluru", "22:40", "KPD", "Katpadi", "02:13",
+                    213, 229, 250.0, 20, "SL,3A", 20, false, 0.0,
+                    "12760", "Charminar", "MAIL_EXPRESS", "KPD", "Katpadi", "02:33", "MAS", "Chennai", "04:30",
+                    117, 133, 180.0, 15, "SL,3A");
+            InterchangeRoute quick = new InterchangeRoute(
+                    "12658", "Mail", "MAIL_EXPRESS", "SBC", "Bengaluru", "22:40", "KPD", "Katpadi", "02:13",
+                    213, 229, 250.0, 20, "SL,3A", 45, false, 0.0,
+                    "12760", "Charminar", "MAIL_EXPRESS", "KPD", "Katpadi", "02:58", "MAS", "Chennai", "04:30",
+                    92, 133, 180.0, 15, "SL,3A");
+            InterchangeRoute comfy = new InterchangeRoute(
+                    "12658", "Mail", "MAIL_EXPRESS", "SBC", "Bengaluru", "22:40", "KPD", "Katpadi", "02:13",
+                    213, 229, 250.0, 20, "SL,3A", 90, false, 0.0,
+                    "12760", "Charminar", "MAIL_EXPRESS", "KPD", "Katpadi", "03:43", "MAS", "Chennai", "04:30",
+                    47, 133, 180.0, 15, "SL,3A");
+            boolean interchangeOk = tight.getAverageSpeedKmph() > 55.0
+                    && "Tight (<30m)".equals(tight.getLayoverComfortLabel())
+                    && "Quick (30-60m)".equals(quick.getLayoverComfortLabel())
+                    && "Comfortable (>60m)".equals(comfy.getLayoverComfortLabel());
+
+            CoachLayout openCoach = CoachLayout.buildForClass("B1", TicketClass.AC, 0.0);
+            boolean coachOk = openCoach.getAvailableLowerBerthCount() == 27
+                    && "72/72 available".equals(openCoach.getRemainingCapacityLabel())
+                    && openCoach.findSeatByNumber(1).isAvailable();
+
+            assertTrue("Test 196: Extended Model/Coach Helpers",
+                    classOk && berthOk && seniorOk && bookingOk && stationOk && interchangeOk && coachOk,
+                    "Verified TicketClass, BerthType, SeniorPassenger, Booking, StationInfo, InterchangeRoute, and CoachLayout helpers");
+        } catch (Exception e) {
+            assertTrue("Test 196: Extended Model/Coach Helpers", false, "Exception: " + e.getMessage());
         }
     }
 }
