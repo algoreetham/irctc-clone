@@ -1041,10 +1041,13 @@ async function openScheduleModal(trainNumber) {
         slider.value = '45';
         slider.setAttribute('aria-valuenow', '45');
         if (progressVal) progressVal.textContent = '45%';
+        const liveFill = document.getElementById('schedule-live-fill');
+        if (liveFill) liveFill.style.width = '45%';
         syncSchedulePresetButtons(45);
         slider.oninput = () => {
             slider.setAttribute('aria-valuenow', String(slider.value));
             if (progressVal) progressVal.textContent = `${slider.value}%`;
+            if (liveFill) liveFill.style.width = `${slider.value}%`;
             syncSchedulePresetButtons(slider.value);
             highlightScheduleStopAtProgress(slider.value);
             refreshLiveStatus(trainNumber, slider.value);
@@ -1160,6 +1163,7 @@ function setScheduleProgressPreset(progressPct) {
     const clamped = Math.max(0, Math.min(100, Number(progressPct) || 0));
     const slider = document.getElementById('schedule-progress-slider');
     const progressVal = document.getElementById('schedule-progress-val');
+    const liveFill = document.getElementById('schedule-live-fill');
     if (slider) {
         slider.value = String(clamped);
         slider.setAttribute('aria-valuenow', String(clamped));
@@ -1167,10 +1171,30 @@ function setScheduleProgressPreset(progressPct) {
     if (progressVal) {
         progressVal.textContent = `${clamped}%`;
     }
+    if (liveFill) {
+        liveFill.style.width = `${clamped}%`;
+    }
     syncSchedulePresetButtons(clamped);
     highlightScheduleStopAtProgress(clamped);
     if (activeScheduleTrainNumber) {
         refreshLiveStatus(activeScheduleTrainNumber, clamped);
+    }
+}
+
+async function lookupLatestPnr() {
+    try {
+        const res = await fetch('/api/bookings/stats');
+        const json = await res.json();
+        const latestPnr = json && json.success && json.data ? json.data.latestPnr : '';
+        if (!latestPnr) {
+            showToast('No bookings recorded yet. Create a reservation first!', 'info');
+            return;
+        }
+        const input = document.getElementById('pnr-search-input');
+        if (input) input.value = latestPnr;
+        lookupPnr(latestPnr);
+    } catch (err) {
+        showToast('Unable to fetch latest PNR right now.', 'error');
     }
 }
 

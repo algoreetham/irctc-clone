@@ -691,6 +691,7 @@
                     </div>
                 </form>
                 <div class="popular-chips" style="margin-bottom:16px;" aria-label="Sample PNR shortcuts">
+                    <button type="button" class="chip-btn" onclick="lookupLatestPnr()">⚡ Latest Booking</button>
                     <button type="button" class="chip-btn" onclick="document.getElementById('pnr-search-input').value='PNR-1001'; lookupPnr('PNR-1001');">Sample: PNR-1001</button>
                     <button type="button" class="chip-btn" onclick="document.getElementById('pnr-search-input').value='PNR-1002'; lookupPnr('PNR-1002');">Sample: PNR-1002</button>
                     <button type="button" class="chip-btn" onclick="document.getElementById('pnr-search-input').value=''; document.getElementById('pnr-search-input').focus();">Clear</button>
@@ -844,12 +845,12 @@
     </div>
 
     <!-- 4. ELECTRONIC RESERVATION SLIP (ERS) MODAL -->
-    <div id="ers-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Electronic Reservation Slip">
+    <div id="ers-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ers-title">
         <div class="glass-card modal-sheet" style="max-width:720px;">
             <div class="glass-card-head">
                 <div>
                     <span class="card-kicker">INDIAN RAILWAYS &bull; IRCTC E-TICKET</span>
-                    <h3>ELECTRONIC RESERVATION SLIP (ERS)</h3>
+                    <h3 id="ers-title">ELECTRONIC RESERVATION SLIP (ERS)</h3>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
                     <span class="hologram-seal">IRCTC VERIFIED</span>
@@ -906,6 +907,9 @@
             </div>
             <div id="schedule-summary-pills" class="popular-chips" style="margin-bottom:10px;" aria-label="Route summary metrics"></div>
             <div id="schedule-live-banner" class="schedule-live-banner" aria-live="polite">Fetching live running status...</div>
+            <div class="schedule-live-track" aria-hidden="true">
+                <div id="schedule-live-fill" class="schedule-live-fill" style="width:45%;"></div>
+            </div>
             <div class="schedule-progress-bar-wrap">
                 <label for="schedule-progress-slider">Simulated Journey Progress: <span id="schedule-progress-val">45%</span></label>
                 <input type="range" id="schedule-progress-slider" min="0" max="100" value="45" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45">
@@ -1081,7 +1085,7 @@
         <div id="disha-messages" class="disha-messages-area" aria-live="polite"></div>
         <div id="disha-suggestions" class="disha-suggestions-row" aria-label="Suggested quick prompts"></div>
         <div class="disha-input-row">
-            <input type="text" id="disha-input" aria-label="Ask DISHA message input" placeholder="Ask routes, interchange, PNR, metro, vacation..." autocomplete="off">
+            <input type="text" id="disha-input" aria-label="Ask DISHA message input" aria-keyshortcuts="ArrowUp ArrowDown" title="Use Up/Down arrows to recall previous prompts" placeholder="Ask routes, interchange, PNR, metro, vacation..." autocomplete="off">
             <button type="button" id="disha-send" class="disha-send-btn" aria-label="Send message to Ask DISHA">↗</button>
         </div>
     </div>
