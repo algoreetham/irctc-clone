@@ -51,6 +51,23 @@ public class CoachLayout {
         public boolean isBooked() {
             return booked;
         }
+
+        /**
+         * Returns true if this seat belongs to a lower/priority concession quota ({@code SS}, {@code HP}, or {@code LB}).
+         */
+        public boolean isPriorityQuota() {
+            return "SS".equalsIgnoreCase(quotaCode)
+                    || "HP".equalsIgnoreCase(quotaCode)
+                    || "LB".equalsIgnoreCase(quotaCode);
+        }
+
+        /**
+         * Returns a compact seat label such as {@code "12 (LB)"}.
+         */
+        public String getCompactLabel() {
+            String code = berthType != null ? berthType.getCode() : "";
+            return code.isEmpty() ? String.valueOf(seatNumber) : (seatNumber + " (" + code + ")");
+        }
     }
 
     private final String coachId;
@@ -190,6 +207,35 @@ public class CoachLayout {
             }
         }
         return maxBay;
+    }
+
+    /**
+     * Returns an unmodifiable list of seats located in the specified 1-based bay or row number.
+     */
+    public List<CoachSeat> getSeatsInBay(int bayNumber) {
+        if (bayNumber <= 0) {
+            return Collections.emptyList();
+        }
+        List<CoachSeat> baySeats = new ArrayList<>();
+        for (CoachSeat seat : seats) {
+            if (seat.getBayNumber() == bayNumber) {
+                baySeats.add(seat);
+            }
+        }
+        return Collections.unmodifiableList(baySeats);
+    }
+
+    /**
+     * Returns an unmodifiable list of all currently unbooked seat/berth numbers in order.
+     */
+    public List<Integer> getAvailableBerthNumbers() {
+        List<Integer> open = new ArrayList<>();
+        for (CoachSeat seat : seats) {
+            if (!seat.isBooked()) {
+                open.add(seat.getSeatNumber());
+            }
+        }
+        return Collections.unmodifiableList(open);
     }
 
     /**

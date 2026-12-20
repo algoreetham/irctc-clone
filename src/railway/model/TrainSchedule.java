@@ -197,6 +197,28 @@ public class TrainSchedule {
     }
 
     /**
+     * Returns true if {@code fromQuery} precedes or equals {@code toQuery} along this schedule.
+     */
+    public synchronized boolean hasSegment(String fromQuery, String toQuery) {
+        return getDistanceBetween(fromQuery, toQuery) >= 0;
+    }
+
+    /**
+     * Returns a concise formatted segment summary (e.g., {@code "SBC -> MAS (4 stops, 362 km)"}),
+     * or {@code null} if the segment is missing or reversed.
+     */
+    public synchronized String getSegmentSummary(String fromQuery, String toQuery) {
+        List<StationStop> segmentStops = getStopsBetween(fromQuery, toQuery);
+        int dist = getDistanceBetween(fromQuery, toQuery);
+        if (segmentStops.isEmpty() || dist < 0) {
+            return null;
+        }
+        String fromCode = segmentStops.get(0).getStationCode();
+        String toCode = segmentStops.get(segmentStops.size() - 1).getStationCode();
+        return String.format("%s -> %s (%d stops, %d km)", fromCode, toCode, segmentStops.size(), dist);
+    }
+
+    /**
      * Returns true if the schedule includes a stop matching the given station code or name.
      */
     public synchronized boolean hasStop(String query) {
