@@ -148,4 +148,39 @@ public interface BookingRepository {
                 .filter(b -> b != null && target.equalsIgnoreCase(b.getQuota()))
                 .count();
     }
+
+    /**
+     * Counts persisted bookings associated with the given train number (case-insensitive).
+     */
+    default long countByTrainNumber(String trainNumber) {
+        return findByTrainNumber(trainNumber).size();
+    }
+
+    /**
+     * Returns all active (non-cancelled) bookings across the repository.
+     */
+    default List<Booking> findActiveBookings() {
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return all.stream()
+                .filter(b -> b != null && b.isActive())
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns cumulative refunds issued across all persisted bookings rounded to 2 decimal places.
+     */
+    default double totalRefundsIssued() {
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return 0.0;
+        }
+        double sum = all.stream()
+                .filter(b -> b != null)
+                .mapToDouble(Booking::getRefundAmount)
+                .sum();
+        return Math.round(sum * 100.0) / 100.0;
+    }
 }
