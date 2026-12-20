@@ -711,7 +711,7 @@ public class DishaChatbotService {
             }
         }
 
-        // 4B. TRAIN-SPECIFIC WAITING LIST QUERY
+        // 4B. TRAIN-SPECIFIC OR NETWORK-WIDE WAITING LIST QUERY
         if (msg.contains("waiting list") || msg.contains("waitlist") || msg.matches(".*\\bwl\\b.*")) {
             Train wlTrain = findMentionedTrain(msg);
             if (wlTrain != null) {
@@ -733,6 +733,18 @@ public class DishaChatbotService {
                 return new ChatResponse(sb.toString(), "TRAIN_WAITING_LIST", "SELECT_TRAIN",
                         "{\"trainNumber\":\"" + wlTrain.getNumber() + "\"}",
                         Arrays.asList("Book on " + wlTrain.getNumber(), "Trigger Tatkal Rush on " + wlTrain.getNumber(), "Schedule of " + wlTrain.getNumber()));
+            } else if (msg.contains("summary") || msg.contains("queue") || msg.contains("all") || msg.contains("depth")) {
+                StringBuilder sb = new StringBuilder("⏳ **Network Waiting List Summary:**\n\n");
+                int totalWl = 0;
+                for (Train t : trainService.getAllTrains()) {
+                    int depth = bookingService.getWaitingList(t.getNumber()).size();
+                    totalWl += depth;
+                    sb.append(String.format("- **%s (%s):** %d queued | %d/%d open seats\n",
+                            t.getNumber(), t.getName(), depth, t.getAvailableSeats(), t.getTotalSeats()));
+                }
+                sb.append(String.format("\n**Total Waitlisted Reservations:** %d", totalWl));
+                return new ChatResponse(sb.toString(), "WAITING_LIST_SUMMARY", "SWITCH_TAB", "{\"tab\":\"wl-tab\"}",
+                        Arrays.asList("Trigger Tatkal Rush on DEMO101", "Show available trains", "Show network stats"));
             }
         }
 
@@ -797,6 +809,39 @@ public class DishaChatbotService {
                 return new ChatResponse(reply, "COACH_LAYOUT_DETAILS", actionType, payload,
                         Arrays.asList("Compare classes on " + (coachTrain != null ? coachTrain.getNumber() : "DEMO101"),
                                 "Explain berth layout codes", "What quotas are supported"));
+            }
+        }
+
+        // 4E. STATION METADATA & HALTS LOOKUP (e.g. "station info SBC", "about station KPD")
+        Pattern stationInfoPattern = Pattern.compile("(?:station info|station details|about station|station code)\\s+(?:for\\s+|of\\s+)?([a-zA-Z0-9]{2,15})");
+        Matcher sim = stationInfoPattern.matcher(msg);
+        if (sim.find()) {
+            String code = sim.group(1).trim().toUpperCase();
+            railway.model.StationInfo info = (catalogService != null && catalogService.isLoaded())
+                    ? catalogService.getStationByCode(code)
+                    : null;
+            List<Train> halting = trainService.searchTrainsByStation(code);
+            if (info != null || !halting.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                if (info != null) {
+                    sb.append(String.format("🚉 **Station Directory: %s**\n\n", info.getFullLocationSummary()));
+                    sb.append(String.format("- **Coordinates:** %s | **Major Junction:** %s\n",
+                            info.getFormattedCoordinates(), info.isMajorJunction() ? "Yes" : "No"));
+                    sb.append(String.format("- **Catalog Daily Halts:** %d\n", info.getHaltCount()));
+                } else {
+                    sb.append(String.format("🚉 **Station Halts for `%s`:**\n\n", code));
+                }
+                if (!halting.isEmpty()) {
+                    sb.append(String.format("- **Active Scheduled Services (%d):** ", halting.size()));
+                    for (int i = 0; i < halting.size(); i++) {
+                        if (i > 0) sb.append(", ");
+                        sb.append("**").append(halting.get(i).getNumber()).append("**");
+                    }
+                }
+                String actionType = !halting.isEmpty() ? "SHOW_SCHEDULE" : null;
+                String payload = !halting.isEmpty() ? ("{\"trainNumber\":\"" + halting.get(0).getNumber() + "\"}") : null;
+                return new ChatResponse(sb.toString(), "STATION_INFO", actionType, payload,
+                        Arrays.asList("Show available trains", "Show all trains", "What can you do"));
             }
         }
 
