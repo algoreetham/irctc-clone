@@ -71,6 +71,13 @@ public class CancellationPolicy {
         }
 
         /**
+         * Returns true when a partial refund is granted (both refund and deduction are strictly positive).
+         */
+        public boolean isPartialRefund() {
+            return refundAmount > 0.0 && cancellationFee > 0.0;
+        }
+
+        /**
          * Returns the net amount retained by the railway (original fare minus refunded amount).
          */
         public double getRetainedAmount() {
@@ -141,6 +148,13 @@ public class CancellationPolicy {
      */
     public static double calculateRefundPercent(Booking booking, double hoursBeforeDeparture) {
         return calculateRefund(booking, hoursBeforeDeparture).getRefundPercentage();
+    }
+
+    /**
+     * Returns true if cancelling the booking at the given hours before departure yields a positive refund.
+     */
+    public static boolean isRefundableWindow(Booking booking, double hoursBeforeDeparture) {
+        return calculateRefund(booking, hoursBeforeDeparture).isRefundable();
     }
 
     /**

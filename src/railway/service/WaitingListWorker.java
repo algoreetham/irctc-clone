@@ -108,6 +108,20 @@ public class WaitingListWorker extends Thread {
         return String.format("%s [running=%b, promoted=%d]", getName(), running, promotedCount.get());
     }
 
+    /**
+     * Counts the total number of passengers currently queued across all train waiting lists.
+     */
+    public int getTotalQueuedAcrossTrains() {
+        if (bookingService == null || bookingService.getTrainService() == null) {
+            return 0;
+        }
+        int total = 0;
+        for (Train train : bookingService.getTrainService().getAllTrains()) {
+            total += bookingService.getWaitingList(train.getNumber()).size();
+        }
+        return total;
+    }
+
     public void shutdown() {
         this.running = false;
         synchronized (monitorLock) {

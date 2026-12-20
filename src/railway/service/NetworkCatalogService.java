@@ -89,6 +89,35 @@ public class NetworkCatalogService {
             }
             return runningDays.charAt(dayIdx0Mon) == '1';
         }
+
+        /**
+         * Formats the full journey duration in hours and minutes (e.g., {@code "5h 30m"}).
+         */
+        public String getFormattedDuration() {
+            int safe = Math.max(0, durationMinutes);
+            int hours = safe / 60;
+            int mins = safe % 60;
+            if (hours == 0) {
+                return mins + "m";
+            }
+            return mins == 0 ? (hours + "h") : (hours + "h " + mins + "m");
+        }
+
+        /**
+         * Returns true if this catalog train supports the requested {@link TicketClass}.
+         */
+        public boolean hasClass(TicketClass tc) {
+            if (tc == null || classesCsv == null || classesCsv.trim().isEmpty()) {
+                return false;
+            }
+            for (String token : classesCsv.split(",")) {
+                TicketClass parsed = TicketClass.fromString(token.trim());
+                if (parsed == tc) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     public static class DirectTrainResult {
