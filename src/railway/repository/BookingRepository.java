@@ -101,4 +101,51 @@ public interface BookingRepository {
                 .filter(b -> b != null && b.getTrain() != null && needle.equalsIgnoreCase(b.getTrain().getNumber()))
                 .collect(Collectors.toList());
     }
+
+    /**
+     * Returns up to {@code limit} most recent bookings in reverse insertion order.
+     */
+    default List<Booking> findRecent(int limit) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return Collections.emptyList();
+        }
+        int start = Math.max(0, all.size() - limit);
+        List<Booking> recent = new java.util.ArrayList<>(all.subList(start, all.size()));
+        Collections.reverse(recent);
+        return Collections.unmodifiableList(recent);
+    }
+
+    /**
+     * Returns bookings matching both {@code trainNumber} and {@code status} (if non-null).
+     */
+    default List<Booking> findByTrainAndStatus(String trainNumber, BookingStatus status) {
+        List<Booking> byTrain = findByTrainNumber(trainNumber);
+        if (status == null) {
+            return byTrain;
+        }
+        return byTrain.stream()
+                .filter(b -> b.getStatus() == status)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Counts persisted bookings matching the given quota name (case-insensitive).
+     */
+    default long countByQuota(String quota) {
+        if (quota == null || quota.trim().isEmpty()) {
+            return 0L;
+        }
+        String target = quota.trim();
+        List<Booking> all = findAll();
+        if (all == null) {
+            return 0L;
+        }
+        return all.stream()
+                .filter(b -> b != null && target.equalsIgnoreCase(b.getQuota()))
+                .count();
+    }
 }
