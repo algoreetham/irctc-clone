@@ -53,6 +53,13 @@ public class CoachLayout {
         }
 
         /**
+         * Returns true when this seat/berth is currently available for reservation.
+         */
+        public boolean isAvailable() {
+            return !booked;
+        }
+
+        /**
          * Returns true if this seat belongs to a lower/priority concession quota ({@code SS}, {@code HP}, or {@code LB}).
          */
         public boolean isPriorityQuota() {
@@ -187,6 +194,21 @@ public class CoachLayout {
             }
         }
         return count;
+    }
+
+    /**
+     * Counts total available lower-level berths ({@code LB} + {@code SL}) in this coach.
+     */
+    public int getAvailableLowerBerthCount() {
+        return getAvailableCountByBerthType(BerthType.LOWER)
+                + getAvailableCountByBerthType(BerthType.SIDE_LOWER);
+    }
+
+    /**
+     * Returns a formatted capacity summary such as {@code "42/72 available"}.
+     */
+    public String getRemainingCapacityLabel() {
+        return availableSeats + "/" + totalSeats + " available";
     }
 
     /**

@@ -176,4 +176,18 @@ public class StationInfo {
                 * Math.sin(dLng / 2) * Math.sin(dLng / 2);
         return 2 * r * Math.asin(Math.min(1.0, Math.sqrt(a)));
     }
+
+    /**
+     * Returns true if this station is flagged as major or handles at least 15 daily train halts.
+     */
+    public boolean isMajorJunction() {
+        return major || haltCount >= 15;
+    }
+
+    /**
+     * Returns the city name when available, falling back to the station name.
+     */
+    public String getCityOrName() {
+        return !city.isEmpty() ? city : name;
+    }
 }

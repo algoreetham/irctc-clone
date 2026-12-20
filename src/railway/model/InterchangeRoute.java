@@ -185,6 +185,32 @@ public class InterchangeRoute {
         return "Leg 1: " + c1 + " | Leg 2: " + c2;
     }
 
+    /**
+     * Returns overall average journey speed in km/h (including layover), rounded to 1 decimal place.
+     */
+    public double getAverageSpeedKmph() {
+        int totalMins = getTotalDurationMinutes();
+        if (totalMins <= 0 || getTotalDistanceKm() <= 0) {
+            return 0.0;
+        }
+        double kmph = getTotalDistanceKm() / (totalMins / 60.0);
+        return Math.round(kmph * 10.0) / 10.0;
+    }
+
+    /**
+     * Returns a human-readable layover buffer classification ({@code "Tight (<30m)"}, {@code "Quick (30-60m)"},
+     * or {@code "Comfortable (>60m)"}).
+     */
+    public String getLayoverComfortLabel() {
+        if (layoverMinutes < 30) {
+            return "Tight (<30m)";
+        }
+        if (layoverMinutes <= 60) {
+            return "Quick (30-60m)";
+        }
+        return "Comfortable (>60m)";
+    }
+
     private static String formatMinutes(int totalMinutes) {
         int safe = Math.max(0, totalMinutes);
         int hours = safe / 60;
