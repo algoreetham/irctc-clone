@@ -117,4 +117,13 @@ public class DemoPaymentService implements PaymentService {
         failedTransactions = 0;
         totalProcessedAmount = 0.0;
     }
+
+    /**
+     * Returns a formatted summary of processed demo payment telemetry.
+     */
+    public synchronized String getTelemetrySummary() {
+        return String.format(java.util.Locale.ROOT,
+                "Success: %d | Failed: %d | Volume: ₹%.2f (%.1f%%)",
+                successfulTransactions, failedTransactions, totalProcessedAmount, getSuccessRatePercent());
+    }
 }

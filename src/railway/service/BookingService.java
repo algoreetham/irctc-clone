@@ -423,6 +423,35 @@ public class BookingService {
         return getWaitingList(trainNumber).size();
     }
 
+    /**
+     * Returns true when at least one booking is waiting in the FIFO queue for {@code trainNumber}.
+     */
+    public synchronized boolean hasActiveWaitingList(String trainNumber) {
+        return getWaitingListCountByTrain(trainNumber) > 0;
+    }
+
+    /**
+     * Returns the total number of seats across all {@link BookingStatus#CONFIRMED} bookings.
+     */
+    public int getTotalConfirmedSeatsBooked() {
+        return bookingRepository.findAll().stream()
+                .filter(b -> b.getStatus() == BookingStatus.CONFIRMED)
+                .mapToInt(Booking::getSeatCount)
+                .sum();
+    }
+
+    /**
+     * Returns the average ticket fare across {@link BookingStatus#CONFIRMED} bookings, or {@code 0.0} if none exist.
+     */
+    public double getAverageConfirmedFare() {
+        double avg = bookingRepository.findAll().stream()
+                .filter(b -> b.getStatus() == BookingStatus.CONFIRMED)
+                .mapToDouble(Booking::getFare)
+                .average()
+                .orElse(0.0);
+        return Math.round(avg * 100.0) / 100.0;
+    }
+
     public List<Booking> getBookingHistory() {
         return bookingRepository.findAll();
     }

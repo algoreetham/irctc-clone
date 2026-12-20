@@ -95,6 +95,13 @@ public class WaitingListWorker extends Thread {
     }
 
     /**
+     * Returns true if this worker has promoted at least one waiting-list booking.
+     */
+    public boolean hasPromotedAny() {
+        return promotedCount.get() > 0;
+    }
+
+    /**
      * Returns a concise human-readable worker status summary for diagnostics and telemetry.
      */
     public String getWorkerSummary() {
