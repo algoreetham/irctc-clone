@@ -574,23 +574,7 @@ public class WebServer {
                     }
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking history", JsonUtil.bookingsToJson(results)));
                 } else if (path.equals("/api/bookings/stats")) {
-                    int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
-                    int wl = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
-                    int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
-                    int active = bookingService.getActiveBookingCount();
-                    int total = confirmed + wl + cancelled;
-                    int tatkalCount = bookingService.getBookingCountByQuota(Quota.TATKAL)
-                            + bookingService.getBookingCountByQuota(Quota.PREMIUM_TATKAL);
-                    int seniorCount = bookingService.getBookingCountByQuota(Quota.SENIOR_CITIZEN);
-                    int divyangCount = bookingService.getBookingCountByQuota(Quota.DIVYANGJAN);
-                    Booking latest = bookingService.getLatestBooking();
-                    String latestPnr = latest != null ? JsonUtil.escape(latest.getPnr()) : "";
-                    double netRevenue = bookingService.getTotalCollectedRevenue();
-                    String statsJson = String.format(Locale.ROOT,
-                            "{\"total\":%d,\"confirmed\":%d,\"waitingList\":%d,\"cancelled\":%d,\"active\":%d,"
-                            + "\"tatkalCount\":%d,\"seniorCount\":%d,\"divyangCount\":%d,\"latestPnr\":\"%s\",\"netRevenue\":%.2f}",
-                            total, confirmed, wl, cancelled, active,
-                            tatkalCount, seniorCount, divyangCount, latestPnr, netRevenue);
+                    String statsJson = JsonUtil.toBookingStatsJson(bookingService);
                     sendJsonResponse(exchange, 200, JsonUtil.toApiResponseJson(true, "Booking stats", statsJson));
                 } else if (path.endsWith("/refund-preview")) {
                     String[] parts = path.split("/");

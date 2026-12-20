@@ -3,16 +3,19 @@ package railway.web.util;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import railway.model.AllocatedSeat;
 import railway.model.BerthType;
 import railway.model.Booking;
 import railway.model.BookingStatus;
 import railway.model.CoachLayout;
 import railway.model.DivyangPassenger;
+import railway.model.Quota;
 import railway.model.SeniorPassenger;
 import railway.model.StationStop;
 import railway.model.TicketClass;
 import railway.model.Train;
 import railway.model.TrainSchedule;
+import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.FareCalculatorService;
 
@@ -348,6 +351,67 @@ public class JsonUtil {
                 rr.isRefundable(),
                 escape(rr.getRuleApplied())
         );
+    }
+
+    /**
+     * Serializes an {@link AllocatedSeat} into a structured JSON object.
+     */
+    public static String toJson(AllocatedSeat seat) {
+        if (seat == null) return "null";
+        BerthType bt = seat.getBerthType();
+        return String.format(Locale.ROOT,
+                "{\"coach\":\"%s\",\"seatNumber\":%d,\"berthCode\":\"%s\",\"berthName\":\"%s\",\"compact\":\"%s\",\"formatted\":\"%s\"}",
+                escape(seat.getCoach()),
+                seat.getSeatNumber(),
+                escape(bt != null ? bt.getCode() : ""),
+                escape(bt != null ? bt.getDisplayName() : ""),
+                escape(seat.toCompactCode()),
+                escape(seat.getFormatted())
+        );
+    }
+
+    /**
+     * Serializes a list of {@link AllocatedSeat} instances into a JSON array, skipping null entries.
+     */
+    public static String allocatedSeatsToJson(List<AllocatedSeat> seats) {
+        if (seats == null || seats.isEmpty()) {
+            return "[]";
+        }
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (AllocatedSeat seat : seats) {
+            if (seat == null) continue;
+            if (!first) sb.append(",");
+            sb.append(toJson(seat));
+            first = false;
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
+    /**
+     * Serializes aggregate reservation and revenue telemetry for {@code /api/bookings/stats}.
+     */
+    public static String toBookingStatsJson(BookingService bookingService) {
+        if (bookingService == null) return "null";
+        int confirmed = bookingService.getBookingCountByStatus(BookingStatus.CONFIRMED);
+        int wl = bookingService.getBookingCountByStatus(BookingStatus.WAITING_LIST);
+        int cancelled = bookingService.getBookingCountByStatus(BookingStatus.CANCELLED);
+        int active = bookingService.getActiveBookingCount();
+        int total = confirmed + wl + cancelled;
+        int tatkalCount = bookingService.getBookingCountByQuota(Quota.TATKAL)
+                + bookingService.getBookingCountByQuota(Quota.PREMIUM_TATKAL);
+        int seniorCount = bookingService.getBookingCountByQuota(Quota.SENIOR_CITIZEN);
+        int divyangCount = bookingService.getBookingCountByQuota(Quota.DIVYANGJAN);
+        Booking latest = bookingService.getLatestBooking();
+        String latestPnr = latest != null ? escape(latest.getPnr()) : "";
+        double netRevenue = bookingService.getTotalCollectedRevenue();
+        double totalRefunds = bookingService.getTotalRefundsIssued();
+        return String.format(Locale.ROOT,
+                "{\"total\":%d,\"confirmed\":%d,\"waitingList\":%d,\"cancelled\":%d,\"active\":%d,"
+                + "\"tatkalCount\":%d,\"seniorCount\":%d,\"divyangCount\":%d,\"latestPnr\":\"%s\",\"netRevenue\":%.2f,\"totalRefunds\":%.2f}",
+                total, confirmed, wl, cancelled, active,
+                tatkalCount, seniorCount, divyangCount, latestPnr, netRevenue, totalRefunds);
     }
 
     public static String toApiResponseJson(boolean success, String message, String dataJson) {

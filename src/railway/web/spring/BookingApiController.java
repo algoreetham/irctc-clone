@@ -89,6 +89,7 @@ public class BookingApiController {
         stats.put("divyangCount", divyangCount);
         stats.put("latestPnr", latest != null ? latest.getPnr() : "");
         stats.put("netRevenue", bookingService.getTotalCollectedRevenue());
+        stats.put("totalRefunds", bookingService.getTotalRefundsIssued());
         return ResponseEntity.ok(ApiResponse.ok("Booking stats", stats));
     }
 
