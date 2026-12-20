@@ -286,6 +286,49 @@ public class TrainSchedule {
         return Math.max(0, getTotalDistanceKm() - getDistanceCoveredAtProgress(progressPercent));
     }
 
+    /**
+     * Returns the {@link StationStop} with the longest scheduled halt duration, or {@code null} if empty.
+     */
+    public synchronized StationStop getLongestHaltStop() {
+        StationStop best = null;
+        for (StationStop stop : stops) {
+            if (best == null || stop.getHaltMinutes() > best.getHaltMinutes()) {
+                best = stop;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Returns an unmodifiable list of scheduled stops occurring on the specified journey day (1-based).
+     */
+    public synchronized List<StationStop> getStopsOnDay(int dayNumber) {
+        if (dayNumber < 1 || stops.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<StationStop> dayStops = new ArrayList<>();
+        for (StationStop stop : stops) {
+            if (stop.getDayNumber() == dayNumber) {
+                dayStops.add(stop);
+            }
+        }
+        return Collections.unmodifiableList(dayStops);
+    }
+
+    /**
+     * Estimates journey progress percentage (0-100) from covered distance in kilometers.
+     */
+    public synchronized int getEstimatedProgressForDistance(int coveredKm) {
+        int totalKm = getTotalDistanceKm();
+        if (totalKm <= 0 || coveredKm <= 0) {
+            return 0;
+        }
+        if (coveredKm >= totalKm) {
+            return 100;
+        }
+        return (int) Math.round((coveredKm * 100.0) / totalKm);
+    }
+
     private int resolveProgressIndex(int progressPercent) {
         int clamped = Math.max(0, Math.min(100, progressPercent));
         if (stops.size() <= 1 || clamped <= 0) {

@@ -182,6 +182,20 @@ public class StationStop {
         return "#" + stopNumber + " " + getFormattedLabel() + " (" + getEffectiveTime() + ")";
     }
 
+    /**
+     * Returns true if the scheduled halt at this stop is at least {@code minMinutes} (minimum 1 minute).
+     */
+    public boolean isMajorHalt(int minMinutes) {
+        return haltMinutes >= Math.max(1, minMinutes);
+    }
+
+    /**
+     * Returns the cumulative route distance formatted with units (e.g., {@code "229 km"}).
+     */
+    public String getFormattedDistanceLabel() {
+        return distanceKm + " km";
+    }
+
     @Override
     public String toString() {
         return String.format("#%d [%s] %-22s Arr: %s | Dep: %s | Halt: %dm | %d km",
