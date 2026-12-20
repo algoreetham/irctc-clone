@@ -59,6 +59,20 @@ public enum BerthType {
     }
 
     /**
+     * Returns true if this position is a side berth along the coach aisle ({@code SL} or {@code SU}).
+     */
+    public boolean isSideBerth() {
+        return this == SIDE_LOWER || this == SIDE_UPPER;
+    }
+
+    /**
+     * Returns true if this position is a middle berth or middle chair-car seat ({@code MB} or {@code MS}).
+     */
+    public boolean isMiddlePosition() {
+        return this == MIDDLE || this == MIDDLE_SEAT;
+    }
+
+    /**
      * Parses a berth type from either its enum constant name or IRCTC short code (e.g. "LB", "SL", "WS").
      *
      * @param text berth code or enum name

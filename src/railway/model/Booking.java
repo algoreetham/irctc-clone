@@ -192,6 +192,28 @@ public class Booking {
     }
 
     /**
+     * Returns true if this booking was explicitly placed under a priority concession quota
+     * ({@code SENIOR_CITIZEN} or {@code DIVYANGJAN}).
+     */
+    public boolean hasPriorityQuota() {
+        return "SENIOR_CITIZEN".equalsIgnoreCase(quota) || "DIVYANGJAN".equalsIgnoreCase(quota);
+    }
+
+    /**
+     * Extracts the numeric sequence suffix from this booking's PNR (e.g., {@code "PNR-1001"} -> {@code 1001}),
+     * or returns {@code -1} if no trailing numeric segment exists.
+     */
+    public int getPnrNumericId() {
+        int dash = pnr.lastIndexOf('-');
+        String tail = (dash >= 0 && dash + 1 < pnr.length()) ? pnr.substring(dash + 1) : pnr;
+        try {
+            return Integer.parseInt(tail);
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
+    }
+
+    /**
      * Returns true if more than one seat/berth was reserved in this booking.
      */
     public boolean isMultiSeat() {

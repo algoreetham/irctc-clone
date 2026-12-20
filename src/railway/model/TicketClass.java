@@ -59,6 +59,20 @@ public enum TicketClass {
     }
 
     /**
+     * Returns true if this class is a premium/upper AC tier ({@code 1A}, {@code 2A}, or {@code EC}).
+     */
+    public boolean isUpperAcTier() {
+        return this == FIRST_AC || this == SECOND_AC || this == EXECUTIVE_CHAIR_CAR;
+    }
+
+    /**
+     * Returns a compact code-prefixed label (e.g., {@code "[3A] AC Tier (3A)"}).
+     */
+    public String getFormattedCodeLabel() {
+        return "[" + shortCode + "] " + displayName;
+    }
+
+    /**
      * Returns the standard Indian Railways LHB/ICF coach prefix letter for this travel class.
      */
     public String getCoachPrefix() {
