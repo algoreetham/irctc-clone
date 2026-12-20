@@ -1125,6 +1125,60 @@ public class DishaChatbotService {
                     Arrays.asList("Book on " + first.getNumber(), "Fare on " + first.getNumber(), "Show network stats"));
         }
 
+        // 7F. FULL / WAITLISTED TRAINS
+        if (msg.contains("full trains") || msg.contains("sold out") || msg.contains("waitlisted trains") || msg.contains("no seats left")) {
+            List<Train> full = trainService.getFullTrains();
+            if (full.isEmpty()) {
+                return new ChatResponse(
+                    "🟢 **Good news!** No trains are currently sold out — all services still have confirmed seats available.",
+                    "FULL_TRAINS_NONE",
+                    null,
+                    null,
+                    Arrays.asList("Show available trains", "Show network stats", "Trigger Tatkal Rush on DEMO101")
+                );
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("🔴 **Sold-Out / Waitlisted Trains (%d service%s):**\n\n",
+                    full.size(), full.size() == 1 ? "" : "s"));
+            for (Train t : full) {
+                int wlDepth = bookingService.getWaitingListCountByTrain(t.getNumber());
+                sb.append(String.format("- **%s | %s** (%s ➔ %s) — **FULL** (`WL Depth: %d`)\n",
+                        t.getNumber(), t.getName(), t.getSource(), t.getDestination(), wlDepth));
+            }
+            return new ChatResponse(sb.toString(), "FULL_TRAINS_STATUS", null, null,
+                    Arrays.asList("Waiting list summary", "Show available trains", "Waiting list auto-promotion"));
+        }
+
+        // 7G. SUPERFAST & PREMIUM SERVICES
+        if (msg.contains("superfast trains") || msg.contains("premium trains") || msg.contains("high speed trains")) {
+            List<Train> superfast = new ArrayList<>();
+            for (Train t : trainService.getAllTrains()) {
+                if (t.isSuperfastService()) {
+                    superfast.add(t);
+                }
+            }
+            if (superfast.isEmpty()) {
+                return new ChatResponse(
+                    "No high-speed Vande Bharat, Shatabdi, or Rajdhani services are currently loaded in the active grid.",
+                    "SUPERFAST_TRAINS_EMPTY",
+                    null,
+                    null,
+                    Arrays.asList("Show all trains", "Show available trains")
+                );
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("⚡ **Premium High-Speed Rail Services (%d):**\n\n", superfast.size()));
+            for (Train t : superfast) {
+                sb.append(String.format("- **%s | %s** (%s) — %s ➔ %s | **%s seats** @ ₹%.2f\n",
+                        t.getNumber(), t.getName(), t.getTrainType().getDisplayName(),
+                        t.getSource(), t.getDestination(), t.getSeatRatioLabel(), t.getBaseFare()));
+            }
+            Train firstSf = superfast.get(0);
+            return new ChatResponse(sb.toString(), "SUPERFAST_TRAINS", "SELECT_TRAIN",
+                    "{\"trainNumber\":\"" + firstSf.getNumber() + "\"}",
+                    Arrays.asList("Schedule of " + firstSf.getNumber(), "Compare classes on " + firstSf.getNumber(), "Show available trains"));
+        }
+
         // 8. LIST ALL TRAINS
         if (msg.contains("all trains") || msg.contains("list trains") || msg.contains("show trains") || msg.contains("schedule")) {
             List<Train> trains = trainService.getAllTrains();

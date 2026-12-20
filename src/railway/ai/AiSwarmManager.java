@@ -392,6 +392,27 @@ public class AiSwarmManager {
     }
 
     /**
+     * Returns the count of retained failed/declined booking events in the ring buffer.
+     */
+    public int getFailureEventCount() {
+        return getEventCountByType("BOOKING_FAILED");
+    }
+
+    /**
+     * Returns the percentage of booking attempts in the retained ring buffer that succeeded
+     * (either confirmed or queued in waiting list), or {@code 100.0} if no attempts exist.
+     */
+    public double getBookingAttemptSuccessRatePercent() {
+        int accepted = getConfirmedEventCount() + getWaitingListEventCount();
+        int failed = getFailureEventCount();
+        int total = accepted + failed;
+        if (total == 0) {
+            return 100.0;
+        }
+        return Math.round((accepted * 10000.0) / total) / 100.0;
+    }
+
+    /**
      * Returns up to {@code limit} most recent AI events targeting the specified train number.
      */
     public List<AiEvent> getRecentEventsByTrain(String trainNumber, int limit) {
