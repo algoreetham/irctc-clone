@@ -59,6 +59,20 @@ public enum TicketClass {
     }
 
     /**
+     * Returns the statutory GST percentage applied to this class (5.0% for AC classes, 0.0% for Non-AC).
+     */
+    public double getGstRatePercent() {
+        return isAcClass() ? 5.0 : 0.0;
+    }
+
+    /**
+     * Returns true if lower-berth priority rules apply to this travel class (overnight berth classes).
+     */
+    public boolean supportsLowerBerthPriority() {
+        return isSleeperBerthClass();
+    }
+
+    /**
      * Returns true if this class is a premium/upper AC tier ({@code 1A}, {@code 2A}, or {@code EC}).
      */
     public boolean isUpperAcTier() {

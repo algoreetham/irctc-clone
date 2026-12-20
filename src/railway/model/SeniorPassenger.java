@@ -45,6 +45,20 @@ public class SeniorPassenger extends Passenger {
         return String.format("%.0f%% Senior Concession", SENIOR_DISCOUNT_PERCENT);
     }
 
+    /**
+     * Returns the preferred priority berth type allocated to senior citizens when available.
+     */
+    public BerthType getPriorityBerthPreference() {
+        return BerthType.LOWER;
+    }
+
+    /**
+     * Returns a human-readable age bracket label ({@code "Super Senior (75+)"} or {@code "Senior (60–74)"}).
+     */
+    public String getAgeBandLabel() {
+        return getAge() >= 75 ? "Super Senior (75+)" : "Senior (60–74)";
+    }
+
     @Override
     public String getCategory() {
         return "Senior Citizen (40% concession)";

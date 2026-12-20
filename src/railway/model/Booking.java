@@ -171,6 +171,20 @@ public class Booking {
     }
 
     /**
+     * Returns true when this booking is in the waiting list queue with a valid positive WL rank.
+     */
+    public synchronized boolean isEligibleForAutoPromotion() {
+        return status == BookingStatus.WAITING_LIST && waitingListNumber > 0;
+    }
+
+    /**
+     * Returns a compact origin-to-destination route string (e.g., {@code "Bengaluru -> Chennai"}).
+     */
+    public String getRouteSummary() {
+        return train.getSource() + " -> " + train.getDestination();
+    }
+
+    /**
      * Returns true if the passenger is a Divyangjan concession holder.
      */
     public boolean isDivyang() {

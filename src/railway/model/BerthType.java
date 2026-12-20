@@ -73,6 +73,20 @@ public enum BerthType {
     }
 
     /**
+     * Returns true if this position represents any sitting seat ({@code WS}, {@code MS}, or {@code AS}).
+     */
+    public boolean isSittingSeat() {
+        return this == WINDOW || this == MIDDLE_SEAT || this == AISLE;
+    }
+
+    /**
+     * Returns true if this position is a main compartment sleeping berth ({@code LB}, {@code MB}, or {@code UB}).
+     */
+    public boolean isMainBerth() {
+        return this == LOWER || this == MIDDLE || this == UPPER;
+    }
+
+    /**
      * Parses a berth type from either its enum constant name or IRCTC short code (e.g. "LB", "SL", "WS").
      *
      * @param text berth code or enum name
