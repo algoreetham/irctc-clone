@@ -228,6 +228,26 @@ public class Train {
     }
 
     /**
+     * Returns true if this train belongs to a premium high-speed rail tier
+     * ({@code VANDE_BHARAT}, {@code RAJDHANI}, or {@code SHATABDI}).
+     */
+    public boolean isSuperfastService() {
+        return trainType == TrainType.VANDE_BHARAT
+                || trainType == TrainType.RAJDHANI
+                || trainType == TrainType.SHATABDI;
+    }
+
+    /**
+     * Computes the unadjusted base fare for {@code seatCount} seats rounded to 2 decimal places.
+     */
+    public double getEstimatedBaseFareForSeats(int seatCount) {
+        if (seatCount <= 0) {
+            throw new IllegalArgumentException("Seat count must be positive.");
+        }
+        return Math.round(baseFare * seatCount * 100.0) / 100.0;
+    }
+
+    /**
      * Safely reserves seats, ensuring seat count does not drop below zero.
      */
     public synchronized void reserveSeats(int requestedSeats) throws SeatUnavailableException, InvalidInputException {

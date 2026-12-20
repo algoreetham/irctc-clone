@@ -256,6 +256,33 @@ public class Booking {
     }
 
     /**
+     * Returns a formatted passenger summary label (e.g., {@code "Ramesh (65 yrs, Senior Citizen)"}).
+     */
+    public String getPassengerDisplayLabel() {
+        return passenger.getName() + " (" + passenger.getAge() + " yrs, " + passenger.getCategory() + ")";
+    }
+
+    /**
+     * Returns an unmodifiable list of distinct coach codes across all allocated seats in insertion order.
+     */
+    public synchronized List<String> getAllocatedCoachCodes() {
+        if (allocatedSeats == null || allocatedSeats.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return allocatedSeats.stream()
+                .map(AllocatedSeat::getCoach)
+                .distinct()
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
+    }
+
+    /**
+     * Returns true when seats have been allocated and all assigned berths reside in the same coach.
+     */
+    public synchronized boolean hasSingleCoachAllocation() {
+        return getAllocatedCoachCodes().size() == 1;
+    }
+
+    /**
      * Returns the rounded per-seat fare paid for this booking.
      */
     public double getEffectiveSeatFare() {
