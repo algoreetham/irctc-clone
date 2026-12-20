@@ -514,7 +514,9 @@ public class DishaChatbotService {
         }
 
         // 3D. INTERMEDIATE STATION STOP SEARCH
-        String stationQuery = extractStationQuery(msg);
+        boolean isStationMetaQuery = msg.contains("station info") || msg.contains("station details")
+                || msg.contains("about station") || msg.contains("station code");
+        String stationQuery = isStationMetaQuery ? null : extractStationQuery(msg);
         if (stationQuery != null) {
             List<Train> stationTrains = trainService.searchTrainsByStation(stationQuery);
             if (!stationTrains.isEmpty()) {
