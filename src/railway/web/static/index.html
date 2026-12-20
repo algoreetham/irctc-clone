@@ -135,8 +135,8 @@
                             <div class="input-block">
                                 <label for="source-input">From Station / City</label>
                                 <div class="station-input-wrap">
-                                    <input type="text" id="source-input" value="Bengaluru" placeholder="Code, city or station (e.g. SBC, NDLS)" required autocomplete="off" oninput="onStationAutocomplete('source', this.value)">
-                                    <div id="source-suggestions" class="station-autocomplete-list hidden"></div>
+                                    <input type="text" id="source-input" value="Bengaluru" placeholder="Code, city or station (e.g. SBC, NDLS)" required autocomplete="off" aria-autocomplete="list" aria-controls="source-suggestions" oninput="onStationAutocomplete('source', this.value)" onkeydown="if(event.key==='Escape')document.getElementById('source-suggestions')?.classList.add('hidden')">
+                                    <div id="source-suggestions" class="station-autocomplete-list hidden" role="listbox" aria-label="Source station suggestions"></div>
                                 </div>
                                 <div class="popular-chips">
                                     <button type="button" class="chip-btn" onclick="setStation('source','Bengaluru')">Bengaluru SBC</button>
@@ -150,8 +150,8 @@
                             <div class="input-block">
                                 <label for="dest-input">To Station / City</label>
                                 <div class="station-input-wrap">
-                                    <input type="text" id="dest-input" value="Goa" placeholder="Code, city or station (e.g. MAO, MAS, JP)" required autocomplete="off" oninput="onStationAutocomplete('dest', this.value)">
-                                    <div id="dest-suggestions" class="station-autocomplete-list hidden"></div>
+                                    <input type="text" id="dest-input" value="Goa" placeholder="Code, city or station (e.g. MAO, MAS, JP)" required autocomplete="off" aria-autocomplete="list" aria-controls="dest-suggestions" oninput="onStationAutocomplete('dest', this.value)" onkeydown="if(event.key==='Escape')document.getElementById('dest-suggestions')?.classList.add('hidden')">
+                                    <div id="dest-suggestions" class="station-autocomplete-list hidden" role="listbox" aria-label="Destination station suggestions"></div>
                                 </div>
                                 <div class="popular-chips">
                                     <button type="button" class="chip-btn" onclick="setStation('dest','Goa')">Goa MAO</button>
@@ -237,7 +237,13 @@
                             <button type="button" class="chip-btn" onclick="filterTrainsByType('RAJDHANI', this)">👑 Rajdhani</button>
                             <button type="button" class="chip-btn" onclick="filterTrainsByType('MAIL_EXPRESS', this)">🚆 Express</button>
                         </div>
-                        <span id="results-count" class="avail-status-pill available">Searching timetable...</span>
+                        <select id="train-sort-select" class="glass-mini-select" aria-label="Sort train results" onchange="sortRenderedTrainResults(this.value)">
+                            <option value="DEFAULT">Sort: Shortest Time</option>
+                            <option value="FARE_ASC">Fare: Low to High</option>
+                            <option value="DEP_ASC">Departure: Earliest</option>
+                            <option value="SEATS_DESC">Seats: Most Available</option>
+                        </select>
+                        <span id="results-count" class="avail-status-pill available" aria-live="polite">Searching timetable...</span>
                     </div>
                 </div>
 

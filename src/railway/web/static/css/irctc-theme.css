@@ -2723,3 +2723,14 @@ select:focus {
         padding: 8px 12px;
     }
 }
+
+.chip-btn:focus-visible,
+.btn-glass-subtle:focus-visible,
+.btn-pill-cta:focus-visible,
+.btn-book-class:focus-visible,
+.btn-card-schedule:focus-visible,
+.glass-mini-select:focus-visible,
+.station-autocomplete-item:focus-visible {
+    outline: 2px solid var(--sky-accent);
+    outline-offset: 2px;
+}

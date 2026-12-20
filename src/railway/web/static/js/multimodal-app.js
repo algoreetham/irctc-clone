@@ -28,6 +28,7 @@ function showModeSlide(mode, which = 'search') {
 let activeBusSeatModalState = { bus: null, selected: new Set() };
 let cabLeafletMap = null;
 let cabAnimInterval = null;
+let lastNetworkDirectTrains = [];
 
 const CAB_ZONES_BY_CITY = {
     Bengaluru: [
@@ -162,7 +163,7 @@ function onStationAutocomplete(field, value) {
             const json = await res.json();
             if (json.success && Array.isArray(json.data) && json.data.length > 0) {
                 box.innerHTML = json.data.map(st => `
-                    <div class="station-autocomplete-item" onclick="pickAutocompleteStation('${field}', '${st.code}', '${escapeAttr(st.name)}')">
+                    <div class="station-autocomplete-item" role="option" tabindex="0" onclick="pickAutocompleteStation('${field}', '${st.code}', '${escapeAttr(st.name)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                         <div>
                             <strong>${st.name}</strong> <code style="color:#E9D9CA;">(${st.code})</code>
                             <div style="font-size:10.5px; color:#666;">${st.city}${st.state ? ', ' + st.state : ''} ${st.zone ? '• ' + st.zone : ''}</div>
@@ -262,6 +263,7 @@ async function searchNetworkTrains(source, dest, preferredClass = 'ALL', trainTy
         }
 
         if (direct.length === 0) {
+            lastNetworkDirectTrains = [];
             const hint = (strictDay && allDayCount > 0)
                 ? `<p style="margin-top:8px; color:#e65100;"><strong>${allDayCount} direct train(s)</strong> run on other days of the week. Uncheck <em>Strict Running Day</em> to view all-day schedules.</p>`
                 : '';
@@ -273,16 +275,9 @@ async function searchNetworkTrains(source, dest, preferredClass = 'ALL', trainTy
                 </div>
             `;
         } else {
-            container.innerHTML = '';
-            direct.slice(0, 30).forEach(d => {
-                container.appendChild(createNetworkTrainCard(d));
-            });
-            if (direct.length > 30) {
-                const moreNote = document.createElement('div');
-                moreNote.style.cssText = 'text-align:center; padding:10px; font-size:12px; color:#555;';
-                moreNote.textContent = `Showing top 30 of ${direct.length} matching direct trains sorted by shortest travel time.`;
-                container.appendChild(moreNote);
-            }
+            lastNetworkDirectTrains = direct.slice();
+            const sortMode = document.getElementById('train-sort-select')?.value || 'DEFAULT';
+            renderSortedNetworkTrains(container, lastNetworkDirectTrains, sortMode);
         }
 
         if (interContainer) {
@@ -291,6 +286,33 @@ async function searchNetworkTrains(source, dest, preferredClass = 'ALL', trainTy
     } catch (err) {
         container.innerHTML = `<div class="card" style="padding:24px; color:#c62828;">Network search error: ${err.message}</div>`;
     }
+}
+
+function renderSortedNetworkTrains(container, trains, sortMode = 'DEFAULT') {
+    const sorted = trains.slice();
+    if (sortMode === 'FARE_ASC') {
+        sorted.sort((a, b) => (Number(a.baseFare) || 0) - (Number(b.baseFare) || 0));
+    } else if (sortMode === 'DEP_ASC') {
+        sorted.sort((a, b) => String(a.departure24h || '').localeCompare(String(b.departure24h || '')));
+    } else if (sortMode === 'SEATS_DESC') {
+        sorted.sort((a, b) => (Number(b.availableSeats) || 0) - (Number(a.availableSeats) || 0));
+    }
+    container.innerHTML = '';
+    sorted.slice(0, 30).forEach(d => {
+        container.appendChild(createNetworkTrainCard(d));
+    });
+    if (sorted.length > 30) {
+        const moreNote = document.createElement('div');
+        moreNote.style.cssText = 'text-align:center; padding:10px; font-size:12px; color:#555;';
+        moreNote.textContent = `Showing top 30 of ${sorted.length} matching direct trains.`;
+        container.appendChild(moreNote);
+    }
+}
+
+function sortRenderedTrainResults(sortMode) {
+    const container = document.getElementById('train-results');
+    if (!container || !lastNetworkDirectTrains || lastNetworkDirectTrains.length === 0) return;
+    renderSortedNetworkTrains(container, lastNetworkDirectTrains, sortMode);
 }
 
 function createNetworkTrainCard(t) {
