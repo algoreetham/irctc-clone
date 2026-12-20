@@ -136,6 +136,7 @@ public class AutomatedTestRunner {
         testCase194_TicketRoundingAndCoreModelHelpers();
         testCase195_MultiModalJsonRepoDtoAndDishaHelp();
         testCase196_ModelHelpersStationInterchangeAndCoachLayout();
+        testCase197_ServiceRepoDishaAndJsonEnhancements();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2843,6 +2844,87 @@ public class AutomatedTestRunner {
                     "Verified TicketClass, BerthType, SeniorPassenger, Booking, StationInfo, InterchangeRoute, and CoachLayout helpers");
         } catch (Exception e) {
             assertTrue("Test 196: Extended Model/Coach Helpers", false, "Exception: " + e.getMessage());
+        }
+    }
+
+    private static void testCase197_ServiceRepoDishaAndJsonEnhancements() {
+        String testDb = "data/test_tc197.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+        DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+        try {
+            // Fill a custom 2-seat train and queue 2 waiting-list bookings
+            Train mini = new Train("MINI197", "Mini Express", "Bengaluru", "Mysuru", "07:00 AM", "09:30 AM", 2, 200.0);
+            ts.addTrain(mini);
+            Booking conf = bs.bookTicket("MINI197", "Ananya", 29, 2, TicketClass.AC, "GENERAL");
+            Booking tqConf = bs.bookTicket("DEMO101", "Vikram", 34, 1, TicketClass.SLEEPER, "TATKAL");
+            Booking wl1 = bs.bookTicket("MINI197", "Dev", 31, 1, TicketClass.SLEEPER, "GENERAL");
+            Booking wl2 = bs.bookTicket("MINI197", "Neha", 27, 1, TicketClass.SLEEPER, "GENERAL");
+
+            CancellationPolicy.RefundResult r24 = CancellationPolicy.calculateRefund(conf, 24.0);
+            CancellationPolicy.RefundResult r72 = CancellationPolicy.calculateRefund(conf, 72.0);
+            boolean policyOk = r24.isPartialRefund()
+                    && r72.isPartialRefund()
+                    && CancellationPolicy.isRefundableWindow(conf, 24.0)
+                    && !CancellationPolicy.isRefundableWindow(conf, 2.0)
+                    && !CancellationPolicy.isRefundableWindow(tqConf, 72.0);
+
+            WaitingListWorker worker = new WaitingListWorker(bs.getAllocationLock(), bs, repo);
+            boolean workerOk = worker.getTotalQueuedAcrossTrains() == 2;
+
+            NetworkCatalogService.CatalogTrain ct = new NetworkCatalogService.CatalogTrain(
+                    "12658", "Chennai Mail", TrainType.MAIL_EXPRESS, "Mail", "SWR",
+                    "SBC", "Bengaluru", "MAS", "Chennai", "22:40", "04:30", 350, 362,
+                    "1111111", "Daily", "SL,3A,2A", "S1,B1,A1", 280.0, 720);
+            boolean catalogOk = "5h 50m".equals(ct.getFormattedDuration())
+                    && ct.hasClass(TicketClass.AC)
+                    && ct.hasClass(TicketClass.SLEEPER)
+                    && !ct.hasClass(TicketClass.FIRST_AC);
+
+            bs.cancelBooking(tqConf.getPnr(), 72.0);
+            railway.repository.BookingRepository repoRef = repo;
+            java.util.List<Booking> recent2 = repoRef.findRecent(2);
+            boolean repoOk = recent2.size() == 2
+                    && wl2.getPnr().equals(recent2.get(0).getPnr())
+                    && repoRef.findByTrainAndStatus("MINI197", BookingStatus.WAITING_LIST).size() == 2
+                    && repoRef.findByTrainAndStatus("MINI197", BookingStatus.CONFIRMED).size() == 1
+                    && repoRef.countByQuota("TATKAL") == 1
+                    && repoRef.countByQuota("GENERAL") == 3;
+
+            DishaChatbotService.ChatResponse wlSummary = disha.processMessage("waiting list summary");
+            DishaChatbotService.ChatResponse stationResp = disha.processMessage("station info KPD");
+            boolean dishaOk = "WAITING_LIST_SUMMARY".equals(wlSummary.intent)
+                    && wlSummary.reply.contains("**Total Waitlisted Reservations:** 2")
+                    && "STATION_INFO".equals(stationResp.intent)
+                    && stationResp.reply.contains("DEMO101");
+
+            AllocatedSeat s1 = new AllocatedSeat("B1", 12, BerthType.LOWER);
+            AllocatedSeat s2 = new AllocatedSeat("B1", 13, BerthType.MIDDLE);
+            String seatJson = JsonUtil.toJson(s1);
+            String seatsArrJson = JsonUtil.allocatedSeatsToJson(Arrays.asList(s1, null, s2));
+            String statsJson = JsonUtil.toBookingStatsJson(bs);
+            boolean jsonOk = seatJson.contains("\"coach\":\"B1\"")
+                    && seatJson.contains("\"berthCode\":\"LB\"")
+                    && seatsArrJson.contains("\"compact\":\"B1-13\"")
+                    && statsJson.contains("\"waitingList\":2")
+                    && statsJson.contains("\"totalRefunds\":0.00")
+                    && statsJson.contains("\"latestPnr\":\"" + wl2.getPnr() + "\"");
+
+            boolean allOk = policyOk && workerOk && catalogOk && repoOk && dishaOk && jsonOk;
+            assertTrue("Test 197: Service/Repo/DISHA/JsonUtil",
+                    allOk,
+                    allOk ? "Verified CancellationPolicy, WaitingListWorker, CatalogTrain, BookingRepository defaults, DISHA WL/station, and JsonUtil"
+                          : String.format("policy=%b worker=%b catalog=%b repo=%b disha=%b(%s/%s) json=%b",
+                                  policyOk, workerOk, catalogOk, repoOk, dishaOk, wlSummary.intent, stationResp.intent, jsonOk));
+        } catch (Exception e) {
+            assertTrue("Test 197: Service/Repo/DISHA/JsonUtil", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
+            new File(testDb).delete();
         }
     }
 }
