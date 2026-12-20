@@ -677,14 +677,19 @@
                         <h2>🎫 PNR Status &amp; Cancellation</h2>
                     </div>
                 </div>
-                <form id="pnr-form" class="inline-halt-row" style="margin-bottom:18px;">
-                    <input type="text" id="pnr-search-input" placeholder="Enter PNR (e.g. PNR-1001)" required style="text-transform:uppercase;">
+                <form id="pnr-form" class="inline-halt-row" style="margin-bottom:10px;">
+                    <input type="text" id="pnr-search-input" aria-label="PNR number" placeholder="Enter PNR (e.g. PNR-1001)" required style="text-transform:uppercase;">
                     <div class="cta-pill-group compact">
                         <button type="submit" class="btn-pill-cta">Get Status</button>
                         <button type="submit" class="btn-circle-arrow" aria-label="Lookup PNR">↗</button>
                     </div>
                 </form>
-                <div id="pnr-result-box">
+                <div class="popular-chips" style="margin-bottom:16px;" aria-label="Sample PNR shortcuts">
+                    <button type="button" class="chip-btn" onclick="document.getElementById('pnr-search-input').value='PNR-1001'; lookupPnr('PNR-1001');">Sample: PNR-1001</button>
+                    <button type="button" class="chip-btn" onclick="document.getElementById('pnr-search-input').value='PNR-1002'; lookupPnr('PNR-1002');">Sample: PNR-1002</button>
+                    <button type="button" class="chip-btn" onclick="document.getElementById('pnr-search-input').value=''; document.getElementById('pnr-search-input').focus();">Clear</button>
+                </div>
+                <div id="pnr-result-box" aria-live="polite">
                     <div class="glass-empty-box">Enter your PNR number above to inspect confirmation status, berth allocation, refund preview, or electronic ticket slip.</div>
                 </div>
             </div>

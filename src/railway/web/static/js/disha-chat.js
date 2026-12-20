@@ -5,6 +5,8 @@
 
 let dishaInitialized = false;
 let dishaRequestInFlight = false;
+const dishaPromptHistory = [];
+let dishaPromptCursor = -1;
 
 document.addEventListener('DOMContentLoaded', () => {
     initDishaChat();
@@ -76,6 +78,19 @@ function initDishaChat() {
             if (e.key === 'Enter') {
                 e.preventDefault();
                 submitDishaUserMessage();
+            } else if (e.key === 'ArrowUp' && dishaPromptHistory.length > 0) {
+                e.preventDefault();
+                dishaPromptCursor = dishaPromptCursor <= 0 ? dishaPromptHistory.length - 1 : dishaPromptCursor - 1;
+                input.value = dishaPromptHistory[dishaPromptCursor];
+            } else if (e.key === 'ArrowDown' && dishaPromptHistory.length > 0) {
+                e.preventDefault();
+                if (dishaPromptCursor >= dishaPromptHistory.length - 1 || dishaPromptCursor === -1) {
+                    dishaPromptCursor = -1;
+                    input.value = '';
+                } else {
+                    dishaPromptCursor += 1;
+                    input.value = dishaPromptHistory[dishaPromptCursor];
+                }
             }
         });
     }
@@ -101,6 +116,7 @@ function resetDishaConversation() {
     const suggRow = document.getElementById('disha-suggestions');
     if (messagesArea) messagesArea.innerHTML = '';
     if (suggRow) suggRow.innerHTML = '';
+    dishaPromptCursor = -1;
     dishaInitialized = true;
     sendToDisha("");
 }
@@ -110,6 +126,11 @@ function submitDishaUserMessage() {
     if (!input || dishaRequestInFlight) return;
     const msg = input.value.trim();
     if (!msg) return;
+
+    if (dishaPromptHistory[dishaPromptHistory.length - 1] !== msg) {
+        dishaPromptHistory.push(msg);
+    }
+    dishaPromptCursor = -1;
 
     if (window.playAudioTone) window.playAudioTone('click');
     appendDishaMessage(msg, 'user');
