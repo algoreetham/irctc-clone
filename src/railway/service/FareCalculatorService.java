@@ -86,6 +86,13 @@ public class FareCalculatorService {
         }
 
         /**
+         * Returns true if a quota surcharge (e.g. Tatkal / Premium Tatkal) was applied.
+         */
+        public boolean hasQuotaSurcharge() {
+            return quotaSurcharge > 0.0;
+        }
+
+        /**
          * Returns true if GST tax was applied to this fare breakdown.
          */
         public boolean isTaxable() {
@@ -225,5 +232,24 @@ public class FareCalculatorService {
             }
         }
         return bestClass;
+    }
+
+    /**
+     * Returns the {@link TicketClass} with the highest total fare from a computed class matrix,
+     * or {@code null} if the matrix is null or empty.
+     */
+    public TicketClass getMostExpensiveClass(Map<TicketClass, FareBreakdown> matrix) {
+        if (matrix == null || matrix.isEmpty()) {
+            return null;
+        }
+        TicketClass topClass = null;
+        double highestFare = -1.0;
+        for (Map.Entry<TicketClass, FareBreakdown> entry : matrix.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null && entry.getValue().getTotalFare() > highestFare) {
+                highestFare = entry.getValue().getTotalFare();
+                topClass = entry.getKey();
+            }
+        }
+        return topClass;
     }
 }

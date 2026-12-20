@@ -365,6 +365,29 @@ public class TrainService {
     }
 
     /**
+     * Returns all registered trains that currently have zero available seats (waiting list active), sorted by train number.
+     */
+    public List<Train> getFullTrains() {
+        return trainList.stream()
+                .filter(Train::isFull)
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns a concise single-line summary for a train number, or {@code null} if unknown.
+     */
+    public String getTrainSummaryLine(String trainNumber) {
+        Train train = getTrainByNumber(trainNumber);
+        if (train == null) {
+            return null;
+        }
+        return String.format("%s | %s (%s) | Seats: %s | %s",
+                train.getNumber(), train.getName(), train.getRouteSummary(),
+                train.getSeatRatioLabel(), train.getBaseFareLabel());
+    }
+
+    /**
      * Returns overall network seat occupancy percentage (0 to 100) across all registered trains.
      */
     public int getNetworkOccupancyPercent() {

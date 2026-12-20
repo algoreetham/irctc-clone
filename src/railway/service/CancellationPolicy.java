@@ -70,6 +70,13 @@ public class CancellationPolicy {
             return Math.round((cancellationFee / originalFare) * 10000.0) / 100.0;
         }
 
+        /**
+         * Returns the net amount retained by the railway (original fare minus refunded amount).
+         */
+        public double getRetainedAmount() {
+            return Math.round(Math.max(0.0, originalFare - refundAmount) * 100.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);
@@ -134,6 +141,24 @@ public class CancellationPolicy {
      */
     public static double calculateRefundPercent(Booking booking, double hoursBeforeDeparture) {
         return calculateRefund(booking, hoursBeforeDeparture).getRefundPercentage();
+    }
+
+    /**
+     * Computes the total minimum flat cancellation charge for all seats in a booking
+     * (WL clerkage for waitlisted tickets, full fare for confirmed Tatkal, or class flat minimum otherwise).
+     */
+    public static double getTotalMinimumFlatFee(Booking booking) {
+        if (booking == null) {
+            throw new IllegalArgumentException("Booking cannot be null.");
+        }
+        if (booking.isWaitingList()) {
+            return Math.round(Math.min(booking.getFare(), CLERKAGE_CHARGE_WL * booking.getSeatCount()) * 100.0) / 100.0;
+        }
+        if (booking.isTatkal()) {
+            return Math.round(booking.getFare() * 100.0) / 100.0;
+        }
+        double flat = getMinimumFlatFeePerSeat(booking.getTicketClass()) * booking.getSeatCount();
+        return Math.round(Math.min(booking.getFare(), flat) * 100.0) / 100.0;
     }
 
     /**
