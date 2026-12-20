@@ -137,6 +137,7 @@ public class AutomatedTestRunner {
         testCase195_MultiModalJsonRepoDtoAndDishaHelp();
         testCase196_ModelHelpersStationInterchangeAndCoachLayout();
         testCase197_ServiceRepoDishaAndJsonEnhancements();
+        testCase198_ModelAndServiceEnhancements();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -2924,6 +2925,91 @@ public class AutomatedTestRunner {
             assertTrue("Test 197: Service/Repo/DISHA/JsonUtil", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase198_ModelAndServiceEnhancements() {
+        String testDb = "data/test_tc198.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+
+        try {
+            AllocatedSeat seat = new AllocatedSeat("B1", 10, BerthType.LOWER);
+            AllocatedSeat updatedSeat = seat.withBerthType(BerthType.UPPER);
+            boolean seatOk = seat.isMainBerth()
+                    && seat.matchesCoach("b1")
+                    && !seat.matchesCoach("A1")
+                    && updatedSeat.isMainBerth()
+                    && updatedSeat.getBerthType() == BerthType.UPPER;
+
+            boolean quotaOk = "TQWL".equals(Quota.TATKAL.getWaitingListPrefix())
+                    && "WL".equals(Quota.GENERAL.getWaitingListPrefix())
+                    && Quota.DIVYANGJAN.requiresVerificationDocument()
+                    && !Quota.SENIOR_CITIZEN.requiresVerificationDocument()
+                    && Math.abs(Quota.DIVYANGJAN.getDefaultConcessionPercent() - 50.0) < 0.01
+                    && Math.abs(Quota.SENIOR_CITIZEN.getDefaultConcessionPercent() - 40.0) < 0.01;
+
+            DivyangPassenger dp = new DivyangPassenger("Meera", 29, "UDID-9911");
+            boolean divyangOk = Math.abs(dp.getEffectiveFare(1000.0) - 500.0) < 0.01
+                    && dp.isEligibleForLowerBerthPriority(Quota.GENERAL)
+                    && !dp.isEligibleForLowerBerthPriority(Quota.TATKAL);
+
+            Train vbTrain = new Train("VB198", "Vande Bharat", "Bengaluru", "Chennai", "06:00 AM", "10:30 AM", 10, 500.0, TrainType.VANDE_BHARAT);
+            VandeBharatTicket vbLow = new VandeBharatTicket("PNR-VB1", new Passenger("Asha", 30), vbTrain, 2, TicketClass.CHAIR_CAR);
+            double zeroSurgePremium = vbLow.getSurgePremiumAmount();
+            vbTrain.reserveSeats(8); // 80% occupied -> 1.25x surge
+            VandeBharatTicket vbHigh = new VandeBharatTicket("PNR-VB2", new Passenger("Asha", 30), vbTrain, 2, TicketClass.CHAIR_CAR);
+            boolean vbOk = Math.abs(zeroSurgePremium) < 0.01
+                    && vbHigh.getSurgePremiumAmount() > 0.0
+                    && Math.abs(vbHigh.getPerSeatFare() * 2 - vbHigh.calculateFare()) < 0.05;
+
+            TrainSchedule s303 = ts.getTrainSchedule("DEMO303");
+            StationStop longest = s303.getLongestHaltStop();
+            boolean schedOk = longest != null
+                    && "BZA".equals(longest.getStationCode())
+                    && longest.isMajorHalt(10)
+                    && !longest.isMajorHalt(15)
+                    && "431 km".equals(longest.getFormattedDistanceLabel())
+                    && s303.getStopsOnDay(1).size() == s303.getStopCount()
+                    && s303.getStopsOnDay(2).isEmpty()
+                    && s303.getEstimatedProgressForDistance(395) == 50;
+
+            Booking b1 = bs.bookTicket("DEMO101", "Ramesh", 65, 2, TicketClass.SLEEPER, "SENIOR_CITIZEN");
+            Booking b2 = bs.bookTicket("DEMO101", "Kiran", 30, 1, TicketClass.AC, "TATKAL");
+            bs.cancelBooking(b2.getPnr(), 72.0);
+            boolean trainBookingOk = vbTrain.isSuperfastService()
+                    && !ts.getTrainByNumber("DEMO101").isSuperfastService()
+                    && Math.abs(ts.getTrainByNumber("DEMO101").getEstimatedBaseFareForSeats(3) - 750.0) < 0.01
+                    && b1.getPassengerDisplayLabel().contains("Ramesh")
+                    && b1.hasSingleCoachAllocation()
+                    && b1.getAllocatedCoachCodes().size() == 1;
+
+            FareCalculatorService fcs = new FareCalculatorService();
+            FareCalculatorService.FareBreakdown bd = fcs.calculateFare(ts.getTrainByNumber("DEMO101"), dp, TicketClass.AC, Quota.GENERAL, 2);
+            double savings = fcs.calculateSavingsVsStandard(ts.getTrainByNumber("DEMO101"), dp, TicketClass.AC, Quota.GENERAL, 2);
+            CancellationPolicy.RefundResult rr72 = CancellationPolicy.calculateRefund(b1, 72.0);
+            boolean serviceOk = Math.abs(bd.getBaseClassFare(2) - 1250.0) < 0.01
+                    && savings > 0.0
+                    && ts.getTrainsWithSchedules().size() == ts.getScheduleCount()
+                    && ts.getAverageScheduleDistanceKm() > 0.0
+                    && bs.getBookingsByQuota(Quota.SENIOR_CITIZEN).size() == 1
+                    && Math.abs(bs.getCancellationRatePercent() - 50.0) < 0.01
+                    && rr72.getEffectiveFeeLabel().contains("₹")
+                    && CancellationPolicy.isMinimumFlatFeeApplied(b1, 72.0)
+                    && !CancellationPolicy.isMinimumFlatFeeApplied(b2, 72.0);
+
+            boolean allOk = seatOk && quotaOk && divyangOk && vbOk && schedOk && trainBookingOk && serviceOk;
+            assertTrue("Test 198: Model & Service Helpers",
+                    allOk,
+                    allOk ? "Verified AllocatedSeat, Quota, Divyang, VandeBharat, Schedule, Train/Booking, Fare, and CancellationPolicy helpers"
+                          : String.format("seat=%b quota=%b divyang=%b vb=%b sched=%b tb=%b svc=%b",
+                                  seatOk, quotaOk, divyangOk, vbOk, schedOk, trainBookingOk, serviceOk));
+        } catch (Exception e) {
+            assertTrue("Test 198: Model & Service Helpers", false, "Exception: " + e.getMessage());
+        } finally {
             new File(testDb).delete();
         }
     }
