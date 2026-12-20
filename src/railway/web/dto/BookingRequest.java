@@ -1,5 +1,6 @@
 package railway.web.dto;
 
+import railway.model.Quota;
 import railway.model.TicketClass;
 
 /**
@@ -138,5 +139,29 @@ public class BookingRequest {
         String num = (trainNumber != null && !trainNumber.trim().isEmpty()) ? trainNumber.trim().toUpperCase() : "UNKNOWN";
         String cls = (ticketClass != null) ? ticketClass.getShortCode() : "GN";
         return num + " | " + cls + " | " + getEffectiveQuota() + " | " + seatCount + " seat(s)";
+    }
+
+    /**
+     * Parses and returns the typed {@link Quota} corresponding to this request's quota field.
+     */
+    public Quota resolveQuota() {
+        return Quota.fromString(quota);
+    }
+
+    /**
+     * Returns true if this booking request targets a Tatkal or Premium Tatkal quota.
+     */
+    public boolean isTatkalQuota() {
+        return resolveQuota().isTatkalFamily();
+    }
+
+    /**
+     * Returns true when core mandatory fields (train number, passenger name, valid age 1-120, positive seats) are present.
+     */
+    public boolean isValidBasicRequest() {
+        return trainNumber != null && !trainNumber.trim().isEmpty()
+                && passengerName != null && !passengerName.trim().isEmpty()
+                && passengerAge >= 1 && passengerAge <= 120
+                && seatCount > 0;
     }
 }

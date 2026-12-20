@@ -18,6 +18,7 @@ import railway.model.TrainSchedule;
 import railway.service.BookingService;
 import railway.service.CancellationPolicy;
 import railway.service.FareCalculatorService;
+import railway.service.TrainService;
 
 /**
  * Lightweight JSON serializer/deserializer with zero external dependencies.
@@ -130,10 +131,13 @@ public class JsonUtil {
     public static String toJson(TrainSchedule s) {
         if (s == null) return "null";
         return String.format(Locale.ROOT,
-                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stops\":%s}",
+                "{\"trainNumber\":\"%s\",\"trainName\":\"%s\",\"totalDistanceKm\":%d,\"stopCount\":%d,\"totalHaltMinutes\":%d,\"journeyDays\":%d,\"stops\":%s}",
                 escape(s.getTrainNumber()),
                 escape(s.getTrainName()),
                 s.getTotalDistanceKm(),
+                s.getStopCount(),
+                s.getTotalHaltMinutes(),
+                s.getJourneyDays(),
                 toStationStopsJson(s.getStops())
         );
     }
@@ -412,6 +416,23 @@ public class JsonUtil {
                 + "\"tatkalCount\":%d,\"seniorCount\":%d,\"divyangCount\":%d,\"latestPnr\":\"%s\",\"netRevenue\":%.2f,\"totalRefunds\":%.2f}",
                 total, confirmed, wl, cancelled, active,
                 tatkalCount, seniorCount, divyangCount, latestPnr, netRevenue, totalRefunds);
+    }
+
+    /**
+     * Serializes aggregate train network capacity and timetable metrics for {@link TrainService}.
+     */
+    public static String toTrainNetworkStatsJson(TrainService trainService) {
+        if (trainService == null) return "null";
+        return String.format(Locale.ROOT,
+                "{\"trainCount\":%d,\"scheduleCount\":%d,\"totalCapacity\":%d,\"totalAvailable\":%d,"
+                + "\"occupancyPercent\":%d,\"averageBaseFare\":%.2f,\"averageScheduleDistanceKm\":%.2f}",
+                trainService.getTrainCount(),
+                trainService.getScheduleCount(),
+                trainService.getTotalSeatCapacityAcrossNetwork(),
+                trainService.getTotalAvailableSeatsAcrossNetwork(),
+                trainService.getNetworkOccupancyPercent(),
+                trainService.getAverageBaseFare(),
+                trainService.getAverageScheduleDistanceKm());
     }
 
     public static String toApiResponseJson(boolean success, String message, String dataJson) {
