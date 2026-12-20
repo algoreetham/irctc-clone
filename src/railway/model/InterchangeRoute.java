@@ -160,6 +160,23 @@ public class InterchangeRoute {
     }
 
     /**
+     * Returns true when the layover between legs is tight (under 30 minutes).
+     */
+    public boolean hasTightLayover() {
+        return layoverMinutes >= 0 && layoverMinutes < 30;
+    }
+
+    /**
+     * Returns a human-readable transfer mode label for the interchange hub.
+     */
+    public String getTransferTypeLabel() {
+        if (requiresStationChange()) {
+            return String.format(java.util.Locale.ROOT, "Cross-Station Transfer (%.1f km)", Math.max(0.0, transferDistanceKm));
+        }
+        return "Same-Station Transfer";
+    }
+
+    /**
      * Returns a concise label of the available travel classes across both connecting legs.
      */
     public String getCombinedClassesSummary() {

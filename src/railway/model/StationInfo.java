@@ -70,10 +70,35 @@ public class StationInfo {
     }
 
     /**
-     * Returns true if valid non-zero geographic coordinates are available for this station.
+     * Returns true if valid, finite, non-zero geographic coordinates are available for this station.
      */
     public boolean hasCoordinates() {
-        return lat != 0.0 && lng != 0.0;
+        return Double.isFinite(lat) && Double.isFinite(lng)
+                && lat != 0.0 && lng != 0.0
+                && Math.abs(lat) <= 90.0 && Math.abs(lng) <= 180.0;
+    }
+
+    /**
+     * Returns true if this station belongs to the specified Indian Railways zone code (case-insensitive).
+     */
+    public boolean isSameZone(String zoneCode) {
+        if (zoneCode == null || zoneCode.trim().isEmpty() || zone.isEmpty()) {
+            return false;
+        }
+        return zone.equalsIgnoreCase(zoneCode.trim());
+    }
+
+    /**
+     * Returns formatted latitude/longitude coordinates (e.g., {@code "12.9781°N, 77.5697°E"}), or {@code "N/A"}.
+     */
+    public String getFormattedCoordinates() {
+        if (!hasCoordinates()) {
+            return "N/A";
+        }
+        String latDir = lat >= 0 ? "N" : "S";
+        String lngDir = lng >= 0 ? "E" : "W";
+        return String.format(java.util.Locale.ROOT, "%.4f°%s, %.4f°%s",
+                Math.abs(lat), latDir, Math.abs(lng), lngDir);
     }
 
     /**
