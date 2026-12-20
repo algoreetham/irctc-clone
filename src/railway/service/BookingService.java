@@ -514,6 +514,30 @@ public class BookingService {
     }
 
     /**
+     * Returns all bookings reserved under the given {@link Quota} (or full history if {@code quota} is null).
+     */
+    public List<Booking> getBookingsByQuota(Quota quota) {
+        if (quota == null) {
+            return getBookingHistory();
+        }
+        return bookingRepository.findAll().stream()
+                .filter(b -> Quota.fromString(b.getQuota()) == quota)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the percentage of all persisted bookings that are currently cancelled (0.0 to 100.0).
+     */
+    public double getCancellationRatePercent() {
+        List<Booking> all = bookingRepository.findAll();
+        if (all.isEmpty()) {
+            return 0.0;
+        }
+        long cancelled = all.stream().filter(Booking::isCancelled).count();
+        return Math.round((cancelled * 10000.0) / all.size()) / 100.0;
+    }
+
+    /**
      * Returns the most recently created booking in history, or {@code null} if none exist.
      */
     public Booking getLatestBooking() {

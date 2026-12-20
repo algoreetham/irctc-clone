@@ -84,6 +84,13 @@ public class CancellationPolicy {
             return Math.round(Math.max(0.0, originalFare - refundAmount) * 100.0) / 100.0;
         }
 
+        /**
+         * Returns a concise formatted deduction summary (e.g., {@code "₹120.00 (24.0%)"}).
+         */
+        public String getEffectiveFeeLabel() {
+            return String.format(java.util.Locale.ROOT, "₹%.2f (%.1f%%)", cancellationFee, getDeductionPercentage());
+        }
+
         @Override
         public String toString() {
             return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);
@@ -173,6 +180,18 @@ public class CancellationPolicy {
         }
         double flat = getMinimumFlatFeePerSeat(booking.getTicketClass()) * booking.getSeatCount();
         return Math.round(Math.min(booking.getFare(), flat) * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns true when the flat minimum class/clerkage charge governs the cancellation deduction
+     * rather than a higher percentage tier or full forfeit.
+     */
+    public static boolean isMinimumFlatFeeApplied(Booking booking, double hoursBeforeDeparture) {
+        RefundResult res = calculateRefund(booking, hoursBeforeDeparture);
+        if (booking.isTatkal() || (!booking.isWaitingList() && isChartPreparedWindow(hoursBeforeDeparture))) {
+            return false;
+        }
+        return Math.abs(res.getCancellationFee() - getTotalMinimumFlatFee(booking)) < 0.01;
     }
 
     /**
