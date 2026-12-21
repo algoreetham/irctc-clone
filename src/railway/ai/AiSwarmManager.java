@@ -413,6 +413,27 @@ public class AiSwarmManager {
     }
 
     /**
+     * Returns true if at least one Tatkal Rush burst start event is present in the retained history.
+     */
+    public boolean hasRushEvent() {
+        return getEventCountByType("TATKAL_RUSH_START") > 0;
+    }
+
+    /**
+     * Returns the count of distinct train numbers (excluding {@code "ALL"}) present in retained AI events.
+     */
+    public int getDistinctTrainCountInHistory() {
+        java.util.Set<String> trains = new java.util.HashSet<>();
+        for (AiEvent e : eventLog) {
+            String num = e.getTrainNumber();
+            if (num != null && !num.trim().isEmpty() && !"ALL".equalsIgnoreCase(num.trim())) {
+                trains.add(num.trim().toUpperCase());
+            }
+        }
+        return trains.size();
+    }
+
+    /**
      * Returns up to {@code limit} most recent AI events targeting the specified train number.
      */
     public List<AiEvent> getRecentEventsByTrain(String trainNumber, int limit) {

@@ -97,6 +97,23 @@ public class AiEvent {
     }
 
     /**
+     * Returns true if this event is an internal engine/system status notification.
+     */
+    public boolean isSystemEvent() {
+        return "SYSTEM_INFO".equals(eventType);
+    }
+
+    /**
+     * Returns true if this event targets the specified train number (case-insensitive).
+     */
+    public boolean matchesTrain(String targetTrainNumber) {
+        if (targetTrainNumber == null || targetTrainNumber.trim().isEmpty() || trainNumber == null) {
+            return false;
+        }
+        return trainNumber.equalsIgnoreCase(targetTrainNumber.trim());
+    }
+
+    /**
      * Returns true if the simulated bot passenger meets the senior citizen age threshold (60+).
      */
     public boolean isSeniorPassenger() {

@@ -252,7 +252,27 @@ public class DishaChatbotService {
             }
         }
 
-        // 3. TATKAL RULES / TIMING vs. AI SWARM SIMULATION
+        // 3. TATKAL RULES / TIMING vs. AI SWARM STATUS vs. AI SWARM SIMULATION
+        if (msg.contains("swarm status") || msg.contains("swarm stats") || msg.contains("ai status") || msg.contains("ai telemetry")) {
+            String swarmReply = String.format(
+                "🤖 **AI Passenger Swarm Telemetry:**\n\n" +
+                "- **Engine State:** %s (Mode: `%s`)\n" +
+                "- **Retained Events:** %d (%d Confirmed | %d Waitlisted | %d Cancelled | %d Failed)\n" +
+                "- **Success Rate:** %.1f%% | **Tatkal Events:** %d",
+                swarmManager.isSwarmActive() ? "🟢 ACTIVE" : "⏸️ STANDBY",
+                swarmManager.getSwarmSpeedMode(),
+                swarmManager.getTotalEventCount(),
+                swarmManager.getConfirmedEventCount(),
+                swarmManager.getWaitingListEventCount(),
+                swarmManager.getCancelledEventCount(),
+                swarmManager.getFailureEventCount(),
+                swarmManager.getBookingAttemptSuccessRatePercent(),
+                swarmManager.getTatkalEventCount()
+            );
+            return new ChatResponse(swarmReply, "AI_SWARM_STATUS", "SWITCH_TAB", "{\"tab\":\"ai-swarm-tab\"}",
+                Arrays.asList("Trigger Tatkal Rush on DEMO101", "Show network stats", "Show available trains"));
+        }
+
         boolean isTatkalInfoQuery = msg.contains("timing") || msg.contains("window")
                 || msg.contains("when does tatkal") || msg.contains("what is tatkal")
                 || msg.contains("tatkal rule") || msg.contains("tatkal charge")
@@ -1177,6 +1197,33 @@ public class DishaChatbotService {
             return new ChatResponse(sb.toString(), "SUPERFAST_TRAINS", "SELECT_TRAIN",
                     "{\"trainNumber\":\"" + firstSf.getNumber() + "\"}",
                     Arrays.asList("Schedule of " + firstSf.getNumber(), "Compare classes on " + firstSf.getNumber(), "Show available trains"));
+        }
+
+        // 7H. LOW AVAILABILITY / FILLING FAST TRAINS
+        if (msg.contains("limited seats") || msg.contains("low availability")
+                || msg.contains("filling fast") || msg.contains("almost full")) {
+            List<Train> low = trainService.getLowAvailabilityTrains();
+            if (low.isEmpty()) {
+                return new ChatResponse(
+                    "🟢 **Plenty of Availability:** No trains are currently below 20% remaining seats.",
+                    "LOW_AVAILABILITY_NONE",
+                    null,
+                    null,
+                    Arrays.asList("Show available trains", "Show network stats", "Trigger Tatkal Rush on DEMO101")
+                );
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("🟠 **Trains Filling Fast (<=20%% Seats Left — %d service%s):**\n\n",
+                    low.size(), low.size() == 1 ? "" : "s"));
+            for (Train t : low) {
+                sb.append(String.format("- **%s | %s** (%s ➔ %s) — **%s seats** (%d%% occupied)\n",
+                        t.getNumber(), t.getName(), t.getSource(), t.getDestination(),
+                        t.getSeatRatioLabel(), t.getOccupancyPercent()));
+            }
+            Train firstLow = low.get(0);
+            return new ChatResponse(sb.toString(), "LOW_AVAILABILITY_TRAINS", "SELECT_TRAIN",
+                    "{\"trainNumber\":\"" + firstLow.getNumber() + "\"}",
+                    Arrays.asList("Book on " + firstLow.getNumber(), "Schedule of " + firstLow.getNumber(), "Show full trains"));
         }
 
         // 8. LIST ALL TRAINS
