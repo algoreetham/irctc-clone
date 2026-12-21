@@ -141,10 +141,12 @@ function submitDishaUserMessage() {
 async function sendToDisha(message) {
     const messagesArea = document.getElementById('disha-messages');
     const sendBtn = document.getElementById('disha-send');
+    const statusSub = document.getElementById('disha-status-subtitle');
     if (!messagesArea) return;
     dishaRequestInFlight = true;
     messagesArea.setAttribute('aria-busy', 'true');
     if (sendBtn) sendBtn.disabled = true;
+    if (statusSub) statusSub.textContent = 'Processing local NLP query...';
     
     // Add typing indicator
     const typingElem = document.createElement('div');
@@ -185,6 +187,7 @@ async function sendToDisha(message) {
         dishaRequestInFlight = false;
         messagesArea.setAttribute('aria-busy', 'false');
         if (sendBtn) sendBtn.disabled = false;
+        if (statusSub) statusSub.textContent = 'Multi-Modal Local NLP Concierge';
     }
 }
 
@@ -208,7 +211,15 @@ function appendDishaMessage(text, sender) {
         .replace(/- (.*?)\n/g, '• $1<br>');
 
     const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    msgElem.innerHTML = `${formatted}<span class="disha-msg-time" aria-hidden="true">${timeLabel}</span>`;
+    const footer = document.createElement('div');
+    footer.className = 'disha-msg-footer';
+
+    const timeSpan = document.createElement('span');
+    timeSpan.className = 'disha-msg-time';
+    timeSpan.setAttribute('aria-hidden', 'true');
+    timeSpan.textContent = timeLabel;
+
+    msgElem.innerHTML = formatted;
     if (sender === 'bot') {
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
@@ -225,8 +236,10 @@ function appendDishaMessage(text, sender) {
                 setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
             }
         });
-        msgElem.appendChild(copyBtn);
+        footer.appendChild(copyBtn);
     }
+    footer.appendChild(timeSpan);
+    msgElem.appendChild(footer);
     messagesArea.appendChild(msgElem);
     messagesArea.scrollTop = messagesArea.scrollHeight;
 }
@@ -247,6 +260,10 @@ function renderDishaSuggestions(suggestions) {
         btn.setAttribute('aria-label', `Ask DISHA: ${s}`);
         btn.onclick = () => {
             if (dishaRequestInFlight) return;
+            if (dishaPromptHistory[dishaPromptHistory.length - 1] !== s) {
+                dishaPromptHistory.push(s);
+            }
+            dishaPromptCursor = -1;
             appendDishaMessage(s, 'user');
             sendToDisha(s);
         };
