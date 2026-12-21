@@ -39,6 +39,15 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     });
+
+    // Backdrop click dismissal for modal dialogs
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+                overlay.classList.add('hidden');
+            }
+        });
+    });
 });
 
 // -------------------------------------------------------------
@@ -750,21 +759,21 @@ async function updateModalFarePreview() {
         const json = await res.json();
         if (json.success && json.data) {
             const d = json.data;
-            const parts = [`Base ₹${(d.baseFare * d.classMultiplier * seats).toFixed(2)}`];
-            if (d.quotaSurcharge > 0) parts.push(`Surge +₹${d.quotaSurcharge.toFixed(2)}`);
-            if (d.concessionDiscount > 0) parts.push(`Concession -₹${d.concessionDiscount.toFixed(2)}`);
-            if (d.cateringCharge > 0) parts.push(`Catering +₹${d.cateringCharge.toFixed(2)}`);
-            if (d.gstAmount > 0) parts.push(`GST +₹${d.gstAmount.toFixed(2)}`);
+            const tags = [`<span class="fare-preview-tag">Base ₹${(d.baseFare * d.classMultiplier * seats).toFixed(2)}</span>`];
+            if (d.quotaSurcharge > 0) tags.push(`<span class="fare-preview-tag warn">Surge +₹${d.quotaSurcharge.toFixed(2)}</span>`);
+            if (d.concessionDiscount > 0) tags.push(`<span class="fare-preview-tag savings">Concession -₹${d.concessionDiscount.toFixed(2)}</span>`);
+            if (d.cateringCharge > 0) tags.push(`<span class="fare-preview-tag">Catering +₹${d.cateringCharge.toFixed(2)}</span>`);
+            if (d.gstAmount > 0) tags.push(`<span class="fare-preview-tag">GST +₹${d.gstAmount.toFixed(2)}</span>`);
             const perSeatNote = seats > 1 ? ` (₹${(d.totalFare / seats).toFixed(2)}/seat)` : '';
             previewEl.innerHTML = `
                 <div class="fare-preview-grid">
-                    <span>${parts.join(' • ')}</span>
+                    <div class="fare-preview-tags">${tags.join('')}</div>
                     <span class="fare-preview-total">Est. Total: ₹${d.totalFare.toFixed(2)}${perSeatNote}</span>
                 </div>
             `;
         }
     } catch (err) {
-        // Silent fallback if server is unreachable during preview
+        previewEl.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">Live fare preview unavailable offline — final fare calculated at checkout.</span>';
     }
     const matrixEl = document.getElementById('modal-fare-matrix');
     if (matrixEl && !matrixEl.classList.contains('hidden')) {
@@ -982,6 +991,8 @@ function openBookingModal(trainNumber, ticketClass = 'GENERAL', preselectedSeats
     handleModalQuotaChange();
 
     modal.classList.remove('hidden');
+    const nameInput = document.getElementById('book-passenger-name');
+    if (nameInput) setTimeout(() => nameInput.focus(), 60);
 }
 
 function closeModal(modalId) {
@@ -1629,7 +1640,11 @@ let allBookingsFilteredCache = [];
 
 function filterBookingHistoryByQuery() {
     const queryEl = document.getElementById('history-search-input');
+    const clearBtn = document.getElementById('history-search-clear-btn');
     const q = queryEl ? queryEl.value.trim().toLowerCase() : '';
+    if (clearBtn) {
+        clearBtn.classList.toggle('hidden', q.length === 0);
+    }
     const source = allBookingsFilteredCache.length || activeHistoryFilter !== 'ALL'
         ? allBookingsFilteredCache
         : allBookingsCache;
@@ -1646,6 +1661,15 @@ function filterBookingHistoryByQuery() {
         return pnr.includes(q) || name.includes(q) || trainNum.includes(q) || trainName.includes(q) || quota.includes(q);
     });
     renderBookingHistoryRows(matched, q);
+}
+
+function clearHistorySearch() {
+    const queryEl = document.getElementById('history-search-input');
+    if (queryEl) {
+        queryEl.value = '';
+        filterBookingHistoryByQuery();
+        queryEl.focus();
+    }
 }
 
 function renderBookingHistoryRows(rows, queryText = '') {
