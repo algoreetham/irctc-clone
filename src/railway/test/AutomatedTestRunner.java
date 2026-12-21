@@ -50,6 +50,7 @@ import railway.service.NetworkCatalogService;
 import railway.service.TrainService;
 import railway.service.VacationPlannerService;
 import railway.service.WaitingListWorker;
+import railway.web.dto.ApiResponse;
 import railway.web.dto.BookingRequest;
 import railway.web.util.JsonUtil;
 import railway.web.util.MultiModalJsonUtil;
@@ -140,6 +141,7 @@ public class AutomatedTestRunner {
         testCase198_ModelAndServiceEnhancements();
         testCase199_RepositoryAiDtoAndJsonUtilEnhancements();
         testCase200_ModelAndServiceDomainHelpers();
+        testCase201_RepositoryAiDtoAndJsonHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -3165,6 +3167,81 @@ public class AutomatedTestRunner {
         } catch (Exception e) {
             assertTrue("Test 200: Model & Service Domain Helpers", false, "Exception: " + e.getMessage());
         } finally {
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase201_RepositoryAiDtoAndJsonHelpers() {
+        String testDb = "data/test_tc201.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, new DemoPaymentService(), repo);
+        AiSwarmManager swarm = new AiSwarmManager(ts, bs);
+        DishaChatbotService disha = new DishaChatbotService(ts, bs, swarm);
+
+        try {
+            DishaChatbotService.ChatResponse noneLow = disha.processMessage("trains filling fast");
+            Train lowTrain = new Train("LOW201", "Fast Filling Express", "Bengaluru", "Mysuru", "09:00 AM", "11:30 AM", 10, 220.0);
+            ts.addTrain(lowTrain);
+            lowTrain.reserveSeats(8); // 20% remaining -> low availability
+
+            Booking b1 = bs.bookTicket("DEMO101", "Kavya Nair", 29, 1, TicketClass.AC, "GENERAL");
+            Booking b2 = bs.bookTicket("DEMO101", "Suresh Iyer", 64, 1, TicketClass.SLEEPER, "SENIOR_CITIZEN");
+            bs.cancelBooking(b2.getPnr(), 72.0);
+
+            railway.repository.BookingRepository repoRef = repo;
+            boolean repoOk = repoRef.countByTicketClass(TicketClass.AC) == 1
+                    && repoRef.countByTicketClass(TicketClass.SLEEPER) == 1
+                    && repoRef.countByTicketClass(TicketClass.FIRST_AC) == 0
+                    && repoRef.findByPassengerName("kavya").size() == 1
+                    && repoRef.totalNetRetainedRevenue() > 0.0;
+
+            DishaChatbotService.ChatResponse aiStatus = disha.processMessage("ai swarm status");
+            DishaChatbotService.ChatResponse lowResp = disha.processMessage("limited seats");
+            AiEvent sysEv = swarm.getRecentEvents(5).get(0);
+            AiEvent trainEv = new AiEvent(99L, "BOOKING_CONFIRMED", "Bot", 30, "DEMO101", "Campus Express", "AC", 1, "PNR-X", "ok");
+            boolean aiOk = "AI_SWARM_STATUS".equals(aiStatus.intent)
+                    && aiStatus.reply.contains("Retained Events")
+                    && "LOW_AVAILABILITY_NONE".equals(noneLow.intent)
+                    && "LOW_AVAILABILITY_TRAINS".equals(lowResp.intent)
+                    && lowResp.reply.contains("LOW201")
+                    && sysEv.isSystemEvent()
+                    && trainEv.matchesTrain("demo101")
+                    && !trainEv.matchesTrain("DEMO202")
+                    && !swarm.hasRushEvent()
+                    && swarm.getDistinctTrainCountInHistory() == 0;
+
+            ApiResponse<String> errResp = ApiResponse.error("  Bad input  ");
+            ApiResponse<String> okResp = ApiResponse.ok("done");
+            BookingRequest divReq = new BookingRequest("DEMO101", "Aarav", 62, 1, TicketClass.AC);
+            divReq.setQuota("DIVYANGJAN");
+            boolean dtoOk = errResp.isError()
+                    && !okResp.isError()
+                    && "Bad input".equals(errResp.getSafeMessage())
+                    && divReq.requiresDisabilityCard()
+                    && divReq.isSeniorAge();
+
+            String netJson = JsonUtil.toTrainNetworkStatsJson(ts);
+            String summaryJson = JsonUtil.toBookingSummaryJson(b1);
+            StationInfo st = new StationInfo("MAS", "MGR Chennai Central", "Chennai", "Tamil Nadu", "SR", "", 13.0827, 80.2750, 30, true);
+            String stJson = MultiModalJsonUtil.toJson(st);
+            boolean jsonOk = netJson.contains("\"totalBooked\":")
+                    && summaryJson.contains("\"pnr\":\"" + b1.getPnr() + "\"")
+                    && summaryJson.contains("\"trainNumber\":\"DEMO101\"")
+                    && stJson.contains("\"code\":\"MAS\"")
+                    && stJson.contains("\"major\":true");
+
+            boolean allOk = repoOk && aiOk && dtoOk && jsonOk;
+            assertTrue("Test 201: Repo, DISHA, AI & DTO/Json Helpers",
+                    allOk,
+                    allOk ? "Verified BookingRepository, DISHA swarm/low-avail, AiEvent/AiSwarmManager, ApiResponse/BookingRequest, and JsonUtil/MultiModalJsonUtil"
+                          : String.format("repo=%b ai=%b(%s/%s) dto=%b json=%b",
+                                  repoOk, aiOk, aiStatus.intent, lowResp.intent, dtoOk, jsonOk));
+        } catch (Exception e) {
+            assertTrue("Test 201: Repo, DISHA, AI & DTO/Json Helpers", false, "Exception: " + e.getMessage());
+        } finally {
+            swarm.shutdown();
             new File(testDb).delete();
         }
     }
