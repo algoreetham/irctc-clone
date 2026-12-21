@@ -190,4 +190,22 @@ public class StationInfo {
     public String getCityOrName() {
         return !city.isEmpty() ? city : name;
     }
+
+    /**
+     * Returns true if a non-empty street/locality address is recorded for this station.
+     */
+    public boolean hasAddress() {
+        return !address.isEmpty();
+    }
+
+    /**
+     * Returns true if {@code other} is within {@code maxKm} great-circle distance of this station.
+     */
+    public boolean isWithinRadiusKm(StationInfo other, double maxKm) {
+        if (maxKm < 0.0) {
+            return false;
+        }
+        double dist = distanceKmTo(other);
+        return dist >= 0.0 && dist <= maxKm;
+    }
 }

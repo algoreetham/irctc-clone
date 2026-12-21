@@ -283,6 +283,17 @@ public class Booking {
     }
 
     /**
+     * Returns true if any allocated seat on this booking belongs to {@code coachCode} (case-insensitive).
+     */
+    public synchronized boolean hasAllocatedCoach(String coachCode) {
+        if (coachCode == null || coachCode.trim().isEmpty() || allocatedSeats == null) {
+            return false;
+        }
+        String target = coachCode.trim();
+        return allocatedSeats.stream().anyMatch(s -> s.matchesCoach(target));
+    }
+
+    /**
      * Returns the rounded per-seat fare paid for this booking.
      */
     public double getEffectiveSeatFare() {

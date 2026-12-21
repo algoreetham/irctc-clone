@@ -316,6 +316,32 @@ public class TrainSchedule {
     }
 
     /**
+     * Returns an unmodifiable list of stops whose scheduled halt duration is at least {@code minMinutes}.
+     */
+    public synchronized List<StationStop> getMajorHaltStops(int minMinutes) {
+        int threshold = Math.max(1, minMinutes);
+        List<StationStop> major = new ArrayList<>();
+        for (StationStop stop : stops) {
+            if (stop.isMajorHalt(threshold)) {
+                major.add(stop);
+            }
+        }
+        return Collections.unmodifiableList(major);
+    }
+
+    /**
+     * Estimates the journey progress percentage (0-100) for a given station code or name,
+     * or {@code -1} if no matching stop exists in this schedule.
+     */
+    public synchronized int getProgressPercentForStop(String query) {
+        StationStop match = findStop(query);
+        if (match == null) {
+            return -1;
+        }
+        return getEstimatedProgressForDistance(match.getDistanceKm());
+    }
+
+    /**
      * Estimates journey progress percentage (0-100) from covered distance in kilometers.
      */
     public synchronized int getEstimatedProgressForDistance(int coveredKm) {

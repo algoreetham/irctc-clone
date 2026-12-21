@@ -196,6 +196,20 @@ public class StationStop {
         return distanceKm + " km";
     }
 
+    /**
+     * Returns true if this stop is at the start of the route ({@code distanceKm == 0}).
+     */
+    public boolean isZeroDistance() {
+        return distanceKm == 0;
+    }
+
+    /**
+     * Returns a concise timing pair formatted as {@code "arr / dep"} (e.g., {@code "09:13 AM / 09:15 AM"}).
+     */
+    public String getArrivalDeparturePair() {
+        return arrivalTime + " / " + departureTime;
+    }
+
     @Override
     public String toString() {
         return String.format("#%d [%s] %-22s Arr: %s | Dep: %s | Halt: %dm | %d km",

@@ -248,6 +248,32 @@ public class CoachLayout {
     }
 
     /**
+     * Counts already booked/occupied seats in this coach matching the given {@link BerthType}.
+     */
+    public int getBookedCountByBerthType(BerthType berthType) {
+        if (berthType == null) {
+            return 0;
+        }
+        int count = 0;
+        for (CoachSeat seat : seats) {
+            if (seat.isBooked() && seat.getBerthType() == berthType) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Returns remaining seat availability percentage in the range {@code [0, 100]}.
+     */
+    public int getAvailablePercent() {
+        if (totalSeats <= 0) {
+            return 0;
+        }
+        return (int) Math.round((availableSeats * 100.0) / totalSeats);
+    }
+
+    /**
      * Returns an unmodifiable list of all currently unbooked seat/berth numbers in order.
      */
     public List<Integer> getAvailableBerthNumbers() {
