@@ -526,6 +526,37 @@ public class BookingService {
     }
 
     /**
+     * Returns all bookings reserved in the specified {@link TicketClass} (or full history if {@code ticketClass} is null).
+     */
+    public List<Booking> getBookingsByClass(TicketClass ticketClass) {
+        if (ticketClass == null) {
+            return getBookingHistory();
+        }
+        return bookingRepository.findAll().stream()
+                .filter(b -> b.getTicketClass() == ticketClass)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the count of bookings reserved in the given {@link TicketClass}.
+     */
+    public int getBookingCountByClass(TicketClass ticketClass) {
+        if (ticketClass == null) {
+            return 0;
+        }
+        return (int) bookingRepository.findAll().stream()
+                .filter(b -> b.getTicketClass() == ticketClass)
+                .count();
+    }
+
+    /**
+     * Returns the total number of persisted bookings across all statuses.
+     */
+    public int getTotalBookingCount() {
+        return bookingRepository.findAll().size();
+    }
+
+    /**
      * Returns the percentage of all persisted bookings that are currently cancelled (0.0 to 100.0).
      */
     public double getCancellationRatePercent() {

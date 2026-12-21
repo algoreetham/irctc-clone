@@ -333,6 +333,24 @@ public class TrainService {
     }
 
     /**
+     * Returns total reserved/booked seats summed across all registered trains.
+     */
+    public int getTotalBookedSeatsAcrossNetwork() {
+        return Math.max(0, getTotalSeatCapacityAcrossNetwork() - getTotalAvailableSeatsAcrossNetwork());
+    }
+
+    /**
+     * Returns all registered trains currently in low-availability status (&gt;0 and &lt;=20% seats left),
+     * sorted by train number.
+     */
+    public List<Train> getLowAvailabilityTrains() {
+        return trainList.stream()
+                .filter(Train::isLowAvailability)
+                .sorted(Comparator.comparing(Train::getNumber))
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Returns the count of registered train schedules in the schedule index.
      */
     public int getScheduleCount() {
