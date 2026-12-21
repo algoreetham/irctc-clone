@@ -80,6 +80,20 @@ public enum TicketClass {
     }
 
     /**
+     * Returns true if this class is a budget/non-upper tier ({@code 2S}, {@code SL}, or {@code 3E}).
+     */
+    public boolean isBudgetClass() {
+        return this == GENERAL || this == SLEEPER || this == THIRD_ECONOMY;
+    }
+
+    /**
+     * Returns the fare multiplier relative to base fare formatted as e.g. {@code "2.5x"}.
+     */
+    public String getMultiplierLabel() {
+        return String.format(java.util.Locale.ROOT, "%.1fx", fareMultiplier);
+    }
+
+    /**
      * Returns a compact code-prefixed label (e.g., {@code "[3A] AC Tier (3A)"}).
      */
     public String getFormattedCodeLabel() {

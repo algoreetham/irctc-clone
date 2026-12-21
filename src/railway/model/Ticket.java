@@ -133,6 +133,22 @@ public abstract class Ticket {
         return Math.round(train.getBaseFare() * ticketClass.getFareMultiplier() * seatCount * 100.0) / 100.0;
     }
 
+    /**
+     * Returns the concession discount amount saved compared to the gross base fare (0.0 if none).
+     */
+    public double getEffectiveDiscountAmount() {
+        double gross = getBaseGrossFare();
+        double net = calculateFare();
+        return net < gross ? Math.round((gross - net) * 100.0) / 100.0 : 0.0;
+    }
+
+    /**
+     * Returns true if this ticket covers more than one seat/passenger.
+     */
+    public boolean isMultiSeat() {
+        return seatCount > 1;
+    }
+
     public void printSummary() {
         System.out.println("PNR: " + pnr);
         System.out.println("Passenger: " + passenger.getName() + " (" + passenger.getCategory() + ")");

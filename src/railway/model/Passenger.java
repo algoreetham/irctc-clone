@@ -121,6 +121,13 @@ public class Passenger {
         return age >= SeniorPassenger.MIN_SENIOR_AGE;
     }
 
+    /**
+     * Returns a formatted age and category label (e.g., {@code "32 yrs • Adult"}).
+     */
+    public String getFormattedAgeLabel() {
+        return age + " yrs • " + getCategory();
+    }
+
     @Override
     public String toString() {
         return name + " (" + age + " yrs, " + getCategory() + ")";
