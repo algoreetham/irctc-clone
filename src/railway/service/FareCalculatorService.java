@@ -148,6 +148,13 @@ public class FareCalculatorService {
             return Math.round(baseFare * classMultiplier * seatCount * 100.0) / 100.0;
         }
 
+        /**
+         * Returns the net surcharge-minus-concession adjustment (positive for net surcharge, negative for net discount).
+         */
+        public double getNetQuotaConcessionAdjustment() {
+            return Math.round((quotaSurcharge - concessionDiscount) * 100.0) / 100.0;
+        }
+
         @Override
         public String toString() {
             return String.format(
@@ -277,5 +284,19 @@ public class FareCalculatorService {
         FareBreakdown standard = calculateFare(train, standardAdult, ticketClass, Quota.GENERAL, seatCount);
         FareBreakdown actual = calculateFare(train, passenger, ticketClass, quota, seatCount);
         return Math.round((standard.getTotalFare() - actual.getTotalFare()) * 100.0) / 100.0;
+    }
+
+    /**
+     * Computes the fare delta required to upgrade/switch from {@code fromClass} to {@code toClass}
+     * for the same train, passenger, quota, and seat count.
+     */
+    public double calculateClassUpgradeDelta(Train train, Passenger passenger, TicketClass fromClass,
+                                             TicketClass toClass, Quota quota, int seatCount) {
+        if (train == null || passenger == null || fromClass == null || toClass == null || seatCount <= 0) {
+            throw new IllegalArgumentException("Invalid arguments for class upgrade calculation.");
+        }
+        FareBreakdown fromBd = calculateFare(train, passenger, fromClass, quota, seatCount);
+        FareBreakdown toBd = calculateFare(train, passenger, toClass, quota, seatCount);
+        return Math.round((toBd.getTotalFare() - fromBd.getTotalFare()) * 100.0) / 100.0;
     }
 }

@@ -91,6 +91,20 @@ public class CancellationPolicy {
             return String.format(java.util.Locale.ROOT, "₹%.2f (%.1f%%)", cancellationFee, getDeductionPercentage());
         }
 
+        /**
+         * Returns true when zero cancellation fee was deducted.
+         */
+        public boolean isZeroFee() {
+            return cancellationFee <= 0.0;
+        }
+
+        /**
+         * Returns a concise formatted refund summary (e.g., {@code "₹380.00 (76.0%)"}).
+         */
+        public String getRefundSummaryLabel() {
+            return String.format(java.util.Locale.ROOT, "₹%.2f (%.1f%%)", refundAmount, getRefundPercentage());
+        }
+
         @Override
         public String toString() {
             return String.format("Refund: ₹%.2f | Fee: ₹%.2f | Rule: %s", refundAmount, cancellationFee, ruleApplied);

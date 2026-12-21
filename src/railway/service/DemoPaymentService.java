@@ -78,6 +78,13 @@ public class DemoPaymentService implements PaymentService {
     }
 
     /**
+     * Returns true if at least one payment attempt has been processed by this instance.
+     */
+    public synchronized boolean hasProcessedAny() {
+        return getTotalAttemptCount() > 0;
+    }
+
+    /**
      * Returns the payment success rate percentage (0.0 to 100.0), or 100.0 when no attempts exist.
      */
     public synchronized double getSuccessRatePercent() {
