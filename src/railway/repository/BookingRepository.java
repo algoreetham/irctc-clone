@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import railway.model.Booking;
 import railway.model.BookingStatus;
+import railway.model.TicketClass;
 
 /**
  * Interface contract for persisting and retrieving bookings.
@@ -182,5 +183,54 @@ public interface BookingRepository {
                 .mapToDouble(Booking::getRefundAmount)
                 .sum();
         return Math.round(sum * 100.0) / 100.0;
+    }
+
+    /**
+     * Counts persisted bookings matching the specified {@link TicketClass}.
+     */
+    default long countByTicketClass(TicketClass ticketClass) {
+        if (ticketClass == null) {
+            return 0L;
+        }
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return 0L;
+        }
+        return all.stream()
+                .filter(b -> b != null && b.getTicketClass() == ticketClass)
+                .count();
+    }
+
+    /**
+     * Returns total net fare retained across all bookings (fares minus refunds) rounded to 2 decimal places.
+     */
+    default double totalNetRetainedRevenue() {
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return 0.0;
+        }
+        double net = all.stream()
+                .filter(b -> b != null)
+                .mapToDouble(Booking::getNetRetainedAmount)
+                .sum();
+        return Math.round(net * 100.0) / 100.0;
+    }
+
+    /**
+     * Finds persisted bookings whose passenger name contains {@code nameQuery} (case-insensitive).
+     */
+    default List<Booking> findByPassengerName(String nameQuery) {
+        if (nameQuery == null || nameQuery.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        String needle = nameQuery.trim().toLowerCase();
+        List<Booking> all = findAll();
+        if (all == null || all.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return all.stream()
+                .filter(b -> b != null && b.getPassenger() != null
+                        && b.getPassenger().getName().toLowerCase().contains(needle))
+                .collect(Collectors.toList());
     }
 }
