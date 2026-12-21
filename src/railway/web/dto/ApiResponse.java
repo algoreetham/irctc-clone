@@ -53,6 +53,20 @@ public class ApiResponse<T> {
         return message != null && !message.trim().isEmpty();
     }
 
+    /**
+     * Returns true when this response represents an error ({@code !success}).
+     */
+    public boolean isError() {
+        return !success;
+    }
+
+    /**
+     * Returns the trimmed message string, or an empty string if {@code message} is null.
+     */
+    public String getSafeMessage() {
+        return message != null ? message.trim() : "";
+    }
+
     public boolean isSuccess() {
         return success;
     }

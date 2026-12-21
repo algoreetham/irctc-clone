@@ -424,15 +424,32 @@ public class JsonUtil {
     public static String toTrainNetworkStatsJson(TrainService trainService) {
         if (trainService == null) return "null";
         return String.format(Locale.ROOT,
-                "{\"trainCount\":%d,\"scheduleCount\":%d,\"totalCapacity\":%d,\"totalAvailable\":%d,"
+                "{\"trainCount\":%d,\"scheduleCount\":%d,\"totalCapacity\":%d,\"totalAvailable\":%d,\"totalBooked\":%d,"
                 + "\"occupancyPercent\":%d,\"averageBaseFare\":%.2f,\"averageScheduleDistanceKm\":%.2f}",
                 trainService.getTrainCount(),
                 trainService.getScheduleCount(),
                 trainService.getTotalSeatCapacityAcrossNetwork(),
                 trainService.getTotalAvailableSeatsAcrossNetwork(),
+                trainService.getTotalBookedSeatsAcrossNetwork(),
                 trainService.getNetworkOccupancyPercent(),
                 trainService.getAverageBaseFare(),
                 trainService.getAverageScheduleDistanceKm());
+    }
+
+    /**
+     * Serializes a compact single-object summary for a {@link Booking} (PNR, status, train, quota, fare).
+     */
+    public static String toBookingSummaryJson(Booking b) {
+        if (b == null) return "null";
+        return String.format(Locale.ROOT,
+                "{\"pnr\":\"%s\",\"status\":\"%s\",\"statusLabel\":\"%s\",\"trainNumber\":\"%s\",\"quota\":\"%s\",\"seatCount\":%d,\"fare\":%.2f}",
+                escape(b.getPnr()),
+                escape(b.getStatus().name()),
+                escape(b.getStatusLabel()),
+                escape(b.getTrain().getNumber()),
+                escape(b.getQuota()),
+                b.getSeatCount(),
+                b.getFare());
     }
 
     public static String toApiResponseJson(boolean success, String message, String dataJson) {

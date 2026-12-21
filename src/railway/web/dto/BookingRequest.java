@@ -1,6 +1,7 @@
 package railway.web.dto;
 
 import railway.model.Quota;
+import railway.model.SeniorPassenger;
 import railway.model.TicketClass;
 
 /**
@@ -163,5 +164,19 @@ public class BookingRequest {
                 && passengerName != null && !passengerName.trim().isEmpty()
                 && passengerAge >= 1 && passengerAge <= 120
                 && seatCount > 0;
+    }
+
+    /**
+     * Returns true if the requested quota requires a Divyangjan UDID / disability card.
+     */
+    public boolean requiresDisabilityCard() {
+        return resolveQuota() == Quota.DIVYANGJAN;
+    }
+
+    /**
+     * Returns true if the requested passenger age qualifies for Senior Citizen status (60+).
+     */
+    public boolean isSeniorAge() {
+        return passengerAge >= SeniorPassenger.MIN_SENIOR_AGE;
     }
 }

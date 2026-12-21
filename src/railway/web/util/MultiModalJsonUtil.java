@@ -16,6 +16,19 @@ import railway.service.VacationPlannerService;
  */
 public class MultiModalJsonUtil {
 
+    /**
+     * Serializes a single {@link StationInfo} metadata record into JSON.
+     */
+    public static String toJson(StationInfo s) {
+        if (s == null) return "null";
+        return String.format(Locale.ROOT,
+                "{\"code\":\"%s\",\"name\":\"%s\",\"city\":\"%s\",\"state\":\"%s\",\"zone\":\"%s\"," +
+                "\"lat\":%.5f,\"lng\":%.5f,\"haltCount\":%d,\"major\":%b}",
+                JsonUtil.escape(s.getCode()), JsonUtil.escape(s.getName()), JsonUtil.escape(s.getCity()),
+                JsonUtil.escape(s.getState()), JsonUtil.escape(s.getZone()),
+                s.getLat(), s.getLng(), s.getHaltCount(), s.isMajor());
+    }
+
     public static String stationsToJson(List<StationInfo> list) {
         if (list == null || list.isEmpty()) return "[]";
         StringBuilder sb = new StringBuilder("[");
@@ -24,12 +37,7 @@ public class MultiModalJsonUtil {
             if (s == null) continue;
             if (!first) sb.append(",");
             first = false;
-            sb.append(String.format(Locale.ROOT,
-                    "{\"code\":\"%s\",\"name\":\"%s\",\"city\":\"%s\",\"state\":\"%s\",\"zone\":\"%s\"," +
-                    "\"lat\":%.5f,\"lng\":%.5f,\"haltCount\":%d,\"major\":%b}",
-                    JsonUtil.escape(s.getCode()), JsonUtil.escape(s.getName()), JsonUtil.escape(s.getCity()),
-                    JsonUtil.escape(s.getState()), JsonUtil.escape(s.getZone()),
-                    s.getLat(), s.getLng(), s.getHaltCount(), s.isMajor()));
+            sb.append(toJson(s));
         }
         return sb.append("]").toString();
     }
