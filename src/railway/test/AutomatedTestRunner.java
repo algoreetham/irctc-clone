@@ -139,6 +139,7 @@ public class AutomatedTestRunner {
         testCase197_ServiceRepoDishaAndJsonEnhancements();
         testCase198_ModelAndServiceEnhancements();
         testCase199_RepositoryAiDtoAndJsonUtilEnhancements();
+        testCase200_ModelAndServiceDomainHelpers();
 
         System.out.println("\n================================================================");
         System.out.printf("   TEST SUMMARY: %d PASSED, %d FAILED (TOTAL %d)%n",
@@ -3080,6 +3081,90 @@ public class AutomatedTestRunner {
             assertTrue("Test 199: Repo, DISHA, AI & DTO/JsonUtil", false, "Exception: " + e.getMessage());
         } finally {
             swarm.shutdown();
+            new File(testDb).delete();
+        }
+    }
+
+    private static void testCase200_ModelAndServiceDomainHelpers() {
+        String testDb = "data/test_tc200.csv";
+        new File(testDb).delete();
+        TrainService ts = new TrainService();
+        DemoPaymentService pay = new DemoPaymentService();
+        FileBookingRepository repo = new FileBookingRepository(testDb, ts);
+        BookingService bs = new BookingService(ts, pay, repo);
+
+        try {
+            Train demo101 = ts.getTrainByNumber("DEMO101");
+            SeniorPassenger senior = new SeniorPassenger("Mohan", 68);
+            Ticket seniorTicket = new SleeperTicket("PNR-200A", senior, demo101, 2);
+            boolean ticketOk = seniorTicket.isMultiSeat()
+                    && seniorTicket.getEffectiveDiscountAmount() > 0.0
+                    && TicketClass.SLEEPER.isBudgetClass()
+                    && !TicketClass.FIRST_AC.isBudgetClass()
+                    && "2.5x".equals(TicketClass.AC.getMultiplierLabel())
+                    && senior.getFormattedAgeLabel().contains("68 yrs")
+                    && Math.abs(TrainType.VANDE_BHARAT.getEstimatedSpeedKmh() - 91.0) < 0.01;
+
+            TrainSchedule s303 = ts.getTrainSchedule("DEMO303");
+            StationStop origin303 = s303.getOrigin();
+            StationStop bza303 = s303.findStopByCode("BZA");
+            StationInfo sbcInfo = new StationInfo("SBC", "KSR Bengaluru", "Bengaluru", "Karnataka", "SWR",
+                    "Majestic, Bengaluru", 12.9781, 77.5697, 25, true);
+            StationInfo kjmInfo = new StationInfo("KJM", "Krishnarajapuram", "Bengaluru", "Karnataka", "SWR",
+                    "", 13.0005, 77.6762, 12, false);
+            CoachLayout halfBooked = CoachLayout.buildForClass("B1", TicketClass.AC, 0.50);
+            boolean geoCoachOk = s303.getMajorHaltStops(10).size() == 1
+                    && s303.getProgressPercentForStop("BZA") > 50
+                    && s303.getProgressPercentForStop("UNKNOWN") == -1
+                    && origin303.isZeroDistance()
+                    && !bza303.isZeroDistance()
+                    && bza303.getArrivalDeparturePair().contains("/")
+                    && sbcInfo.hasAddress()
+                    && !kjmInfo.hasAddress()
+                    && sbcInfo.isWithinRadiusKm(kjmInfo, 20.0)
+                    && !sbcInfo.isWithinRadiusKm(kjmInfo, 1.0)
+                    && halfBooked.getBookedCountByBerthType(BerthType.LOWER) > 0
+                    && halfBooked.getAvailablePercent() > 0
+                    && halfBooked.getAvailablePercent() < 100
+                    && (halfBooked.getAvailablePercent() + halfBooked.getOccupancyPercent() == 100);
+
+            boolean beforePay = !pay.hasProcessedAny();
+            Booking b1 = bs.bookTicket("DEMO101", "Mohan", 68, 2, TicketClass.AC, "SENIOR_CITIZEN");
+            String firstCoach = b1.getAllocatedCoachCodes().get(0);
+            Train mini = new Train("MINI200", "Mini Low Avail", "Bengaluru", "Mysuru", "08:00 AM", "10:30 AM", 10, 200.0);
+            ts.addTrain(mini);
+            mini.reserveSeats(9); // 10% remaining -> low availability
+            boolean svcOk = beforePay && pay.hasProcessedAny()
+                    && b1.hasAllocatedCoach(firstCoach)
+                    && !b1.hasAllocatedCoach("Z9")
+                    && ts.getTotalBookedSeatsAcrossNetwork() >= 11
+                    && ts.getLowAvailabilityTrains().stream().anyMatch(t -> "MINI200".equals(t.getNumber()))
+                    && bs.getTotalBookingCount() == 1
+                    && bs.getBookingCountByClass(TicketClass.AC) == 1
+                    && bs.getBookingsByClass(TicketClass.AC).size() == 1
+                    && bs.getBookingsByClass(TicketClass.SLEEPER).isEmpty();
+
+            FareCalculatorService fcs = new FareCalculatorService();
+            FareCalculatorService.FareBreakdown seniorBd = fcs.calculateFare(demo101, senior, TicketClass.AC, Quota.GENERAL, 2);
+            double upgradeDelta = fcs.calculateClassUpgradeDelta(demo101, new Passenger("Ravi", 30),
+                    TicketClass.SLEEPER, TicketClass.AC, Quota.GENERAL, 1);
+            CancellationPolicy.RefundResult zeroFeeRes = new CancellationPolicy.RefundResult(500.0, 0.0, 500.0, "Zero Fee");
+            CancellationPolicy.RefundResult feeRes = CancellationPolicy.calculateRefund(b1, 72.0);
+            boolean farePolicyOk = seniorBd.getNetQuotaConcessionAdjustment() < 0.0
+                    && upgradeDelta > 0.0
+                    && zeroFeeRes.isZeroFee()
+                    && !feeRes.isZeroFee()
+                    && feeRes.getRefundSummaryLabel().contains("₹");
+
+            boolean allOk = ticketOk && geoCoachOk && svcOk && farePolicyOk;
+            assertTrue("Test 200: Model & Service Domain Helpers",
+                    allOk,
+                    allOk ? "Verified Ticket/Class/Passenger/TrainType, Schedule/Stop/Station/Coach/Booking, TrainService/BookingService, Fare/Policy & Payment helpers"
+                          : String.format("ticket=%b geoCoach=%b svc=%b farePolicy=%b",
+                                  ticketOk, geoCoachOk, svcOk, farePolicyOk));
+        } catch (Exception e) {
+            assertTrue("Test 200: Model & Service Domain Helpers", false, "Exception: " + e.getMessage());
+        } finally {
             new File(testDb).delete();
         }
     }
