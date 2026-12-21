@@ -7,7 +7,7 @@
 [![Python 3.12 Serverless](https://img.shields.io/badge/Python-3.12%20Vercel%20API-3776AB?style=for-the-badge&logo=python&logoColor=white)](api/index.py)
 [![Three.js glTF 2.0](https://img.shields.io/badge/3D%20Coaches-Three.js%20%2B%20GLB%20PBR-F4721E?style=for-the-badge&logo=three.js&logoColor=white)](https://irctcclone.vercel.app/coach-3d-preview.html?v=4)
 [![SQLite Network](https://img.shields.io/badge/Catalog-8%2C990%20Stations%20%7C%205%2C186%20Trains-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](data/railway.db)
-[![Test Suite](https://img.shields.io/badge/Automated%20Tests-201%20%2B%2010%20EdgeCase%20PASS-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
+[![Test Suite](https://img.shields.io/badge/Automated%20Tests-203%20%2B%2010%20EdgeCase%20PASS-0f8a3c?style=for-the-badge&logo=checkmarx&logoColor=white)](#-automated-verification-suite)
 
 <p align="center">
   <strong>An all-India multi-modal travel &amp; e-ticketing platform featuring 8,990+ railway stations, 5,186+ scheduled trains, sub-100ms 1-interchange rail routing, sculpted first-person 3D LHB coach interiors (<code>.glb</code> PBR), flights, upper/lower-deck buses, Dijkstra metro routing across 8 cities, area-zoned OpenStreetMap/OSRM cabs, an end-to-end Vacation Studio, and Ask DISHA 2.0 — deployed live on Vercel and backed locally by Java 21 / Spring Boot 3.3.</strong>
@@ -48,7 +48,7 @@
 * **Sculpted 3D LHB Coach Interior `.glb` Pipeline:** Replaced flat geometric blocks with six procedural **glTF 2.0 (`.glb`)** coach bay assemblies (`1A`, `2A`, `3A`, `SL`, `CC`, `GS`) featuring embedded procedural PBR textures, `2.24m` true-scale compartment partitions flush with padded backrests, solid-capped beveled cushions, open barred windows vs. sealed AC glass, pleated curtains, spinning caged ceiling fans, and click-in-3D raycasting.
 * **All-India 8,990-Station & 5,186-Train Timetable Network:** Upgraded from 4 demo trains to a normalized 13 MB SQLite graph (`data/railway.db`) with strict running-day schedule checks, 24-hour IRCTC timings, corridor/segment filtering, and automatic **1-Interchange (2-leg)** train discovery when direct trains are scarce.
 * **Isolated Background AI Lab Console (`AI Live`):** Moved Tatkal Rush Swarm telemetry, live Seat Availability grid, Waiting List monitor, PNR inspector, Booking History, and Academic Rubrics cleanly behind the top-bar **`AI Live`** pill so passenger booking workflows stay distraction-free.
-* **201-Assertion System Suite + 10-Group Edge-Case Runner:** Expanded [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java), [`ExpandedSystemTestSuite`](src/railway/test/ExpandedSystemTestSuite.java), and [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) to verify 2-decimal `SleeperTicket`/`GeneralTicket` fare rounding, `AllocatedSeat`/`Quota`/`DivyangPassenger`/`VandeBharatTicket`/`StationStop`/`TrainSchedule`/`Train`/`Booking` helpers, `FareCalculatorService` standard-vs-concession savings, `BookingService` quota & cancellation-rate metrics, `CancellationPolicy` flat-fee checks, `BookingRepository` defaults (`countByTrainNumber`, `findActiveBookings`, `totalRefundsIssued`), `JsonUtil` schedule & train-network stats serializers with Spring REST parity (`/api/trains/{number}/schedule`, `/api/trains/{number}/live`, `/api/bookings/stats`), DISHA waiting-list/station/full-trains/superfast intents, plus live schedule progress bar, Latest PNR quick lookup, and modal accessibility polish.
+* **203-Assertion System Suite + 10-Group Edge-Case Runner:** Expanded [`AutomatedTestRunner`](src/railway/test/AutomatedTestRunner.java), [`ExpandedSystemTestSuite`](src/railway/test/ExpandedSystemTestSuite.java), and [`EdgeCaseUnitTestRunner`](src/railway/test/EdgeCaseUnitTestRunner.java) to verify 2-decimal `SleeperTicket`/`GeneralTicket` fare rounding, `Ticket`/`TicketClass`/`Passenger`/`TrainType`/`StationStop`/`TrainSchedule`/`StationInfo`/`CoachLayout`/`Booking` helpers, `FareCalculatorService` class upgrade deltas, `TrainService` low-availability & booked-seat queries, `BookingService` class analytics, `CancellationPolicy` zero-fee/refund labels, `BookingRepository` defaults (`countByTicketClass`, `totalNetRetainedRevenue`, `findByPassengerName`), `JsonUtil`/`MultiModalJsonUtil` summary serializers, DISHA swarm-status & low-availability intents, plus modal backdrop dismissal, fare-breakdown tags, history search clear, and Ask DISHA 2.0 footer/history polish.
 
 ---
 
@@ -330,7 +330,7 @@ blender --background --python scripts/blender_lhb_coach_studio.py
 
 ## 🧪 Automated Verification Suite
 
-The project ships with **201 end-to-end & integration checks** (`AutomatedTestRunner` + `ExpandedSystemTestSuite`) alongside **10 dedicated domain/repository/AI edge-case checks** (`EdgeCaseUnitTestRunner`):
+The project ships with **203 end-to-end & integration checks** (`AutomatedTestRunner` + `ExpandedSystemTestSuite`) alongside **10 dedicated domain/repository/AI edge-case checks** (`EdgeCaseUnitTestRunner`):
 
 ```bash
 ./compile.sh
@@ -340,7 +340,7 @@ java -cp bin:lib/sqlite-jdbc.jar railway.test.EdgeCaseUnitTestRunner
 
 ```text
 ================================================================
-   TEST SUMMARY: 201 PASSED, 0 FAILED (TOTAL 201)
+   TEST SUMMARY: 203 PASSED, 0 FAILED (TOTAL 203)
 ================================================================
 
 ================================================================
